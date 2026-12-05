@@ -1698,6 +1698,82 @@ textarea {
   font-size: 0.68rem;
 }
 
+.thinking-block,
+.tools-block {
+  margin: 0.55rem 0;
+}
+
+.thinking-block summary,
+.tool-details summary {
+  cursor: pointer;
+  color: #0969da;
+  font-weight: 500;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.3rem;
+  user-select: none;
+}
+
+.thinking-block summary:hover,
+.tool-details summary:hover {
+  background: #f0f4f8;
+}
+
+.thinking-content {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  background: #f6f8fa;
+  border-left: 3px solid #d0d7de;
+  border-radius: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.tool-call {
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.3rem;
+  background: #f6f8fa;
+}
+
+.tool-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+  font-weight: 500;
+}
+
+.tool-name {
+  background: #fff;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.2rem;
+  border: 1px solid #d0d7de;
+  font-size: 0.75rem;
+}
+
+.tool-status {
+  color: #2da44e;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tool-details {
+  margin: 0.3rem 0;
+}
+
+.tool-args,
+.tool-result {
+  margin: 0.3rem 0;
+  padding: 0.4rem;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 0.2rem;
+  font-size: 0.72rem;
+  overflow-x: auto;
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
 .chat-message-attachments,
 .chat-media-attachments,
 .chat-instruction-attachments {

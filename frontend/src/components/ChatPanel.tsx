@@ -88,6 +88,9 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
   const [libraryImages, setLibraryImages] = useState<MediaItem[]>([]);
   const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [streamingText, setStreamingText] = useState("");
+  const [thinkingText, setThinkingText] = useState("");
+  const [showThinking, setShowThinking] = useState(false);
+  const [toolCalls, setToolCalls] = useState<Map<string, { tool: string; args: string; result?: string }>>(new Map());
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -488,6 +491,9 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
     setDraft("");
     setEditingMessageId(null);
     setStreamingText("");
+    setThinkingText("");
+    setShowThinking(false);
+    setToolCalls(new Map());
     const controller = new AbortController();
     streamController.current = controller;
     let selectedConversation = conversation;
@@ -594,6 +600,30 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
   function handleStreamEvent(streamEvent: ChatStreamEvent) {
     if (streamEvent.type === "delta") {
       setStreamingText((current) => current + streamEvent.text);
+    } else if (streamEvent.type === "thinking") {
+      setThinkingText((current) => current + streamEvent.text);
+      setShowThinking(true);
+    } else if (streamEvent.type === "tool_call") {
+      setToolCalls((current) => {
+        const updated = new Map(current);
+        updated.set(streamEvent.call_id, {
+          tool: streamEvent.tool_name,
+          args: streamEvent.arguments,
+        });
+        return updated;
+      });
+    } else if (streamEvent.type === "tool_result") {
+      setToolCalls((current) => {
+        const updated = new Map(current);
+        const existing = updated.get(streamEvent.call_id);
+        if (existing) {
+          updated.set(streamEvent.call_id, {
+            ...existing,
+            result: streamEvent.result,
+          });
+        }
+        return updated;
+      });
     } else if (streamEvent.type === "instruction_proposal") {
       setProposals((current) => [...current, streamEvent.proposal]);
     } else if (streamEvent.type === "error") {
@@ -628,6 +658,9 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
     setSending(true);
     setError("");
     setStreamingText("");
+    setThinkingText("");
+    setShowThinking(false);
+    setToolCalls(new Map());
     setConversation((current) =>
       current
         ? { ...current, messages: current.messages.slice(0, failedIndex) }
@@ -1125,6 +1158,42 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
                     </article>
                   );
                 })}
+                {showThinking && thinkingText && (
+                  <article className="chat-message assistant thinking">
+                    <span className="chat-message-role">thinking</span>
+                    <details className="thinking-block">
+                      <summary>Show thinking...</summary>
+                      <div className="thinking-content">
+                        <ChatMarkdown content={thinkingText} copyable={false} />
+                      </div>
+                    </details>
+                  </article>
+                )}
+                {toolCalls.size > 0 && (
+                  <article className="chat-message assistant tools">
+                    <span className="chat-message-role">tools</span>
+                    <div className="tools-block">
+                      {Array.from(toolCalls.entries()).map(([callId, { tool, args, result }]) => (
+                        <div key={callId} className="tool-call">
+                          <div className="tool-header">
+                            <code className="tool-name">{tool}</code>
+                            {result && <span className="tool-status">✓ completed</span>}
+                          </div>
+                          <details className="tool-details">
+                            <summary>Arguments</summary>
+                            <pre className="tool-args"><code>{args}</code></pre>
+                          </details>
+                          {result && (
+                            <details className="tool-details">
+                              <summary>Result</summary>
+                              <pre className="tool-result"><code>{result}</code></pre>
+                            </details>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </article>
+                )}
                 {streamingText && (
                   <article className="chat-message assistant streaming">
                     <span className="chat-message-role">assistant</span>

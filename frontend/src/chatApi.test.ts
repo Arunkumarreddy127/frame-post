@@ -130,4 +130,44 @@ describe("parseSseFrame", () => {
     expect(request.method).toBe("POST");
     expect(request.signal).toBe(controller.signal);
   });
+
+  it("parses agent thinking events", () => {
+    expect(parseSseFrame('event: thinking\ndata: {"text":"Let me analyze this..."}')).toEqual({
+      type: "thinking",
+      text: "Let me analyze this...",
+    });
+  });
+
+  it("parses agent tool call events", () => {
+    expect(
+      parseSseFrame(
+        'event: tool_call\ndata: {"call_id":"tc1","tool_name":"read_file","arguments":"{\\"path\\\":\\"/tmp/file.txt\\"}"}',
+      ),
+    ).toEqual({
+      type: "tool_call",
+      call_id: "tc1",
+      tool_name: "read_file",
+      arguments: '{"path":"/tmp/file.txt"}',
+    });
+  });
+
+  it("parses agent tool result events", () => {
+    expect(
+      parseSseFrame(
+        'event: tool_result\ndata: {"call_id":"tc1","result":"file contents here"}',
+      ),
+    ).toEqual({
+      type: "tool_result",
+      call_id: "tc1",
+      result: "file contents here",
+    });
+  });
+
+  it("ignores frames with missing event type or data", () => {
+    expect(parseSseFrame("event: delta")).toBeNull();
+    expect(parseSseFrame('data: {"text":"Hello"}')).toBeNull();
+    expect(parseSseFrame("")).toBeNull();
+    expect(parseSseFrame("   \n   ")).toBeNull();
+  });
 });
+

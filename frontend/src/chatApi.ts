@@ -9,6 +9,9 @@ export type ChatModel = string;
 
 export type ChatStreamEvent =
   | { type: "delta"; text: string }
+  | { type: "thinking"; text: string }
+  | { type: "tool_call"; call_id: string; tool_name: string; arguments: string }
+  | { type: "tool_result"; call_id: string; result: string }
   | { type: "instruction_proposal"; proposal: InstructionFileProposal }
   | { type: "complete" }
   | { type: "error"; message: string };
@@ -213,6 +216,39 @@ export function parseSseFrame(frame: string): ChatStreamEvent | null {
   if (!eventType || data.length === 0) return null;
   const payload = JSON.parse(data.join("\n")) as Record<string, unknown>;
 
+  // Check for thinking event
+  if (eventType === "thinking" && typeof payload.text === "string") {
+    return { type: "thinking", text: payload.text };
+  }
+
+  // Check for tool call event
+  if (
+    eventType === "tool_call" &&
+    typeof payload.call_id === "string" &&
+    typeof payload.tool_name === "string" &&
+    typeof payload.arguments === "string"
+  ) {
+    return {
+      type: "tool_call",
+      call_id: payload.call_id,
+      tool_name: payload.tool_name,
+      arguments: payload.arguments,
+    };
+  }
+
+  // Check for tool result event
+  if (
+    eventType === "tool_result" &&
+    typeof payload.call_id === "string" &&
+    typeof payload.result === "string"
+  ) {
+    return {
+      type: "tool_result",
+      call_id: payload.call_id,
+      result: payload.result,
+    };
+  }
+
   // Check for update proposal
   if (
     eventType === "instruction_proposal" &&
@@ -247,12 +283,16 @@ export function parseSseFrame(frame: string): ChatStreamEvent | null {
       },
     } as const;
   }
+
   if (eventType === "delta" && typeof payload.text === "string") {
     return { type: "delta", text: payload.text };
   }
+
   if (eventType === "complete") return { type: "complete" };
+
   if (eventType === "error" && typeof payload.message === "string") {
     return { type: "error", message: payload.message };
   }
+
   return null;
 }

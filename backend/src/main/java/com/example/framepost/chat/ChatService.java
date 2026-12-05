@@ -825,7 +825,7 @@ public class ChatService {
         public void onThinking(String text) {
             try {
                 service.agentEvents.save(AgentEvent.thinking(conversationId, text));
-                service.send(emitter, "thinking", text);
+                service.send(emitter, "thinking", Map.of("text", text));
             } catch (Exception ignored) {}
         }
 
