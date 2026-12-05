@@ -7,12 +7,13 @@ import {
   X,
 } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { initialValueFor } from "../components/DynamicInputField";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { GenerationFeed } from "../components/generations/GenerationFeed";
 import { getCatalog, getGeneration, startWorkflowGeneration } from "../generationApi";
+import { addProductionItem } from "../productionApi";
 import { useGenerationPages } from "../hooks/useGenerationPages";
 import type {
   InstanceType,
@@ -70,8 +71,13 @@ export function RunningHubWorkflowPage({
     workflowKey?: string;
   }>();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const activePageId = pageId ?? routePageId;
+  const productionId = searchParams.get("productionId");
   const createPath = activePageId ? `/pages/${activePageId}/create` : "/create";
+  const backPath = productionId
+    ? `${activePageId ? `/pages/${activePageId}` : ""}/productions/${encodeURIComponent(productionId)}`
+    : createPath;
 
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -244,7 +250,21 @@ export function RunningHubWorkflowPage({
           instanceType,
         },
       );
-      prepend(created);
+      if (productionId) {
+        try {
+          await addProductionItem(activePageId, productionId, created.id);
+          navigate(backPath);
+        } catch (caught) {
+          prepend(created);
+          setError(
+            caught instanceof Error
+              ? `Generation started, but could not add it to the Production: ${caught.message}`
+              : "Generation started, but could not add it to the Production",
+          );
+        }
+      } else {
+        prepend(created);
+      }
       fileInputs.forEach((input) => {
         setFile(input, null);
         setLibraryFile(input, null);
@@ -313,11 +333,11 @@ export function RunningHubWorkflowPage({
       pageTitle={workflow?.label ?? "RunningHub workflow"}
       sidebar={activePageId ? "page" : "global"}
       pageId={activePageId}
-      backTo={createPath}
+      backTo={backPath}
     >
-      <Link to={createPath} className="secondary-button">
+      <Link to={backPath} className="secondary-button">
         <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-        Back to Create
+        {productionId ? "Back to Production" : "Back to Create"}
       </Link>
       {loadError ? <p className="status error">{loadError}</p> : null}
       {workflow ? (

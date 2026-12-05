@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LayoutGrid,
   Sparkles,
+  Clapperboard,
   X,
 } from "lucide-react";
 import { useMatch, useNavigate } from "react-router-dom";
@@ -80,9 +81,11 @@ export function WorkspaceTabs() {
               ? LayoutDashboard
               : tab.label === "Pages"
                 ? LayoutGrid
-              : tab.label === "Create"
-                ? Sparkles
-                : Image;
+                : tab.label === "Productions"
+                  ? Clapperboard
+                  : tab.label === "Create"
+                    ? Sparkles
+                    : Image;
         return (
           <div
             key={tab.key}

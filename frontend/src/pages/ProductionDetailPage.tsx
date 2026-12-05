@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
+import { getCatalog, listGenerations } from "../generationApi";
 import {
   getProduction,
   listProductionItems,
@@ -9,13 +10,13 @@ import {
   removeProductionItem,
   addProductionItem,
 } from "../productionApi";
-import { listGenerations } from "../generationApi";
 import { formatDateTime } from "../format";
 import type {
   Production,
   ProductionItem,
   Generation,
   ShellRouteProps,
+  Workflow,
 } from "../types";
 
 type ProductionDetailPageProps = ShellRouteProps & {
@@ -43,6 +44,18 @@ export function ProductionDetailPage({
   const [showLibraryPicker, setShowLibraryPicker] = useState(false);
   const [libraryItems, setLibraryItems] = useState<Generation[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
+  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [workflowError, setWorkflowError] = useState("");
+
+  useEffect(() => {
+    getCatalog()
+      .then(({ runningHubWorkflows }) => setWorkflows(runningHubWorkflows))
+      .catch((caught: unknown) =>
+        setWorkflowError(
+          caught instanceof Error ? caught.message : "Unable to load generators",
+        ),
+      );
+  }, []);
 
   async function loadProduction() {
     if (!productionId) return;
@@ -68,6 +81,34 @@ export function ProductionDetailPage({
   useEffect(() => {
     void loadProduction();
   }, [activePageId, productionId]);
+
+  const hasProcessingItems = items.some(
+    (item) => item.generation.status === "PROCESSING",
+  );
+
+  useEffect(() => {
+    if (!productionId || !hasProcessingItems) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      listProductionItems(activePageId, productionId)
+        .then((updatedItems) => {
+          if (active) setItems(updatedItems);
+        })
+        .catch((caught: unknown) => {
+          if (active) {
+            setError(
+              caught instanceof Error
+                ? caught.message
+                : "Unable to refresh production items",
+            );
+          }
+        });
+    }, 2000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [activePageId, hasProcessingItems, productionId]);
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -221,6 +262,12 @@ export function ProductionDetailPage({
           )}
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
+          <Link
+            to={activePageId ? `/pages/${activePageId}/productions` : "/productions"}
+            className="secondary-button"
+          >
+            Back to Productions
+          </Link>
           <button
             onClick={() => setEditing(!editing)}
             className="secondary-button"
@@ -234,6 +281,52 @@ export function ProductionDetailPage({
       </header>
 
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
+
+      <section className="panel production-generators">
+        <div>
+          <h2>Generate content</h2>
+          <p>Choose an image generator or a workflow by its output media type.</p>
+        </div>
+        {workflowError && <p className="error" role="alert">{workflowError}</p>}
+        <div className="production-generator-group">
+          <h3>Images</h3>
+          <Link
+            className="secondary-button"
+            to={`${activePageId ? `/pages/${activePageId}` : ""}/create/gpt-image-gen?productionId=${encodeURIComponent(production.id)}`}
+          >
+            GPT Image
+          </Link>
+          {workflows
+            .filter((workflow) => workflow.outputType.toLowerCase() === "image")
+            .map((workflow) => (
+              <Link
+                className="secondary-button"
+                key={workflow.key}
+                to={`${activePageId ? `/pages/${activePageId}` : ""}/create/rh/${encodeURIComponent(workflow.key)}?productionId=${encodeURIComponent(production.id)}`}
+              >
+                {workflow.label}
+              </Link>
+            ))}
+        </div>
+        <div className="production-generator-group">
+          <h3>Videos</h3>
+          {workflows
+            .filter((workflow) => workflow.outputType.toLowerCase() === "video")
+            .map((workflow) => (
+              <Link
+                className="secondary-button"
+                key={workflow.key}
+                to={`${activePageId ? `/pages/${activePageId}` : ""}/create/rh/${encodeURIComponent(workflow.key)}?productionId=${encodeURIComponent(production.id)}`}
+              >
+                {workflow.label}
+              </Link>
+            ))}
+          {!workflowError &&
+            workflows.every(
+              (workflow) => workflow.outputType.toLowerCase() !== "video",
+            ) && <p className="status">No video workflows are available.</p>}
+        </div>
+      </section>
 
       {editing && (
         <form onSubmit={handleUpdate} className="panel" style={{ marginBottom: "1.5rem" }}>
@@ -347,18 +440,45 @@ export function ProductionDetailPage({
                   backgroundColor: "#f0f0f0",
                 }}
               >
-                <img
-                  src={`data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect fill='%23ddd' width='200' height='200'/%3E%3C/svg%3E`}
-                  alt={item.generation.id}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  }}
-                />
+                {item.generation.outputs[0] ? (
+                  item.generation.mediaType === "VIDEO" ? (
+                    <video
+                      src={item.generation.outputs[0].url}
+                      controls
+                      preload="metadata"
+                      aria-label={item.generation.outputs[0].name}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  ) : (
+                    <img
+                      src={item.generation.outputs[0].url}
+                      alt={item.generation.outputs[0].name}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  )
+                ) : (
+                  <div className="status" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
+                    {item.generation.status === "PROCESSING"
+                      ? "Generating..."
+                      : item.generation.status === "FAILED"
+                        ? "Generation failed"
+                        : "No output"}
+                  </div>
+                )}
               </div>
               <button
                 onClick={() => handleRemoveItem(item.generationId)}
@@ -379,6 +499,24 @@ export function ProductionDetailPage({
       )}
 
       <style>{`
+        .production-generators {
+          display: grid;
+          gap: 1rem;
+          margin-bottom: 1.5rem;
+        }
+        .production-generators h2,
+        .production-generator-group h3 {
+          margin: 0;
+        }
+        .production-generator-group {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.5rem;
+        }
+        .production-generator-group h3 {
+          width: 100%;
+        }
         .media-grid {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

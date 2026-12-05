@@ -7,7 +7,7 @@ import {
   X,
 } from "lucide-react";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { GenerationFeed } from "../components/generations/GenerationFeed";
@@ -17,6 +17,7 @@ import {
   getCatalog,
   getGeneration,
 } from "../generationApi";
+import { addProductionItem } from "../productionApi";
 import { useGenerationPages } from "../hooks/useGenerationPages";
 import type { Generation, MediaItem, ShellRouteProps } from "../types";
 
@@ -52,8 +53,13 @@ export function GptImageGenPage({
 }: GptImageGenPageProps) {
   const { pageId: routePageId } = useParams<{ pageId?: string }>();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const activePageId = pageId ?? routePageId;
+  const productionId = searchParams.get("productionId");
   const createPath = activePageId ? `/pages/${activePageId}/create` : "/create";
+  const backPath = productionId
+    ? `${activePageId ? `/pages/${activePageId}` : ""}/productions/${encodeURIComponent(productionId)}`
+    : createPath;
 
   const [models, setModels] = useState(FALLBACK_MODELS);
   const [prompt, setPrompt] = useState("");
@@ -270,7 +276,21 @@ export function GptImageGenPage({
     setError("");
     try {
       const generation = await createImageGeneration(input, activePageId);
-      prepend(generation);
+      if (productionId) {
+        try {
+          await addProductionItem(activePageId, productionId, generation.id);
+          navigate(backPath);
+        } catch (requestError) {
+          prepend(generation);
+          setError(
+            requestError instanceof Error
+              ? `Image generated, but could not add it to the Production: ${requestError.message}`
+              : "Image generated, but could not add it to the Production",
+          );
+        }
+      } else {
+        prepend(generation);
+      }
     } catch (requestError) {
       // Give the user their work back unless they have already started a new prompt.
       if (!(promptInput.current?.value ?? "").trim()) {
@@ -300,11 +320,11 @@ export function GptImageGenPage({
       pageTitle="Image"
       sidebar={activePageId ? "page" : "global"}
       pageId={activePageId}
-      backTo={createPath}
+      backTo={backPath}
     >
-      <Link to={createPath} className="secondary-button">
+      <Link to={backPath} className="secondary-button">
         <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-        Back to Create
+        {productionId ? "Back to Production" : "Back to Create"}
       </Link>
       <div className="image-gen-layout">
         <form className="panel image-gen-form" onSubmit={submit}>
