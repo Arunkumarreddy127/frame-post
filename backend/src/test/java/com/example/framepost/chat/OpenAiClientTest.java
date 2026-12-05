@@ -164,7 +164,7 @@ class OpenAiClientTest {
                 ? """
                         data: {"type":"response.created","response":{"id":"response-1"}}
 
-                        data: {"type":"response.output_item.done","item":{"type":"function_call","call_id":"call-1","name":"read_selected_instruction_file","arguments":"{\\"file_id\\":\\"file-1\\"}"}}
+                        data: {"type":"response.output_item.done","item":{"type":"function_call","call_id":"call-1","name":"read_instruction_file","arguments":"{\\"file_id\\":\\"file-1\\"}"}}
 
                         data: [DONE]
 

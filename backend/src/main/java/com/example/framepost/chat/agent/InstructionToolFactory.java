@@ -14,9 +14,9 @@ public class InstructionToolFactory {
     public static ToolDefinition readInstructionTool() {
         return new InstructionToolImpl(
                 READ_INSTRUCTION_TOOL_ID,
-                "read_selected_instruction_file",
-                "Read the complete content of a selected instruction file when it is relevant to answering the user. " +
-                "You may only request files from the selected-file catalog.",
+                "read_instruction_file",
+                "Read the complete content of an instruction file when it is relevant to answering the user. " +
+                "You may request any file from the available instruction files catalog.",
                 buildReadSchema(),
                 ToolDefinition.RiskLevel.READ
         );
@@ -25,7 +25,7 @@ public class InstructionToolFactory {
     public static ToolDefinition updateInstructionTool() {
         return new InstructionToolImpl(
                 UPDATE_INSTRUCTION_TOOL_ID,
-                "propose_instruction_update",
+                "update_instruction_file",
                 "Propose changes to an existing instruction file. The changes will be presented to the user for review. " +
                 "Only use this tool when you have concrete improvements to suggest.",
                 buildUpdateSchema(),

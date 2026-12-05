@@ -24,7 +24,7 @@ class InstructionToolHandlerTest {
                 Instant.now(), Instant.now());
         
         AgentLoopClient.ToolCall call = new AgentLoopClient.ToolCall(
-                "call-1", "read_selected_instruction_file", "{\"file_id\": \"file-id\"}"
+                "call-1", "read_instruction_file", "{\"file_id\": \"file-id\"}"
         );
         
         InstructionToolHandler.ToolCallResult result = handler.handleInstructionTool(
@@ -44,7 +44,7 @@ class InstructionToolHandlerTest {
                 Instant.now(), Instant.now());
         
         AgentLoopClient.ToolCall call = new AgentLoopClient.ToolCall(
-                "call-1", "propose_instruction_update", 
+                "call-1", "update_instruction_file", 
                 "{\"file_id\": \"file-id\", \"proposed_content\": \"Be very professional.\"}"
         );
         
@@ -81,7 +81,7 @@ class InstructionToolHandlerTest {
     @Test
     void rejectsReadOfNonselectedFile() {
         AgentLoopClient.ToolCall call = new AgentLoopClient.ToolCall(
-                "call-1", "read_selected_instruction_file", "{\"file_id\": \"missing-id\"}"
+                "call-1", "read_instruction_file", "{\"file_id\": \"missing-id\"}"
         );
         
         InstructionToolHandler.ToolCallResult result = handler.handleInstructionTool(

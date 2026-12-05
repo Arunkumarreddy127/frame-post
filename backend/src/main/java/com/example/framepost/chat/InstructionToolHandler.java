@@ -29,9 +29,9 @@ public class InstructionToolHandler {
         List<ChatService.InstructionFileProposal> proposals = new ArrayList<>();
         
         ToolCallResult result;
-        if ("read_selected_instruction_file".equals(call.name())) {
+        if ("read_instruction_file".equals(call.name())) {
             result = handleReadInstructionFile(call, instructionFiles);
-        } else if ("propose_instruction_update".equals(call.name())) {
+        } else if ("update_instruction_file".equals(call.name())) {
             result = handleUpdateProposal(call, instructionFiles, proposals);
         } else if ("create_instruction_file".equals(call.name())) {
             result = handleCreateProposal(call, proposals);
@@ -54,7 +54,7 @@ public class InstructionToolHandler {
                     .findFirst();
             
             if (file.isEmpty()) {
-                return error("The requested instruction file is not selected for this conversation");
+                return error("The requested instruction file is not available in this workspace scope");
             }
             
             InstructionFile f = file.get();
@@ -84,7 +84,7 @@ public class InstructionToolHandler {
                     .findFirst();
             
             if (file.isEmpty()) {
-                return error("The requested instruction file is not selected for this conversation");
+                return error("The requested instruction file is not available in this workspace scope");
             }
             
             InstructionFile f = file.get();

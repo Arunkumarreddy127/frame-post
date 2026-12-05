@@ -128,6 +128,15 @@ public class InstructionFileService {
                 .toList();
     }
 
+    /** Gets all instruction files available in the given page scope (page-scoped + global user files). */
+    public List<InstructionFile> getAllForScope(String userId, String pageId) {
+        List<InstructionFile> result = new ArrayList<>(files.findByUserIdAndPageIdIsNullOrderByNameAsc(userId));
+        if (pageId != null) {
+            result.addAll(files.findByUserIdAndPageIdOrderByNameAsc(userId, pageId));
+        }
+        return result;
+    }
+
     private boolean usableIn(InstructionFile file, String pageId) {
         return file.pageId() == null || file.pageId().equals(pageId);
     }

@@ -32,9 +32,9 @@ public class OpenAiClient {
 
     private static final URI DEFAULT_RESPONSES_URI = URI.create("https://api.openai.com/v1/responses");
 
-    static final String INSTRUCTION_UPDATE_TOOL = "propose_instruction_update";
+    static final String INSTRUCTION_UPDATE_TOOL = "update_instruction_file";
     static final String INSTRUCTION_CREATE_TOOL = "create_instruction_file";
-    static final String INSTRUCTION_READ_TOOL = "read_selected_instruction_file";
+    static final String INSTRUCTION_READ_TOOL = "read_instruction_file";
     private static final int MAX_TOOL_CONTINUATIONS = 5;
 
     private final HttpClient httpClient;

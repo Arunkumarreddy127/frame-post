@@ -286,7 +286,7 @@ class ChatServiceTest {
     }
 
     @Test
-    void catalogsSelectedInstructionFilesWithoutAppendingTheirContent() {
+    void catalogsAvailableInstructionFilesWithoutAppendingTheirContent() {
         Instant now = Instant.now();
         Page page = new Page("page-id", user.id(), "Dreamverse", "Description", "Bio", null, now, now);
         InstructionFile file = new InstructionFile(
@@ -297,10 +297,10 @@ class ChatServiceTest {
 
         assertTrue(text.contains("Name: Dreamverse"));
         assertTrue(text.contains("<instruction_file id=\"file-id\" name=\"Tone\" />"));
-        assertTrue(text.contains("read_selected_instruction_file"));
-        assertTrue(text.contains("propose_instruction_update"));
+        assertTrue(text.contains("read_instruction_file"));
+        assertTrue(text.contains("update_instruction_file"));
         assertTrue(!text.contains(file.content()));
-        assertTrue(text.indexOf("</page>") < text.indexOf("<selected_instruction_files>"));
+        assertTrue(text.indexOf("</page>") < text.indexOf("<available_instruction_files>"));
     }
 
     @Test
