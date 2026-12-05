@@ -23,6 +23,11 @@ import com.example.framepost.page.PageService;
 import com.example.framepost.generation.LibraryFile;
 import com.example.framepost.generation.LibraryFileResolver;
 import com.example.framepost.storage.StorageService;
+import com.example.framepost.chat.agent.AgentLoopClient;
+import com.example.framepost.chat.agent.AgentLoopLimits;
+import com.example.framepost.chat.agent.ToolRegistry;
+import com.example.framepost.chat.agent.InstructionToolFactory;
+import com.example.framepost.chat.agent.AgentLoopClient.ToolCall;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -55,6 +60,9 @@ public class ChatService {
     private final StorageService storage;
     private final LibraryFileResolver libraryFiles;
     private final GlobalRulesProvider globalRules;
+    private final AgentLoopClient agentLoopClient;
+    private final AgentResponseService agentResponseService;
+    private final InstructionToolHandler instructionToolHandler;
 
     public ChatService(
             ChatConversationRepository conversations,
@@ -66,7 +74,10 @@ public class ChatService {
             InstructionFileService instructionService,
             StorageService storage,
             LibraryFileResolver libraryFiles,
-            GlobalRulesProvider globalRules
+            GlobalRulesProvider globalRules,
+            AgentLoopClient agentLoopClient,
+            AgentResponseService agentResponseService,
+            InstructionToolHandler instructionToolHandler
     ) {
         this.conversations = conversations;
         this.messages = messages;
@@ -78,6 +89,9 @@ public class ChatService {
         this.storage = storage;
         this.libraryFiles = libraryFiles;
         this.globalRules = globalRules;
+        this.agentLoopClient = agentLoopClient;
+        this.agentResponseService = agentResponseService;
+        this.instructionToolHandler = instructionToolHandler;
     }
 
     public List<ChatConversationSummary> list(User user, String pageId) {
@@ -597,6 +611,254 @@ public class ChatService {
         }
     }
 
+    public SseEmitter streamAgentResponse(
+            User user,
+            String pageId,
+            String conversationId,
+            SendMessageRequest request
+    ) {
+        return streamAgentResponse(user, pageId, conversationId, request, List.of(), List.of());
+    }
+
+    public SseEmitter streamAgentResponse(
+            User user,
+            String pageId,
+            String conversationId,
+            SendMessageRequest request,
+            List<MultipartFile> uploads,
+            List<String> libraryKeys
+    ) {
+        validateScope(user, pageId);
+        ChatConversation conversation = findConversation(user, pageId, conversationId);
+        String content = validateContent(request.content(), uploads, libraryKeys);
+        String model = validateModel(request.model());
+        Page page = pageId == null ? null : pageService.get(user, pageId);
+        List<InstructionFile> instructionFiles = instructionService.resolveSelected(
+                user.id(),
+                pageId,
+                conversation.instructionFileIds()
+        );
+
+        String messageId = UUID.randomUUID().toString();
+        List<ChatAttachment> persistedAttachments = persistAttachments(user, conversation, messageId, uploads, libraryKeys);
+        Instant now = Instant.now();
+        try {
+            messages.save(new ChatMessage(
+                    messageId,
+                    conversation.id(),
+                    ChatRole.USER,
+                    content,
+                    null,
+                    ChatMessageStatus.COMPLETED,
+                    now,
+                    persistedAttachments
+            ));
+        } catch (RuntimeException exception) {
+            persistedAttachments.forEach(file -> storage.delete(file.storageKey()));
+            throw exception;
+        }
+
+        ChatConversation updatedConversation = updateConversationForPrompt(
+                conversation, model, content.isBlank() ? "Image conversation" : content, now);
+        List<ChatMessage> context = contextForConversation(updatedConversation.id());
+
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MILLIS);
+        startAgentResponse(emitter, updatedConversation, instructionFiles, context, model, null);
+        return emitter;
+    }
+
+    private void startAgentResponse(
+            SseEmitter emitter,
+            ChatConversation conversation,
+            List<InstructionFile> instructionFiles,
+            List<ChatMessage> context,
+            String model,
+            String retryMessageId
+    ) {
+        Thread worker = Thread.ofVirtual()
+                .name("agent-stream-" + conversation.id())
+                .unstarted(() -> executeAgentLoop(
+                        emitter, conversation, instructionFiles, context, model, retryMessageId));
+        
+        Runnable cancel = () -> {
+            if (worker.isAlive()) {
+                worker.interrupt();
+            }
+        };
+        emitter.onCompletion(cancel);
+        emitter.onTimeout(cancel);
+        emitter.onError(ignored -> cancel.run());
+        worker.start();
+    }
+
+    private void executeAgentLoop(
+            SseEmitter emitter,
+            ChatConversation conversation,
+            List<InstructionFile> instructionFiles,
+            List<ChatMessage> context,
+            String model,
+            String retryMessageId
+    ) {
+        StringBuilder reply = new StringBuilder();
+        List<InstructionFileProposal> proposals = new ArrayList<>();
+        
+        try {
+            ToolRegistry toolRegistry = new ToolRegistry();
+            if (!instructionFiles.isEmpty()) {
+                toolRegistry.register(InstructionToolFactory.readInstructionTool());
+                toolRegistry.register(InstructionToolFactory.updateInstructionTool());
+                toolRegistry.register(InstructionToolFactory.createInstructionTool());
+            }
+
+            agentLoopClient.runAgent(
+                    model,
+                    developerInstructions(null, instructionFiles),
+                    context,
+                    toolRegistry,
+                    AgentLoopLimits.defaults(),
+                    new AgentResponseCallbacks(this, emitter, reply, proposals, instructionFiles, instructionToolHandler),
+                    call -> executeInstructionTool(call, instructionFiles, proposals)
+            );
+
+            if (reply.isEmpty() && !proposals.isEmpty()) {
+                String note = proposals.stream()
+                        .map(p -> {
+                            if (p instanceof InstructionProposal update) {
+                                return "I proposed an update to " + update.fileName();
+                            } else if (p instanceof InstructionCreationProposal create) {
+                                return "I proposed a new instruction file: " + create.name();
+                            }
+                            return "I proposed a change";
+                        })
+                        .collect(Collectors.joining(". ")) + ". Review it and apply it if it looks right.";
+                reply.append(note);
+                send(emitter, "delta", Map.of("text", note));
+            }
+
+            if (reply.isEmpty()) {
+                throw new AgentLoopClient.AgentLoopException("Agent returned an empty response");
+            }
+
+            ChatMessage assistantMessage = messages.save(new ChatMessage(
+                    null,
+                    conversation.id(),
+                    ChatRole.ASSISTANT,
+                    reply.toString(),
+                    model,
+                    ChatMessageStatus.COMPLETED,
+                    Instant.now()
+            ));
+
+            if (retryMessageId != null) {
+                messages.deleteById(retryMessageId);
+            }
+
+            ChatConversation updated = conversations.save(
+                    conversation.with(conversation.title(), model, Instant.now())
+            );
+
+            send(emitter, "complete", Map.of(
+                    "conversation", ChatConversationSummary.from(updated, pageName(updated)),
+                    "message", ChatMessageResponse.from(assistantMessage)
+            ));
+            emitter.complete();
+        } catch (Exception exception) {
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+
+            if (retryMessageId == null) {
+                messages.save(new ChatMessage(
+                        null,
+                        conversation.id(),
+                        ChatRole.ASSISTANT,
+                        "Unable to complete the response.",
+                        model,
+                        ChatMessageStatus.FAILED,
+                        Instant.now()
+                ));
+            } else {
+                ChatMessage retryMessage = messages.findById(retryMessageId).orElseThrow();
+                messages.save(new ChatMessage(
+                        retryMessage.id(),
+                        retryMessage.conversationId(),
+                        ChatRole.ASSISTANT,
+                        "Unable to complete the response.",
+                        model,
+                        ChatMessageStatus.FAILED,
+                        retryMessage.createdAt(),
+                        retryMessage.attachments()
+                ));
+            }
+
+            send(emitter, "error", Map.of("message", errorMessage(exception)));
+            emitter.complete();
+        }
+    }
+
+    private String executeInstructionTool(ToolCall call, List<InstructionFile> instructionFiles, List<InstructionFileProposal> proposals) {
+        InstructionToolHandler.ToolCallResult result = instructionToolHandler.handleInstructionTool(call, instructionFiles);
+        proposals.addAll(result.proposals());
+        
+        try {
+            return new ObjectMapper().writeValueAsString(result.output());
+        } catch (IOException exception) {
+            throw new IllegalStateException("Unable to encode tool result", exception);
+        }
+    }
+
+    private record AgentResponseCallbacks(
+            ChatService service,
+            SseEmitter emitter,
+            StringBuilder reply,
+            List<InstructionFileProposal> proposals,
+            List<InstructionFile> instructionFiles,
+            InstructionToolHandler handler
+    ) implements com.example.framepost.chat.agent.AgentLoopCallbacks {
+        @Override
+        public void onThinking(String text) {
+            try {
+                service.send(emitter, "thinking", text);
+            } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onContentDelta(String text) {
+            reply.append(text);
+            try {
+                service.send(emitter, "delta", Map.of("text", text));
+            } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onToolCall(ToolCallEvent event) {
+            try {
+                service.send(emitter, "tool_call", Map.of(
+                        "call_id", event.callId(),
+                        "tool_name", event.toolName(),
+                        "arguments", event.arguments()
+                ));
+            } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onToolResult(ToolResultEvent event) {
+            try {
+                service.send(emitter, "tool_result", Map.of(
+                        "call_id", event.callId(),
+                        "result", event.result()
+                ));
+            } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onError(String message) {
+            try {
+                service.send(emitter, "error", Map.of("message", message));
+            } catch (Exception ignored) {}
+        }
+    }
+
     private ChatConversation updateConversationForPrompt(
             ChatConversation conversation,
             String model,
@@ -836,7 +1098,7 @@ public class ChatService {
                 .orElse("Deleted page");
     }
 
-    private void send(SseEmitter emitter, String event, Object data) {
+    void send(SseEmitter emitter, String event, Object data) {
         try {
             emitter.send(SseEmitter.event().name(event).data(data));
         } catch (IOException exception) {
