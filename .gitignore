@@ -16,3 +16,6 @@ backend/.mvn/
 .idea/
 .vscode/
 .DS_Store
+*.classpath
+*.project
+.settings/

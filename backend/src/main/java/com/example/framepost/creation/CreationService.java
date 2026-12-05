@@ -262,7 +262,7 @@ public class CreationService {
         return toItemResponses(user, pageId, items.findByCreationIdOrderByPositionAsc(id));
     }
 
-    Creation load(User user, String pageId, String id) {
+    public Creation load(User user, String pageId, String id) {
         validateScope(user, pageId);
         return creations.findByIdAndUserId(id, user.id())
                 .filter(creation -> Objects.equals(creation.pageId(), pageId))

@@ -33,6 +33,7 @@ import com.example.framepost.creation.ProductionService.SceneResponse;
 import com.example.framepost.creation.ProductionService.ShotOrderRequest;
 import com.example.framepost.creation.ProductionService.ShotRequest;
 import com.example.framepost.creation.ProductionService.ShotResponse;
+import com.example.framepost.script.ScriptService;
 
 /**
  * Creations API. Each route also exists under {@code /api/pages/{pageId}} to scope it to one page.
@@ -46,11 +47,14 @@ public class CreationController {
     private final CreationService service;
     private final ProductionService production;
     private final AuthService authService;
+    private final ScriptService scripts;
 
-    public CreationController(CreationService service, ProductionService production, AuthService authService) {
+    public CreationController(
+            CreationService service, ProductionService production, AuthService authService, ScriptService scripts) {
         this.service = service;
         this.production = production;
         this.authService = authService;
+        this.scripts = scripts;
     }
 
     @GetMapping({"/creations", "/pages/{pageId}/creations"})
@@ -96,6 +100,7 @@ public class CreationController {
             HttpServletRequest request
     ) {
         service.delete(currentUser(request), pageId, id);
+        scripts.deleteForCreation(id);
         return ResponseEntity.noContent().build();
     }
 

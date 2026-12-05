@@ -133,8 +133,9 @@ Shot fields (all optional, so a shot can be created with just a title):
 3. **Production UI:** shot workspace, tool cards, launch-and-return flow for Image and Video.
 4. **Edit and Upscale:** wire these once their backing tool exists, and then Chat with shot context.
 5. **Preview and polish:** Preview tab, final-output selection, empty and error states.
+6. **Script-to-production breakdown:** approve an immutable script version, ask AI for a structured scene/shot proposal, review/edit it, then apply it in one user-confirmed operation. See [Script-to-production breakdown](#script-to-production-breakdown-planned) for requirements.
 
-Each phase ships independently. Phase 1 leaves the current UI unchanged.
+Each phase ships independently. Phase 1 leaves the current UI unchanged. Phase 6 depends on the scene/shot APIs and the Script workspace's approval/version snapshot, but not on batch generation or Preview.
 
 ## Phase 1 implementation notes
 
@@ -160,6 +161,34 @@ Each phase ships independently. Phase 1 leaves the current UI unchanged.
 - Edit, Upscale, and Chat show "Coming soon" (phase 4).
 - Batch run (phase 3b) is not started.
 
+## Script-to-production breakdown (planned)
+
+This is a distinct, approval-first workflow that turns an approved script into the existing `creation_scenes` and `creation_shots` records. It does not ask users to copy and paste AI output, and the model must not directly create or mutate production records.
+
+### User flow
+
+1. The user finalizes and explicitly approves a script revision. Approval refers to an immutable version/snapshot, so later edits cannot silently change what a breakdown refers to.
+2. The user starts **Generate breakdown**. The backend sends that approved snapshot, its revision/version identifier, and relevant asset manifest to the model.
+3. The model calls one proposal tool, `propose_scene_breakdown`, returning an ordered, structured draft: scenes with titles/descriptions and shots with titles, briefs, shot size/types, movement and duration. Each scene/shot includes a source range into the approved script so the user can trace and later reopen the passage.
+4. The backend validates the tool arguments and stores/emits a pending proposal only. It does not call scene/shot create methods during the model tool loop.
+5. The UI renders a review tree (Scene → Shots) with source passage links. The user can edit fields, reorder scenes/shots, add/remove/split/merge entries, then Apply or discard the proposal.
+6. **Apply breakdown** submits the reviewed proposal to a dedicated backend operation. The backend revalidates user, creation, script version, scene/shot fields, and ordering, then creates the records through the existing production services. Return the created outline and navigate to Scenes & Shots. Applying twice must not duplicate records.
+
+### Data and safety requirements
+
+- Persist the proposal with `creationId`, `userId`, approved script version/revision, ordered scene/shot payload, status (`PENDING`/`APPLIED`/`REJECTED`/`EXPIRED`), and timestamps. Keep a proposal ID; never trust a model-supplied user, page, creation, scene, or shot ID.
+- Store source references against the immutable approved script version (version number/ID plus start/end offsets, or an equivalent stable range). A script edit after approval must not move the source links; require re-approval before a new breakdown.
+- Use a dedicated proposal/apply endpoint rather than having the model call `create_scene` and `create_shot` tools. This keeps generation non-mutating, lets users revise the complete outline, and avoids partial creation if the model stops midway.
+- Applying validates the entire proposal before writes, preserves the reviewed order and is idempotent. Define transaction/rollback behavior for deployments where MongoDB transactions are unavailable.
+- Keep the payload bounded (scene count, shots per scene, text lengths and total output size); reject malformed or out-of-range source offsets. Show validation errors in the review UI without silently dropping entries.
+- Match assets by stable creation asset IDs only when the user-visible asset catalog provides them; treat names/descriptions as context, not authority. Asset assignment is optional for the first breakdown release.
+
+### Scope and dependencies
+
+- Requires the Script workspace's versioning plus script approval/snapshot UI, and the existing scene/shot create/update/reorder APIs.
+- This is a new phase that can follow the scene/shot data and API phase; it does not depend on batch generation, edit/upscale support, or Preview.
+- Follow-on: use the source-linked shot brief and assigned assets to prefill the existing Image/Video generation flows. Keep generation as a separate user-triggered action with its existing confirmation/cost behavior.
+
 ## Verification
 
 - Backend: `mvn test` in `backend/`.
@@ -176,7 +205,7 @@ Each phase ships independently. Phase 1 leaves the current UI unchanged.
 
 - **Edit, Upscale and Chat:** Edit can reuse image generation with an attached input. The upscaler is only planned, so the card could appear as "coming soon". Chat needs a context hook into `ChatPanel`. What should phase 3 cover?
 - **Shot status:** is the derived rule above right, or should users set it manually?
-- **Scene/shot creation:** manual only, or also generated from a prompt or script by chat? This plan covers manual only.
+- **Scene/shot creation:** manual creation remains supported. AI-assisted script breakdown is now planned in [Script-to-production breakdown](#script-to-production-breakdown-planned): the model proposes a structured outline, the user reviews it, and a dedicated apply action creates the scenes and shots. The model does not write production records directly.
 - **Preview scope:** a simple sequential player, or stitched export? Export is out of scope here.
 - **Shot field choices:** are the lists from your screenshots the full catalog? Is whole seconds with a 120 s cap right for duration? Should shot size, types and movement be added to generation prompts automatically, or only offered as optional text as the plan assumes?
 - **Batch runs:** should steps run sequentially (as planned) or in parallel across shots? What is the confirmation threshold for a run? Should a run be allowed to continue past a failed step?

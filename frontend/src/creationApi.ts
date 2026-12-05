@@ -23,11 +23,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function scoped(pageId: string | undefined, path: string) {
+export function scoped(pageId: string | undefined, path: string) {
   return pageId ? `/api/pages/${pageId}${path}` : `/api${path}`;
 }
 
-function json(method: string, body: unknown): RequestInit {
+export function json(method: string, body: unknown): RequestInit {
   return {
     method,
     headers: { "Content-Type": "application/json" },

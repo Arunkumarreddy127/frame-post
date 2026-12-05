@@ -19,7 +19,9 @@ import {
 } from "../components/creations/CreationThumb";
 import { CreationBreadcrumbs } from "../components/creations/CreationBreadcrumbs";
 import { ProductionBoard } from "../components/creations/ProductionBoard";
+import { AssetNotes } from "../components/creations/AssetNotes";
 import { SceneWorkspace } from "../components/creations/SceneWorkspace";
+import { ScriptWorkspace } from "../components/creations/ScriptWorkspace";
 import { ShotWorkspace } from "../components/creations/ShotWorkspace";
 import { adjacentShots, findShot } from "../components/creations/shotTarget";
 import {
@@ -43,6 +45,7 @@ import {
   updateCreation,
 } from "../creationApi";
 import { getCatalog } from "../generationApi";
+import { listAssetMeta, type AssetMeta } from "../scriptApi";
 import { formatDate } from "../format";
 import type {
   Creation,
@@ -56,7 +59,7 @@ import type {
 import { ACTION_TOOLS, actionLabel } from "../creationTools";
 
 type CreationDetailPageProps = ShellRouteProps & { pageId?: string };
-type CreationTab = "assets" | "scenes";
+type CreationTab = "script" | "assets" | "scenes";
 type PickerTarget = {
   shotId?: string;
   tool?: CreationTool;
@@ -87,6 +90,7 @@ export function CreationDetailPage({
   const [creation, setCreation] = useState<Creation | null>(null);
   const [items, setItems] = useState<CreationItem[]>([]);
   const [outline, setOutline] = useState<CreationOutline | null>(null);
+  const [assetMeta, setAssetMeta] = useState<Record<string, AssetMeta>>({});
   const shotParam = searchParams.get("shot");
   const sceneParam = searchParams.get("scene");
   const [tab, setTab] = useState<CreationTab>("scenes");
@@ -169,6 +173,39 @@ export function CreationDetailPage({
       cancelled = true;
     };
   }, [pageId, creationId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listAssetMeta(pageId, creationId)
+      .then((list) => {
+        if (!cancelled) setAssetMeta(Object.fromEntries(list.map((meta) => [meta.itemId, meta])));
+      })
+      .catch((requestError: unknown) => {
+        if (!cancelled) setError(errorMessage(requestError, "Unable to load asset notes"));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pageId, creationId]);
+
+  function saveAssetNotes(itemId: string, meta: AssetMeta | null) {
+    setAssetMeta((current) => {
+      const next = { ...current };
+      if (meta) next[itemId] = meta;
+      else delete next[itemId];
+      return next;
+    });
+  }
+
+  // Mirrors the server: unassigned assets, plus assigned items the user named or pinned.
+  const scriptAssets = items.filter((item) => {
+    const meta = assetMeta[item.id];
+    return (!item.sceneId && !item.shotId) || Boolean(meta?.name) || Boolean(meta?.pinned);
+  });
+  const assetSummary = {
+    total: scriptAssets.length,
+    pinned: scriptAssets.filter((item) => assetMeta[item.id]?.pinned).length,
+  };
 
   useEffect(() => {
     if (creation) setCreationTabLabel(creationId, creation.name);
@@ -463,6 +500,15 @@ export function CreationDetailPage({
       <button
         type="button"
         role="tab"
+        aria-selected={activeTab === "script"}
+        className={activeTab === "script" ? "active" : ""}
+        onClick={() => selectTab("script")}
+      >
+        Script
+      </button>
+      <button
+        type="button"
+        role="tab"
         aria-selected={activeTab === "assets"}
         className={activeTab === "assets" ? "active" : ""}
         onClick={() => selectTab("assets")}
@@ -625,7 +671,12 @@ export function CreationDetailPage({
                   onSelect: () => selectTab("scenes"),
                 },
                 {
-                  label: activeTab === "assets" ? "Assets" : "Scenes & Shots",
+                  label:
+                    activeTab === "script"
+                      ? "Script"
+                      : activeTab === "assets"
+                        ? "Assets"
+                        : "Scenes & Shots",
                   current: true,
                 },
               ]}
@@ -674,7 +725,15 @@ export function CreationDetailPage({
           onOpenScene={openScene}
           onOpenShot={openShot}
         />
-      ) : tab === "scenes" && outline ? (
+      ) : tab === "script" ? (
+            <ScriptWorkspace
+              key={creationId}
+              pageId={pageId}
+              creationId={creationId}
+              assetSummary={assetSummary}
+              onOpenAssets={() => selectTab("assets")}
+            />
+          ) : tab === "scenes" && outline ? (
             <ProductionBoard
               pageId={pageId}
               creationId={creationId}
@@ -719,6 +778,13 @@ export function CreationDetailPage({
                           {item.generation.inputs.prompt || "No prompt"}
                         </p>
                         <small>{toolLabel(item.generation)}</small>
+                        <AssetNotes
+                          pageId={pageId}
+                          creationId={creationId}
+                          item={item}
+                          meta={assetMeta[item.id]}
+                          onSaved={saveAssetNotes}
+                        />
                       </div>
                       <button
                         type="button"
