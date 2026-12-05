@@ -168,3 +168,20 @@ export type Catalog = {
   imageModels: string[];
   runningHubWorkflows: Workflow[];
 };
+
+export type Production = {
+  id: string;
+  pageId: string | null;
+  name: string;
+  description: string | null;
+  itemCount: number;
+  coverGenerationId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProductionItem = {
+  generationId: string;
+  generation: Generation;
+};
+

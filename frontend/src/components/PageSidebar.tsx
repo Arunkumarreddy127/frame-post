@@ -15,6 +15,7 @@ type PageSidebarProps = {
 const navigation = [
   { label: "Create", suffix: "create" },
   { label: "Library", suffix: "library" },
+  { label: "Productions", suffix: "productions" },
 ];
 
 export function PageSidebar({

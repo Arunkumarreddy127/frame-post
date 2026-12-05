@@ -7,6 +7,8 @@ import { GptImageGenPage } from "../pages/GptImageGenPage";
 import { PageDetailPage } from "../pages/PageDetailPage";
 import { PageEditorPage } from "../pages/PageEditorPage";
 import { LibraryPage } from "../pages/LibraryPage";
+import { ProductionsPage } from "../pages/ProductionsPage";
+import { ProductionDetailPage } from "../pages/ProductionDetailPage";
 import { RunningHubWorkflowPage } from "../pages/RunningHubWorkflowPage";
 import type { ShellRouteProps } from "../types";
 import { useFilesWorkspaceContext } from "./files/FilesWorkspaceProvider";
@@ -128,6 +130,14 @@ export function PageWorkspaceRoutes({ user, onLogout }: ShellRouteProps) {
         path="generations"
         element={<GenerationsPage user={user} onLogout={onLogout} />}
       />
+      <Route
+        path="productions"
+        element={<ProductionsPage user={user} onLogout={onLogout} pageId={pageId} />}
+      />
+      <Route
+        path="productions/:productionId"
+        element={<ProductionDetailPage user={user} onLogout={onLogout} pageId={pageId} />}
+      />
     </>
   );
 
@@ -145,3 +155,4 @@ export function PageWorkspaceRoutes({ user, onLogout }: ShellRouteProps) {
     </>
   );
 }
+

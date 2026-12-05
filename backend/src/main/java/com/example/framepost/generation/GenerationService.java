@@ -17,6 +17,7 @@ import com.example.framepost.generation.ContentGenerationStore.Cursor;
 import com.example.framepost.generation.ContentGenerationStore.Hydrated;
 import com.example.framepost.image.ImageGenerationService;
 import com.example.framepost.page.PageService;
+import com.example.framepost.production.ProductionService;
 import com.example.framepost.runninghub.RunningHubGenerationService;
 import com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView;
 import com.example.framepost.storage.StorageService;
@@ -38,6 +39,7 @@ public class GenerationService {
     private final ImageGenerationService imageService;
     private final RunningHubGenerationService runningHubService;
     private final LibraryFileResolver libraryFiles;
+    private ProductionService productions;
 
     public GenerationService(
             ContentGenerationStore store,
@@ -53,6 +55,10 @@ public class GenerationService {
         this.storage = storage;
         this.imageService = imageService;
         this.runningHubService = runningHubService;
+    }
+
+    public void setProductionService(ProductionService productions) {
+        this.productions = productions;
     }
 
     public record Catalog(List<String> imageModels, List<WorkflowView> runningHubWorkflows) {
@@ -92,6 +98,22 @@ public class GenerationService {
         return toResponse(load(user, pageId, id));
     }
 
+    public List<GenerationResponse> getMany(User user, String pageId, List<String> ids) {
+        validateScope(user, pageId);
+        Map<String, GenerationResponse> byId = ids.stream()
+                .distinct()
+                .map(id -> {
+                    try {
+                        return load(user, pageId, id);
+                    } catch (ResponseStatusException e) {
+                        return null;
+                    }
+                })
+                .filter(hydrated -> hydrated != null)
+                .collect(Collectors.toMap(hydrated -> hydrated.generation().id(), this::toResponse));
+        return ids.stream().distinct().filter(byId::containsKey).map(byId::get).toList();
+    }
+
     public PagedResponse<GenerationResponse> children(
             User user, String pageId, String id, String before, Integer limit
     ) {
@@ -114,6 +136,10 @@ public class GenerationService {
                 .forEach(this::deleteQuietly);
         hydrated.outputs().stream().map(ContentOutput::key).filter(key -> !store.isKeyUsedElsewhere(key, id))
                 .forEach(this::deleteQuietly);
+        // Remove from all productions (if service is initialized)
+        if (productions != null) {
+            productions.removeGenerationFromAll(id);
+        }
     }
 
     public GenerationResponse createImage(User user, String pageId, ImageRequest request) {

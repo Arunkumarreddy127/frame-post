@@ -5,9 +5,9 @@ services:
     ports:
       - "27017:27017"
     environment:
-      MONGO_INITDB_DATABASE: framepost
+      MONGO_INITDB_DATABASE: framepost-phase-1
     volumes:
-      - framepost-mongodb:/data/db
+      - framepost-phase-1-mongodb:/data/db
 
 volumes:
-  framepost-mongodb:
+  framepost-phase-1-mongodb:

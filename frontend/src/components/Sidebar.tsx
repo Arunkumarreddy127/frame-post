@@ -13,6 +13,7 @@ const navigation = [
   { label: "Create", to: "/create", end: true },
   { label: "Library", to: "/library", end: true },
   { label: "Pages", to: "/pages", end: true },
+  { label: "Productions", to: "/productions", end: true },
 ];
 
 export function Sidebar({ backTo = "/home", filesExplorer }: SidebarProps) {

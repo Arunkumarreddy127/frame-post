@@ -9,6 +9,8 @@ import { HomePage } from "../pages/HomePage";
 import { PageEditorPage } from "../pages/PageEditorPage";
 import { PageListPage } from "../pages/PageListPage";
 import { LibraryPage } from "../pages/LibraryPage";
+import { ProductionsPage } from "../pages/ProductionsPage";
+import { ProductionDetailPage } from "../pages/ProductionDetailPage";
 import { RunningHubWorkflowPage } from "../pages/RunningHubWorkflowPage";
 import type { ShellRouteProps } from "../types";
 
@@ -41,6 +43,14 @@ export function GlobalWorkspaceLayout({ user, onLogout }: ShellRouteProps) {
         <Route
           path="/generations"
           element={<GenerationsPage user={user} onLogout={onLogout} />}
+        />
+        <Route
+          path="/productions"
+          element={<ProductionsPage user={user} onLogout={onLogout} />}
+        />
+        <Route
+          path="/productions/:productionId"
+          element={<ProductionDetailPage user={user} onLogout={onLogout} />}
         />
         <Route path="/chat" element={<Navigate to="/home" replace />} />
         <Route
@@ -86,3 +96,4 @@ export function GlobalWorkspaceLayout({ user, onLogout }: ShellRouteProps) {
     </WorkspaceAppShell>
   );
 }
+
