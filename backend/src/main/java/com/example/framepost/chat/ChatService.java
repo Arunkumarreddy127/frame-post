@@ -999,7 +999,14 @@ public class ChatService {
                         escape(file.name())
                 ));
             }
-            text.append("</selected_instruction_files>\n");
+            text.append("""
+                    </selected_instruction_files>
+                    
+                    Available tools for managing instruction files:
+                    - read_selected_instruction_file: Read the complete content of a selected instruction file
+                    - propose_instruction_update: Propose changes to an existing instruction file
+                    - create_instruction_file: Create a new instruction file
+                    """);
         }
         return text.toString();
     }

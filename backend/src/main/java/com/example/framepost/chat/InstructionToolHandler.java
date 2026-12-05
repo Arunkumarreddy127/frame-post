@@ -28,15 +28,20 @@ public class InstructionToolHandler {
     ) {
         List<ChatService.InstructionFileProposal> proposals = new ArrayList<>();
         
+        ToolCallResult result;
         if ("read_selected_instruction_file".equals(call.name())) {
-            return handleReadInstructionFile(call, instructionFiles);
+            result = handleReadInstructionFile(call, instructionFiles);
         } else if ("propose_instruction_update".equals(call.name())) {
-            return handleUpdateProposal(call, instructionFiles, proposals);
+            result = handleUpdateProposal(call, instructionFiles, proposals);
         } else if ("create_instruction_file".equals(call.name())) {
-            return handleCreateProposal(call, proposals);
+            result = handleCreateProposal(call, proposals);
         } else {
-            return error("Unknown instruction tool: " + call.name());
+            result = error("Unknown instruction tool: " + call.name());
         }
+        
+        return result.proposals().isEmpty() && !proposals.isEmpty() 
+            ? new ToolCallResult(result.success(), result.output(), proposals)
+            : result;
     }
     
     private ToolCallResult handleReadInstructionFile(ToolCall call, List<InstructionFile> instructionFiles) {
