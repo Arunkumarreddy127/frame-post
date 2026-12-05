@@ -28,6 +28,8 @@ import com.example.framepost.chat.agent.AgentLoopLimits;
 import com.example.framepost.chat.agent.ToolRegistry;
 import com.example.framepost.chat.agent.InstructionToolFactory;
 import com.example.framepost.chat.agent.AgentLoopClient.ToolCall;
+import com.example.framepost.chat.agent.AgentEventRepository;
+import com.example.framepost.chat.agent.AgentEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -63,6 +65,7 @@ public class ChatService {
     private final AgentLoopClient agentLoopClient;
     private final AgentResponseService agentResponseService;
     private final InstructionToolHandler instructionToolHandler;
+    private final AgentEventRepository agentEvents;
 
     public ChatService(
             ChatConversationRepository conversations,
@@ -77,7 +80,8 @@ public class ChatService {
             GlobalRulesProvider globalRules,
             AgentLoopClient agentLoopClient,
             AgentResponseService agentResponseService,
-            InstructionToolHandler instructionToolHandler
+            InstructionToolHandler instructionToolHandler,
+            AgentEventRepository agentEvents
     ) {
         this.conversations = conversations;
         this.messages = messages;
@@ -92,6 +96,7 @@ public class ChatService {
         this.agentLoopClient = agentLoopClient;
         this.agentResponseService = agentResponseService;
         this.instructionToolHandler = instructionToolHandler;
+        this.agentEvents = agentEvents;
     }
 
     public List<ChatConversationSummary> list(User user, String pageId) {
@@ -716,7 +721,7 @@ public class ChatService {
                     context,
                     toolRegistry,
                     AgentLoopLimits.defaults(),
-                    new AgentResponseCallbacks(this, emitter, reply, proposals, instructionFiles, instructionToolHandler),
+                    new AgentResponseCallbacks(this, conversation.id(), emitter, reply, proposals, instructionFiles, instructionToolHandler),
                     call -> executeInstructionTool(call, instructionFiles, proposals)
             );
 
@@ -809,6 +814,7 @@ public class ChatService {
 
     private record AgentResponseCallbacks(
             ChatService service,
+            String conversationId,
             SseEmitter emitter,
             StringBuilder reply,
             List<InstructionFileProposal> proposals,
@@ -818,6 +824,7 @@ public class ChatService {
         @Override
         public void onThinking(String text) {
             try {
+                service.agentEvents.save(AgentEvent.thinking(conversationId, text));
                 service.send(emitter, "thinking", text);
             } catch (Exception ignored) {}
         }
@@ -826,6 +833,7 @@ public class ChatService {
         public void onContentDelta(String text) {
             reply.append(text);
             try {
+                service.agentEvents.save(AgentEvent.contentDelta(conversationId, text));
                 service.send(emitter, "delta", Map.of("text", text));
             } catch (Exception ignored) {}
         }
@@ -833,6 +841,7 @@ public class ChatService {
         @Override
         public void onToolCall(ToolCallEvent event) {
             try {
+                service.agentEvents.save(AgentEvent.toolCall(conversationId, event.callId(), event.toolName(), event.arguments()));
                 service.send(emitter, "tool_call", Map.of(
                         "call_id", event.callId(),
                         "tool_name", event.toolName(),
@@ -844,6 +853,7 @@ public class ChatService {
         @Override
         public void onToolResult(ToolResultEvent event) {
             try {
+                service.agentEvents.save(AgentEvent.toolResult(conversationId, event.callId(), event.result()));
                 service.send(emitter, "tool_result", Map.of(
                         "call_id", event.callId(),
                         "result", event.result()
@@ -854,6 +864,7 @@ public class ChatService {
         @Override
         public void onError(String message) {
             try {
+                service.agentEvents.save(AgentEvent.error(conversationId, message));
                 service.send(emitter, "error", Map.of("message", message));
             } catch (Exception ignored) {}
         }

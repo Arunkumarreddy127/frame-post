@@ -27,6 +27,7 @@ import com.example.framepost.page.PageRepository;
 import com.example.framepost.page.PageService;
 import com.example.framepost.storage.StorageService;
 import com.example.framepost.chat.agent.AgentLoopClient;
+import com.example.framepost.chat.agent.AgentEventRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -46,6 +47,7 @@ class ChatServiceTest {
     private final AgentLoopClient agentLoopClient = Mockito.mock(AgentLoopClient.class);
     private final AgentResponseService agentResponseService = Mockito.mock(AgentResponseService.class);
     private final InstructionToolHandler instructionToolHandler = Mockito.mock(InstructionToolHandler.class);
+    private final AgentEventRepository agentEvents = Mockito.mock(AgentEventRepository.class);
     private final ChatService service = new ChatService(
             conversations,
             messages,
@@ -59,7 +61,8 @@ class ChatServiceTest {
             new GlobalRulesProvider(""),
             agentLoopClient,
             agentResponseService,
-            instructionToolHandler
+            instructionToolHandler,
+            agentEvents
     );
     private final User user = new User("user-id", "framepost", "hash", Instant.now());
 
@@ -315,7 +318,8 @@ class ChatServiceTest {
                 new GlobalRulesProvider("  Use fenced code blocks.  "),
                 agentLoopClient,
                 agentResponseService,
-                instructionToolHandler
+                instructionToolHandler,
+                agentEvents
         );
         Instant now = Instant.now();
         Page page = new Page("page-id", user.id(), "Dreamverse", "Description", "Bio", null, now, now);
