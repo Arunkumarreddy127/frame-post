@@ -50,7 +50,7 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
   const [error, setError] = useState("");
   const [untitledCount, setUntitledCount] = useState(0);
 
-  const activeTab = tabs.find((tab) => tab.key === activeKey) ?? tabs.at(-1);
+  const activeTab = tabs.find((tab) => tab.key === activeKey);
   const anyDirty = tabs.some(isDirty);
 
   useEffect(() => {
@@ -136,7 +136,7 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
     setActiveKey(file.id);
   }
 
-  function newFile() {
+  function newFile(input: { name: string; scope: Scope }) {
     const key = `untitled-${untitledCount + 1}`;
     setUntitledCount((count) => count + 1);
     setTabs((current) => [
@@ -145,7 +145,7 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
         key,
         fileId: null,
         saved: null,
-        draft: { name: "", content: "", scope: pageId ? "page" : "user" },
+        draft: { name: input.name, content: "", scope: input.scope },
       },
     ]);
     setActiveKey(key);
@@ -170,6 +170,26 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
       if (!accepted) return;
     }
     setTabs((current) => current.filter((item) => item.key !== tab.key));
+    if (activeKey === tab.key) {
+      setActiveKey(
+        tabs.filter((item) => item.key !== tab.key).at(-1)?.key ?? null,
+      );
+    }
+  }
+
+  async function closeAllTabs() {
+    if (tabs.some(isDirty)) {
+      const accepted = await confirm({
+        title: "Close all files?",
+        message: "Unsaved changes in open files will be discarded.",
+        confirmLabel: "Close all",
+        danger: true,
+      });
+      if (!accepted) return false;
+    }
+    setTabs([]);
+    setActiveKey(null);
+    return true;
   }
 
   async function save(tab: Tab) {
@@ -225,6 +245,56 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
     }
   }
 
+  async function saveFileMetadata(
+    file: InstructionFile,
+    draft: Pick<Draft, "name" | "scope">,
+  ) {
+    if (saving) return false;
+    const name = draft.name.trim();
+    if (!name) {
+      setError("Enter a file name before saving.");
+      return false;
+    }
+    if (name === file.name && draft.scope === file.scope) return true;
+
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await updateInstructionFile(file.id, {
+        name,
+        content: file.content,
+        scope: draft.scope,
+        pageId: draft.scope === "page" ? (pageId ?? null) : null,
+      });
+      setFiles((current) =>
+        (current ?? []).map((item) => (item.id === file.id ? updated : item)),
+      );
+      const saved = toDraft(updated);
+      setTabs((current) =>
+        current.map((tab) =>
+          tab.fileId === file.id
+            ? {
+                ...tab,
+                saved,
+                draft: {
+                  ...tab.draft,
+                  name: updated.name,
+                  scope: updated.scope,
+                },
+              }
+            : tab,
+        ),
+      );
+      notifyInstructionFilesChanged();
+      return true;
+    } catch (requestError) {
+      setError(messageFrom(requestError, "Unable to update file details"));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function remove(file: InstructionFile) {
     if (saving) return;
     const accepted = await confirm({
@@ -239,7 +309,11 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
     try {
       await deleteInstructionFile(file.id);
       setFiles((current) => (current ?? []).filter((item) => item.id !== file.id));
+      const remaining = tabs.filter((tab) => tab.fileId !== file.id);
       setTabs((current) => current.filter((tab) => tab.fileId !== file.id));
+      if (tabs.some((tab) => tab.fileId === file.id && tab.key === activeKey)) {
+        setActiveKey(remaining.at(-1)?.key ?? null);
+      }
       notifyInstructionFilesChanged();
     } catch (requestError) {
       setError(messageFrom(requestError, "Unable to delete instruction file"));
@@ -259,8 +333,10 @@ export function useFilesWorkspace(pageId: string | undefined, confirm: Confirm) 
     newFile,
     updateDraft,
     closeTab,
+    closeAllTabs,
     setActiveKey,
     save,
+    saveFileMetadata,
     remove,
   };
 }

@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -21,6 +22,7 @@ type FilesWorkspaceContextValue = {
   pageTabs: WorkspacePageTab[];
   activePageTabKey?: string;
   closePageTab: (key: string) => void;
+  closeAllPageTabs: () => void;
 };
 
 export type WorkspacePageTab = {
@@ -63,10 +65,15 @@ function AuthenticatedFilesWorkspaceProvider({
   const { confirm, dialog } = useConfirm();
   const workspace = useFilesWorkspace(pageId, confirm);
   const [pageTabs, setPageTabs] = useState<WorkspacePageTab[]>([]);
+  const skipPageTabPath = useRef<string | null>(null);
   const currentPageTab = getPageTab(location.pathname, pageId);
 
   useEffect(() => {
     if (!currentPageTab) return;
+    if (skipPageTabPath.current === location.pathname) {
+      skipPageTabPath.current = null;
+      return;
+    }
     const to = `${location.pathname}${location.search}`;
     setPageTabs((current) => {
       const existing = current.find((tab) => tab.key === currentPageTab.key);
@@ -91,6 +98,15 @@ function AuthenticatedFilesWorkspaceProvider({
     }
   }
 
+  function closeAllPageTabs() {
+    setPageTabs((current) => current.filter((tab) => tab.pageId !== pageId));
+    const destination = pageId ? `/pages/${pageId}` : "/home";
+    if (location.pathname !== destination) {
+      skipPageTabPath.current = destination;
+    }
+    navigate(destination);
+  }
+
   const filesExplorer = (
     <FileExplorer workspace={workspace} filesPath={filesPath} />
   );
@@ -105,6 +121,7 @@ function AuthenticatedFilesWorkspaceProvider({
         pageTabs,
         activePageTabKey: currentPageTab?.key,
         closePageTab,
+        closeAllPageTabs,
       }}
     >
       {children}
