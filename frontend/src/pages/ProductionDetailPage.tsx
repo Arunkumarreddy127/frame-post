@@ -237,7 +237,7 @@ export function ProductionDetailPage({
             }
             className="primary-button"
           >
-            Back to Productions
+            ← Back to Productions
           </Link>
         </div>
       </AppShell>
@@ -253,6 +253,12 @@ export function ProductionDetailPage({
       pageId={activePageId}
       backTo={activePageId ? `/pages/${activePageId}/productions` : `/productions`}
     >
+      <Link
+        to={activePageId ? `/pages/${activePageId}/productions` : "/productions"}
+        className="secondary-button"
+      >
+        ← Back to Productions
+      </Link>
       <header className="app-page-header">
         <div>
           <p className="eyebrow">Production</p>
@@ -262,12 +268,6 @@ export function ProductionDetailPage({
           )}
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
-          <Link
-            to={activePageId ? `/pages/${activePageId}/productions` : "/productions"}
-            className="secondary-button"
-          >
-            Back to Productions
-          </Link>
           <button
             onClick={() => setEditing(!editing)}
             className="secondary-button"
