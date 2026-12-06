@@ -9,10 +9,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.config.AuthProperties;
+import com.example.framepost.config.GoogleOAuthProperties;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -22,10 +24,19 @@ public class AuthController {
 
     private final AuthService authService;
     private final AuthProperties properties;
+    private final GoogleOAuthService googleOAuthService;
+    private final GoogleOAuthProperties googleProperties;
 
-    public AuthController(AuthService authService, AuthProperties properties) {
+    public AuthController(
+            AuthService authService,
+            AuthProperties properties,
+            GoogleOAuthService googleOAuthService,
+            GoogleOAuthProperties googleProperties
+    ) {
         this.authService = authService;
         this.properties = properties;
+        this.googleOAuthService = googleOAuthService;
+        this.googleProperties = googleProperties;
     }
 
     @PostMapping("/register")
@@ -45,6 +56,36 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(HttpServletRequest request) {
         return UserResponse.from(authService.findBySession(readSessionCookie(request)));
+    }
+
+    @GetMapping("/google")
+    public void googleLogin(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            @RequestParam(required = false) String returnTo
+    ) throws java.io.IOException {
+        if (!googleProperties.isConfigured()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google login is not configured");
+        }
+        String state = googleOAuthService.createState(request.getSession(true), safeReturnTo(returnTo));
+        response.sendRedirect(googleOAuthService.authorizationUrl(state));
+    }
+
+    @GetMapping("/google/callback")
+    public void googleCallback(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            @RequestParam String code,
+            @RequestParam String state
+    ) throws java.io.IOException {
+        String returnTo = googleOAuthService.consumeState(request.getSession(false), state);
+        try {
+            User user = authService.authenticateGoogle(googleOAuthService.fetchProfile(code));
+            writeSessionCookie(response, authService.createSession(user));
+            response.sendRedirect(googleProperties.frontendUrl() + returnTo);
+        } catch (ResponseStatusException exception) {
+            response.sendRedirect(googleProperties.frontendUrl() + "/login?google=failed");
+        }
     }
 
     @PostMapping("/logout")
@@ -82,9 +123,23 @@ public class AuthController {
     public record Credentials(String username, String password) {
     }
 
-    public record UserResponse(String username) {
+    public record UserResponse(String username, String email, String authProvider) {
         static UserResponse from(User user) {
-            return new UserResponse(user.username());
+            String visibleName = user.displayName() != null && !user.displayName().isBlank()
+                    ? user.displayName()
+                    : user.username();
+            return new UserResponse(
+                    visibleName,
+                    user.email(),
+                    user.googleSubject() == null ? "password" : "google"
+            );
         }
+    }
+
+    private String safeReturnTo(String returnTo) {
+        if (returnTo == null || returnTo.isBlank() || !returnTo.startsWith("/") || returnTo.startsWith("//")) {
+            return "/home";
+        }
+        return returnTo;
     }
 }

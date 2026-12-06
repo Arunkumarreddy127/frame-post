@@ -1,7 +1,8 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import type { User } from "../types";
+import { API_BASE_URL } from "../api";
 
 type AuthPageProps = {
   user: User | null;
@@ -18,6 +19,19 @@ export function AuthPage({ user, onSubmit }: AuthPageProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("google") === "failed") {
+      setError("Google sign-in failed. Please try again.");
+    }
+  }, [searchParams]);
+
+  function signInWithGoogle() {
+    window.location.assign(
+      `${API_BASE_URL}/api/auth/google?returnTo=${encodeURIComponent("/home")}`,
+    );
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,6 +148,17 @@ export function AuthPage({ user, onSubmit }: AuthPageProps) {
             : mode === "login"
               ? "Enter Framepost"
               : "Create account"}
+        </button>
+        <div className="auth-divider" aria-hidden="true">
+          <span>or</span>
+        </div>
+        <button
+          className="google-auth-button"
+          type="button"
+          onClick={signInWithGoogle}
+          disabled={loading}
+        >
+          Continue with Google
         </button>
       </form>
     </main>

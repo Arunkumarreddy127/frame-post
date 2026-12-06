@@ -1,4 +1,8 @@
-export type User = { username: string };
+export type User = {
+  username: string;
+  email?: string | null;
+  authProvider?: "password" | "google";
+};
 
 export type Page = {
   id: string;

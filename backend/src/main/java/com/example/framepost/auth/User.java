@@ -11,6 +11,12 @@ public record User(
         @Id String id,
         @Indexed(unique = true) String username,
         String passwordHash,
-        Instant createdAt
+        Instant createdAt,
+        @Indexed(unique = true, sparse = true) String googleSubject,
+        String email,
+        String displayName
 ) {
+    public User(String id, String username, String passwordHash, Instant createdAt) {
+        this(id, username, passwordHash, createdAt, null, null, null);
+    }
 }

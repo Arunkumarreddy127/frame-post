@@ -53,10 +53,24 @@ public class AuthService {
     public User authenticate(String username, String password) {
         User user = users.findByUsername(normalizeUsername(username))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password"));
-        if (!passwordEncoder.matches(password, user.passwordHash())) {
+        if (user.passwordHash() == null || !passwordEncoder.matches(password, user.passwordHash())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
         }
         return user;
+    }
+
+    public User authenticateGoogle(GoogleProfile profile) {
+        return users.findByGoogleSubject(profile.subject())
+                .map(existing -> updateGoogleProfile(existing, profile))
+                .orElseGet(() -> users.save(new User(
+                        null,
+                        "google_" + shortHash(profile.subject()),
+                        null,
+                        Instant.now(),
+                        profile.subject(),
+                        profile.email(),
+                        profile.name()
+                )));
     }
 
     public String createSession(User user) {
@@ -108,5 +122,24 @@ public class AuthService {
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to hash session token", exception);
         }
+    }
+
+    private User updateGoogleProfile(User user, GoogleProfile profile) {
+        if (profile.email().equals(user.email()) && profile.name().equals(user.displayName())) {
+            return user;
+        }
+        return users.save(new User(
+                user.id(),
+                user.username(),
+                user.passwordHash(),
+                user.createdAt(),
+                user.googleSubject(),
+                profile.email(),
+                profile.name()
+        ));
+    }
+
+    private String shortHash(String value) {
+        return hash(value).substring(0, 22);
     }
 }
