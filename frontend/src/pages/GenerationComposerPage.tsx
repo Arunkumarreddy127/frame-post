@@ -2,15 +2,13 @@ import {
   ArrowLeft,
   ArrowUp,
   ChevronDown,
-  FolderOpen,
-  Paperclip,
-  Upload,
   X,
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { LibraryPicker } from "../components/library/LibraryPicker";
+import { MediaSourcePicker } from "../components/library/MediaSourcePicker";
 import { GenerationFeed } from "../components/generations/GenerationFeed";
 import {
   createImageGeneration,
@@ -31,6 +29,11 @@ import type {
 
 type GenerationComposerPageProps = ShellRouteProps & {
   pageId?: string;
+  typeId?: string;
+  productionId?: string;
+  embedded?: boolean;
+  onBack?: () => void;
+  onGenerationAdded?: () => void;
 };
 
 const FALLBACK_MODELS = ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"];
@@ -55,79 +58,6 @@ function withoutMinimaxH3ReferenceInputs<T>(values: Record<string, T>) {
 
 function isFileInput(input: WorkflowInput) {
   return input.type === "image" || input.type === "video";
-}
-
-type MediaSourcePickerProps = {
-  disabled: boolean;
-  onUpload: () => void;
-  onChooseFromLibrary: () => void;
-};
-
-function MediaSourcePicker({
-  disabled,
-  onUpload,
-  onChooseFromLibrary,
-}: MediaSourcePickerProps) {
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!pickerRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [open]);
-
-  function choose(action: () => void) {
-    setOpen(false);
-    action();
-  }
-
-  return (
-    <div className="media-source-picker" ref={pickerRef}>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="media-source-trigger"
-        aria-label="Choose file source"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Choose file source"
-        disabled={disabled}
-        onClick={() => setOpen((current) => !current)}
-      >
-        <Paperclip size={16} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="media-source-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => choose(onUpload)}>
-            <Upload size={16} aria-hidden="true" />
-            Upload from this Device
-          </button>
-          <button type="button" role="menuitem" onClick={() => choose(onChooseFromLibrary)}>
-            <FolderOpen size={16} aria-hidden="true" />
-            Browse the Library
-          </button>
-        </div>
-      )}
-    </div>
-  );
 }
 
 type ProviderInputControlProps = {
@@ -303,15 +233,21 @@ export function GenerationComposerPage({
   user,
   onLogout,
   pageId,
+  typeId: initialTypeId,
+  productionId: initialProductionId,
+  embedded = false,
+  onBack,
+  onGenerationAdded,
 }: GenerationComposerPageProps) {
-  const { pageId: routePageId, typeId = "" } = useParams<{
+  const { pageId: routePageId, typeId: routeTypeId = "" } = useParams<{
     pageId?: string;
     typeId?: string;
   }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const activePageId = pageId ?? routePageId;
-  const productionId = searchParams.get("productionId");
+  const typeId = initialTypeId ?? routeTypeId;
+  const productionId = initialProductionId ?? searchParams.get("productionId");
   const createPath = activePageId ? `/pages/${activePageId}/create` : "/create";
   const backPath = productionId
     ? `${activePageId ? `/pages/${activePageId}` : ""}/productions/${encodeURIComponent(productionId)}`
@@ -585,7 +521,8 @@ export function GenerationComposerPage({
         if (productionId) {
           try {
             await addProductionItem(activePageId, productionId, generation.id);
-            navigate(backPath);
+            if (onGenerationAdded) onGenerationAdded();
+            else navigate(backPath);
           } catch (requestError) {
             prepend(generation);
             setError(
@@ -635,7 +572,8 @@ export function GenerationComposerPage({
         if (productionId) {
           try {
             await addProductionItem(activePageId, productionId, created.id);
-            navigate(backPath);
+            if (onGenerationAdded) onGenerationAdded();
+            else navigate(backPath);
           } catch (caught) {
             prepend(created);
             setError(
@@ -660,7 +598,29 @@ export function GenerationComposerPage({
   }
 
   if (!generationType) {
-    return (
+    const loadingContent = (
+      <>
+        {embedded ? (
+          <button type="button" onClick={onBack} className="secondary-button">
+            <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+            Back to Create
+          </button>
+        ) : (
+          <Link to={backPath} className="secondary-button">
+            <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+            Back
+          </Link>
+        )}
+        {loadError && (
+          <p className="error" role="alert">
+            {loadError}
+          </p>
+        )}
+      </>
+    );
+    return embedded ? (
+      loadingContent
+    ) : (
       <AppShell
         user={user}
         onLogout={onLogout}
@@ -669,15 +629,7 @@ export function GenerationComposerPage({
         pageId={activePageId}
         backTo={backPath}
       >
-        <Link to={backPath} className="secondary-button">
-          <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-          Back
-        </Link>
-        {loadError && (
-          <p className="error" role="alert">
-            {loadError}
-          </p>
-        )}
+        {loadingContent}
       </AppShell>
     );
   }
@@ -687,21 +639,8 @@ export function GenerationComposerPage({
   const isMinimaxH3ReferenceWorkflow =
     selectedProvider?.id === "minimax-h3-best-action-turbo-ref2v";
 
-  return (
-    <AppShell
-      user={user}
-      onLogout={onLogout}
-      pageTitle={generationType.label}
-      sidebar={activePageId ? "page" : "global"}
-      pageId={activePageId}
-      backTo={backPath}
-    >
-      <Link to={backPath} className="secondary-button">
-        <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
-        Back to Create
-      </Link>
-      <div className="image-gen-layout">
-        <form className="panel image-gen-form" onSubmit={submit}>
+  const form = (
+    <form className="panel image-gen-form" onSubmit={submit}>
           <h2 className="app-page-title">{generationType.label}</h2>
           <p className="app-page-description">
             Generate {generationType.label.toLowerCase()} using the selected provider.
@@ -950,9 +889,14 @@ export function GenerationComposerPage({
               Generating...
             </p>
           )}
-        </form>
-
-        {activePageId && (
+    </form>
+  );
+  const layout = embedded ? (
+    form
+  ) : (
+    <div className="image-gen-layout">
+      {form}
+      {activePageId && (
           <GenerationFeed
             items={history}
             hasMore={hasMore}
@@ -966,8 +910,23 @@ export function GenerationComposerPage({
             }
           />
         )}
-      </div>
+    </div>
+  );
 
+  const content = (
+    <>
+      {embedded ? (
+        <button type="button" onClick={onBack} className="secondary-button">
+          <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+          Back to Create
+        </button>
+      ) : (
+        <Link to={backPath} className="secondary-button">
+          <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
+          Back to Create
+        </Link>
+      )}
+      {layout}
       {pickerOpen && (
         <LibraryPicker
           pageId={activePageId}
@@ -1012,6 +971,20 @@ export function GenerationComposerPage({
           }}
         />
       )}
+    </>
+  );
+  return embedded ? (
+    content
+  ) : (
+    <AppShell
+      user={user}
+      onLogout={onLogout}
+      pageTitle={generationType.label}
+      sidebar={activePageId ? "page" : "global"}
+      pageId={activePageId}
+      backTo={backPath}
+    >
+      {content}
     </AppShell>
   );
 }

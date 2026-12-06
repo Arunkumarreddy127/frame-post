@@ -9,6 +9,8 @@ import { MediaViewer } from "../media/MediaViewer";
 type LibraryPickerProps = {
   pageId?: string;
   accept: string[];
+  mediaTypes?: MediaItem["mediaType"][];
+  excludeGenerationIds?: string[];
   /** How many more files can be chosen. */
   limit: number;
   onSelect: (items: MediaItem[]) => void;
@@ -24,6 +26,8 @@ const TABS = [
 export function LibraryPicker({
   pageId,
   accept,
+  mediaTypes,
+  excludeGenerationIds,
   limit,
   onSelect,
   onClose,
@@ -39,7 +43,11 @@ export function LibraryPicker({
     loadMore,
     hasMore && !loading,
   );
-  const visible = items.filter((item) => accept.includes(item.contentType));
+  const visible = items.filter(
+    (item) =>
+      (accept.includes(item.contentType) || mediaTypes?.includes(item.mediaType)) &&
+      !excludeGenerationIds?.includes(item.generationId),
+  );
 
   function toggle(item: MediaItem) {
     setSelected((current) => {

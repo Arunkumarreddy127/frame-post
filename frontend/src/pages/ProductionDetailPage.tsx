@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { ChevronRight, Clapperboard, Image } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
-import { getCatalog, listGenerations } from "../generationApi";
+import { LibraryPicker } from "../components/library/LibraryPicker";
+import { MediaSourcePicker } from "../components/library/MediaSourcePicker";
+import { getCatalog } from "../generationApi";
 import {
   getProduction,
   listProductionItems,
@@ -14,10 +17,10 @@ import { formatDateTime } from "../format";
 import type {
   Production,
   ProductionItem,
-  Generation,
+  CatalogGenerationType,
   ShellRouteProps,
-  Workflow,
 } from "../types";
+import { GenerationComposerPage } from "./GenerationComposerPage";
 
 type ProductionDetailPageProps = ShellRouteProps & {
   pageId?: string;
@@ -41,28 +44,15 @@ export function ProductionDetailPage({
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
-  const [showLibraryPicker, setShowLibraryPicker] = useState(false);
-  const [libraryItems, setLibraryItems] = useState<Generation[]>([]);
-  const [libraryLoading, setLibraryLoading] = useState(false);
-  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
+  const [generationTypes, setGenerationTypes] = useState<CatalogGenerationType[]>([]);
   const [workflowError, setWorkflowError] = useState("");
+  const [composerType, setComposerType] = useState<string | null>(null);
 
   useEffect(() => {
     getCatalog()
       .then((catalog) => {
-        const workflows = catalog.generationTypes.flatMap((type) =>
-          type.providers.map((provider) => ({
-            key: provider.id,
-            label: provider.label,
-            description: provider.description,
-            group: type.id,
-            configured: provider.configured,
-            inputs: [],
-            outputType: type.mediaType,
-            outputContentType: "",
-          }))
-        );
-        setWorkflows(workflows);
+        setGenerationTypes(catalog.generationTypes);
       })
       .catch((caught: unknown) =>
         setWorkflowError(
@@ -71,10 +61,10 @@ export function ProductionDetailPage({
       );
   }, []);
 
-  async function loadProduction() {
+  async function loadProduction(showLoading = true) {
     if (!productionId) return;
     try {
-      setLoading(true);
+      if (showLoading) setLoading(true);
       setError("");
       const data = await getProduction(activePageId, productionId);
       setProduction(data);
@@ -88,7 +78,7 @@ export function ProductionDetailPage({
         err instanceof Error ? err.message : "Unable to load production"
       );
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }
 
@@ -164,25 +154,6 @@ export function ProductionDetailPage({
     }
   }
 
-  async function handleAddFromLibrary() {
-    try {
-      setLibraryLoading(true);
-      const gens = await listGenerations({
-        pageId: activePageId,
-        globalOnly: false,
-      });
-      setLibraryItems(gens.items);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load library items"
-      );
-    } finally {
-      setLibraryLoading(false);
-    }
-  }
-
   async function handleAddItem(generationId: string) {
     if (!production) return;
 
@@ -193,7 +164,6 @@ export function ProductionDetailPage({
         generationId
       );
       setItems([...items, added]);
-      setShowLibraryPicker(false);
     } catch (err) {
       setError(
         err instanceof Error
@@ -273,150 +243,161 @@ export function ProductionDetailPage({
       >
         ← Back to Productions
       </Link>
-      <header className="app-page-header">
+      <form className="app-page-header" onSubmit={handleUpdate}>
         <div>
           <p className="eyebrow">Production</p>
-          <h1 className="app-page-title">{production.name}</h1>
-          {production.description && (
-            <p className="app-page-description">{production.description}</p>
+          {editing ? (
+            <>
+              <input
+                className="app-page-title production-inline-title"
+                aria-label="Production title"
+                type="text"
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+                maxLength={120}
+                autoFocus
+              />
+              <textarea
+                className="app-page-description production-inline-description"
+                aria-label="Production description"
+                placeholder="Description (optional)"
+                value={editDescription}
+                onChange={(event) => setEditDescription(event.target.value)}
+                maxLength={2000}
+                rows={2}
+              />
+            </>
+          ) : (
+            <>
+              <h1 className="app-page-title">{production.name}</h1>
+              {production.description && (
+                <p className="app-page-description">{production.description}</p>
+              )}
+            </>
           )}
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
+          {editing ? (
+            <>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={!editName.trim()}
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="secondary-button"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setEditName(production.name);
+                setEditDescription(production.description || "");
+                setEditing(true);
+              }}
+              className="secondary-button"
+            >
+              Edit
+            </button>
+          )}
           <button
-            onClick={() => setEditing(!editing)}
-            className="secondary-button"
+            type="button"
+            onClick={handleDelete}
+            className="secondary-button danger"
           >
-            {editing ? "Cancel" : "Edit"}
-          </button>
-          <button onClick={handleDelete} className="secondary-button danger">
             Delete
           </button>
         </div>
-      </header>
+      </form>
 
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
 
-      <section className="panel production-generators">
-        <div>
-          <h2>Generate content</h2>
-          <p>Choose an image generator or a workflow by its output media type.</p>
-        </div>
-        {workflowError && <p className="error" role="alert">{workflowError}</p>}
-        <div className="production-generator-group">
-          <h3>Images</h3>
-          <Link
-            className="secondary-button"
-            to={`${activePageId ? `/pages/${activePageId}` : ""}/create/image?productionId=${encodeURIComponent(production.id)}`}
-          >
-            Generate Image
-          </Link>
-        </div>
-        <div className="production-generator-group">
-          <h3>Videos</h3>
-          <Link
-            className="secondary-button"
-            to={`${activePageId ? `/pages/${activePageId}` : ""}/create/video?productionId=${encodeURIComponent(production.id)}`}
-          >
-            Generate Video
-          </Link>
-        </div>
-      </section>
-
-      {editing && (
-        <form onSubmit={handleUpdate} className="panel" style={{ marginBottom: "1.5rem" }}>
-          <div style={{ marginBottom: "1rem" }}>
-            <label>Production Name *</label>
-            <input
-              type="text"
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              maxLength={120}
-              autoFocus
-            />
-          </div>
-          <div style={{ marginBottom: "1rem" }}>
-            <label>Description (optional)</label>
-            <textarea
-              value={editDescription}
-              onChange={(e) => setEditDescription(e.target.value)}
-              maxLength={2000}
-              rows={3}
-            />
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button type="submit" className="primary-button">
-              Save
-            </button>
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      <div style={{ marginBottom: "1.5rem" }}>
-        {!showLibraryPicker ? (
-          <button
-            onClick={() => {
-              setShowLibraryPicker(true);
-              void handleAddFromLibrary();
+      <div className="production-outlet">
+        {composerType ? (
+          <GenerationComposerPage
+            user={user}
+            onLogout={onLogout}
+            pageId={activePageId}
+            typeId={composerType}
+            productionId={production.id}
+            embedded
+            onBack={() => setComposerType(null)}
+            onGenerationAdded={() => {
+              setComposerType(null);
+              void loadProduction(false);
             }}
-            className="primary-button"
-          >
-            + Add from Library
-          </button>
+          />
         ) : (
-          <div className="panel">
-            <h3 style={{ marginTop: 0 }}>Select items to add</h3>
-            {libraryLoading ? (
-              <p className="status">Loading library...</p>
-            ) : libraryItems.length === 0 ? (
-              <p className="status">No items available.</p>
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))",
-                  gap: "0.5rem",
-                  marginBottom: "1rem",
-                }}
-              >
-                {libraryItems.map((gen) => {
-                  const alreadyAdded = items.some(
-                    (item) => item.generationId === gen.id
-                  );
-                  return (
-                    <button
-                      key={gen.id}
-                      onClick={() => handleAddItem(gen.id)}
-                      disabled={alreadyAdded}
-                      style={{
-                        padding: "0.5rem",
-                        fontSize: "0.875rem",
-                        opacity: alreadyAdded ? 0.5 : 1,
-                        cursor: alreadyAdded ? "default" : "pointer",
-                      }}
-                      className="secondary-button"
-                    >
-                      {alreadyAdded ? "✓ Added" : "Add"}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <button
-              onClick={() => setShowLibraryPicker(false)}
-              className="secondary-button"
-            >
-              Done
-            </button>
-          </div>
+          <section className="panel production-generators">
+            <div>
+              <h2>Generate content</h2>
+              <p>Choose an image generator or a workflow by its output media type.</p>
+            </div>
+            {workflowError && <p className="error" role="alert">{workflowError}</p>}
+            <ul className="create-list">
+              {generationTypes.map((type) => (
+                <li key={type.id}>
+                  <button
+                    className="create-item production-generator-card"
+                    type="button"
+                    onClick={() => setComposerType(type.id)}
+                  >
+                    <span className="create-item-icon">
+                      {type.id.toLowerCase() === "video" ? (
+                        <Clapperboard size={20} strokeWidth={1.8} aria-hidden="true" />
+                      ) : (
+                        <Image size={20} strokeWidth={1.8} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="create-item-text">
+                      <strong>{type.label}</strong>
+                      <span>
+                        {type.providers.length} provider
+                        {type.providers.length !== 1 ? "s" : ""}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="create-item-chevron"
+                      size={18}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
+
+        <div style={{ marginBottom: "1.5rem" }}>
+          <MediaSourcePicker
+            disabled={false}
+            label="Add from Library"
+            onChooseFromLibrary={() => setLibraryPickerOpen(true)}
+          />
+        </div>
       </div>
+
+      {libraryPickerOpen && (
+        <LibraryPicker
+          pageId={activePageId}
+          accept={[]}
+          mediaTypes={["image", "video"]}
+          excludeGenerationIds={items.map((item) => item.generationId)}
+          limit={1}
+          onClose={() => setLibraryPickerOpen(false)}
+          onSelect={([item]) => {
+            setLibraryPickerOpen(false);
+            if (item) void handleAddItem(item.generationId);
+          }}
+        />
+      )}
 
       {items.length === 0 ? (
         <div className="panel">
@@ -498,18 +479,12 @@ export function ProductionDetailPage({
           gap: 1rem;
           margin-bottom: 1.5rem;
         }
-        .production-generators h2,
-        .production-generator-group h3 {
+        .production-generators h2 {
           margin: 0;
         }
-        .production-generator-group {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 0.5rem;
-        }
-        .production-generator-group h3 {
+        .production-generator-card {
           width: 100%;
+          text-align: left;
         }
         .media-grid {
           display: grid;

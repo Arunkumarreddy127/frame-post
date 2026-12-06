@@ -735,6 +735,18 @@ textarea {
   margin: 0;
 }
 
+.production-inline-title {
+  max-width: 40rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.4rem;
+}
+
+.production-inline-description {
+  max-width: 48rem;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.4rem;
+}
+
 .page-header-row {
   display: flex;
   align-items: center;
@@ -5428,6 +5440,15 @@ h2 {
   background: #fff;
   color: #1f2328;
   cursor: pointer;
+}
+
+.media-source-trigger-labeled {
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
 }
 
 .media-source-trigger:hover:not(:disabled) {
