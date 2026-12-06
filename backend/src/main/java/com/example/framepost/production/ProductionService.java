@@ -133,7 +133,7 @@ public class ProductionService {
         List<String> updated = new java.util.ArrayList<>(production.generationIds());
         updated.add(generationId);
         
-        Production saved = productions.save(new Production(
+        productions.save(new Production(
                 production.id(),
                 production.userId(),
                 production.pageId(),
@@ -143,7 +143,6 @@ public class ProductionService {
                 production.createdAt(),
                 Instant.now()));
         
-        touch(production);
         return new ProductionItemResponse(generationId, generation);
     }
 
@@ -165,8 +164,6 @@ public class ProductionService {
                 updated,
                 production.createdAt(),
                 Instant.now()));
-        
-        touch(production);
     }
 
     /** Removes generationId from all productions. Called when a generation is deleted. */
@@ -223,18 +220,6 @@ public class ProductionService {
                 cover,
                 production.createdAt(),
                 production.updatedAt());
-    }
-
-    private void touch(Production production) {
-        productions.save(new Production(
-                production.id(),
-                production.userId(),
-                production.pageId(),
-                production.name(),
-                production.description(),
-                production.generationIds(),
-                production.createdAt(),
-                Instant.now()));
     }
 
     static String requiredText(String value, String field, int maxLength) {

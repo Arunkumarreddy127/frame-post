@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
@@ -13,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.auth.User;
 import com.example.framepost.generation.GenerationService;
+import com.example.framepost.generation.GenerationResponse;
 import com.example.framepost.page.PageService;
 import com.example.framepost.production.ProductionService.ProductionRequest;
 import com.example.framepost.production.ProductionService.ProductionResponse;
@@ -129,6 +131,41 @@ class ProductionServiceTest {
         service.delete(testUser, null, "id1");
 
         verify(productionRepository).delete(existing);
+    }
+
+    @Test
+    void addItem_persistsUpdatedGenerationIds() {
+        Production existing = new Production(
+                "id1", "user1", null, "Test", null, List.of("gen1"), Instant.now(), Instant.now());
+        GenerationResponse generation = new GenerationResponse(
+                "gen2", null, null, null, null, null, null, null, null, null, null, null, null, null);
+        when(productionRepository.findByIdAndUserId("id1", "user1"))
+                .thenReturn(Optional.of(existing));
+        when(generationService.getMany(testUser, null, List.of("gen2")))
+                .thenReturn(List.of(generation));
+        when(productionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductionService.ProductionItemResponse response =
+                service.addItem(testUser, null, "id1", "gen2");
+
+        ArgumentCaptor<Production> saved = ArgumentCaptor.forClass(Production.class);
+        verify(productionRepository).save(saved.capture());
+        assertEquals(List.of("gen1", "gen2"), saved.getValue().generationIds());
+        assertEquals("gen2", response.generationId());
+    }
+
+    @Test
+    void removeItem_persistsUpdatedGenerationIds() {
+        Production existing = new Production(
+                "id1", "user1", null, "Test", null, List.of("gen1", "gen2"), Instant.now(), Instant.now());
+        when(productionRepository.findByIdAndUserId("id1", "user1"))
+                .thenReturn(Optional.of(existing));
+
+        service.removeItem(testUser, null, "id1", "gen2");
+
+        ArgumentCaptor<Production> saved = ArgumentCaptor.forClass(Production.class);
+        verify(productionRepository).save(saved.capture());
+        assertEquals(List.of("gen1"), saved.getValue().generationIds());
     }
 
     @Test
