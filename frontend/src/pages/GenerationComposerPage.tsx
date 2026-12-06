@@ -7,7 +7,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { LibraryPicker } from "../components/library/LibraryPicker";
@@ -37,6 +37,21 @@ const FALLBACK_MODELS = ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"];
 
 const MAX_ATTACHMENTS = 4;
 const MAX_PROMPT_LENGTH = 32000;
+const MINIMAX_H3_REFERENCE_INPUTS = [
+  "environmentReference",
+  "girlReference",
+  "catReference",
+  "referenceImage4",
+  "referenceImage5",
+  "referenceImage6",
+] as const;
+const MAX_MINIMAX_H3_REFERENCE_IMAGES = MINIMAX_H3_REFERENCE_INPUTS.length;
+
+function withoutMinimaxH3ReferenceInputs<T>(values: Record<string, T>) {
+  const next = { ...values };
+  for (const name of MINIMAX_H3_REFERENCE_INPUTS) delete next[name];
+  return next;
+}
 
 function isFileInput(input: WorkflowInput) {
   return input.type === "image" || input.type === "video";
@@ -125,6 +140,7 @@ type ProviderInputControlProps = {
   onValueChange: (value: string) => void;
   onFileChange: (file: File | null) => void;
   onChooseFromLibrary: () => void;
+  onClearSelection: () => void;
 };
 
 function ProviderInputControl({
@@ -137,6 +153,7 @@ function ProviderInputControl({
   onValueChange,
   onFileChange,
   onChooseFromLibrary,
+  onClearSelection,
 }: ProviderInputControlProps) {
   const label = input.required ? `${input.label} *` : input.label;
   const fileInput = useRef<HTMLInputElement>(null);
@@ -155,7 +172,11 @@ function ProviderInputControl({
             type="file"
             accept={input.accept?.join(",")}
             disabled={disabled}
-            onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
+            onChange={(event) => {
+              const selected = event.currentTarget.files?.[0] ?? null;
+              event.currentTarget.value = "";
+              onFileChange(selected);
+            }}
           />
           {selectedFileName && (
             <span className="generation-file-name">{selectedFileName}</span>
@@ -166,6 +187,19 @@ function ProviderInputControl({
             onChooseFromLibrary={onChooseFromLibrary}
           />
         </span>
+        {input.type === "image" && selectedFileName && (
+          <ReferenceImagePreviews
+            images={[
+              {
+                key: input.name,
+                name: selectedFileName,
+                file: file ?? undefined,
+                url: libraryFile?.url,
+              },
+            ]}
+            onRemove={onClearSelection}
+          />
+        )}
       </div>
     );
   }
@@ -217,6 +251,54 @@ function ProviderInputControl({
   );
 }
 
+type ReferenceImagePreviewItem = {
+  key: string;
+  name: string;
+  file?: File;
+  url?: string;
+};
+
+function ReferenceImagePreviews({
+  images,
+  onRemove,
+}: {
+  images: ReferenceImagePreviewItem[];
+  onRemove: (index: number) => void;
+}) {
+  const [fileUrls, setFileUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const createdUrls = new Map<string, string>();
+    for (const image of images) {
+      if (image.file) createdUrls.set(image.key, URL.createObjectURL(image.file));
+    }
+    setFileUrls(Object.fromEntries(createdUrls));
+    return () => {
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [images]);
+
+  return (
+    <ul className="image-gen-attachments reference-image-previews">
+      {images.map((image, index) => {
+        const src = image.url ?? fileUrls[image.key];
+        return (
+          <li key={image.key}>
+            {src && <img src={src} alt={image.name} title={image.name} />}
+            <button
+              type="button"
+              aria-label={`Remove ${image.name}`}
+              onClick={() => onRemove(index)}
+            >
+              <X size={12} aria-hidden="true" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function GenerationComposerPage({
   user,
   onLogout,
@@ -258,6 +340,7 @@ export function GenerationComposerPage({
   const [workflowLibraryFiles, setWorkflowLibraryFiles] = useState<Record<string, MediaItem | null>>({});
   const [instanceType, setInstanceType] = useState<InstanceType>("default");
   const [pickerFor, setPickerFor] = useState<WorkflowInput | null>(null);
+  const [referencePickerOpen, setReferencePickerOpen] = useState(false);
 
   // Shared state
   const [parent, setParent] = useState<{
@@ -268,11 +351,29 @@ export function GenerationComposerPage({
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const referenceFileInput = useRef<HTMLInputElement>(null);
   const promptInput = useRef<HTMLTextAreaElement>(null);
   const restoredFrom = useRef("");
   const [fullView, setFullView] = useState<{ url: string; alt: string } | null>(null);
 
   const attachmentCount = attachments.length + libraryItems.length;
+  const minimaxReferenceImages = useMemo(
+    () => {
+      const images: ReferenceImagePreviewItem[] = [];
+      for (const name of MINIMAX_H3_REFERENCE_INPUTS) {
+        const file = workflowFiles[name];
+        if (file) {
+          images.push({ key: name, name: file.name, file });
+          continue;
+        }
+        const item = workflowLibraryFiles[name];
+        if (item) images.push({ key: name, name: item.name, url: item.url });
+      }
+      return images;
+    },
+    [workflowFiles, workflowLibraryFiles],
+  );
+  const minimaxReferenceCount = minimaxReferenceImages.length;
 
   const {
     items: history,
@@ -352,6 +453,58 @@ export function GenerationComposerPage({
         Math.max(0, MAX_ATTACHMENTS - libraryItems.length)
       )
     );
+  }
+
+  function setMinimaxH3DeviceReferences(files: File[]) {
+    const selected = files.slice(0, MAX_MINIMAX_H3_REFERENCE_IMAGES);
+    setWorkflowFiles((current) => {
+      const next = withoutMinimaxH3ReferenceInputs(current);
+      selected.forEach((file, index) => {
+        next[MINIMAX_H3_REFERENCE_INPUTS[index]] = file;
+      });
+      return next;
+    });
+    setWorkflowLibraryFiles(withoutMinimaxH3ReferenceInputs);
+  }
+
+  function setMinimaxH3LibraryReferences(items: MediaItem[]) {
+    const selected = items.slice(0, MAX_MINIMAX_H3_REFERENCE_IMAGES);
+    setWorkflowLibraryFiles((current) => {
+      const next = withoutMinimaxH3ReferenceInputs(current);
+      selected.forEach((item, index) => {
+        next[MINIMAX_H3_REFERENCE_INPUTS[index]] = item;
+      });
+      return next;
+    });
+    setWorkflowFiles(withoutMinimaxH3ReferenceInputs);
+  }
+
+  function removeMinimaxH3Reference(index: number) {
+    const remaining = minimaxReferenceImages.filter((_, itemIndex) => itemIndex !== index);
+    if (minimaxReferenceImages.some((image) => image.file)) {
+      setMinimaxH3DeviceReferences(
+        remaining.flatMap((image) => image.file ? [image.file] : []),
+      );
+    } else {
+      setMinimaxH3LibraryReferences(
+        remaining.flatMap((image) => {
+          const item = workflowLibraryFiles[image.key];
+          return item ? [item] : [];
+        }),
+      );
+    }
+  }
+
+  function handleMinimaxH3ReferenceUpload(files: FileList | null) {
+    if (!files) return;
+    const selected = Array.from(files);
+    if (referenceFileInput.current) referenceFileInput.current.value = "";
+    setError(
+      selected.length > MAX_MINIMAX_H3_REFERENCE_IMAGES
+        ? `Only the first ${MAX_MINIMAX_H3_REFERENCE_IMAGES} reference images were selected.`
+        : "",
+    );
+    setMinimaxH3DeviceReferences(selected);
   }
 
   async function startEdit(item: any, result: MediaItem) {
@@ -530,6 +683,9 @@ export function GenerationComposerPage({
   }
 
   const promptDefinition = selectedProvider?.inputs.find((input) => input.name === "prompt");
+  const isVideoWorkflow = generationType.mediaType.toUpperCase() === "VIDEO";
+  const isMinimaxH3ReferenceWorkflow =
+    selectedProvider?.id === "minimax-h3-best-action-turbo-ref2v";
 
   return (
     <AppShell
@@ -671,11 +827,48 @@ export function GenerationComposerPage({
               <div className="image-gen-settings-section">
                 <label className="image-gen-settings-title">Settings</label>
                 <div className="generation-controls">
+                  {isMinimaxH3ReferenceWorkflow && (
+                    <div className="generation-control">
+                      <span className="generation-control-label">
+                        Reference images (up to {MAX_MINIMAX_H3_REFERENCE_IMAGES}) *
+                      </span>
+                      <span className="generation-file-control generation-file-control-video">
+                        <input
+                          ref={referenceFileInput}
+                          className="generation-file-input"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          multiple
+                          disabled={generating}
+                          onChange={(event) =>
+                            handleMinimaxH3ReferenceUpload(event.currentTarget.files)
+                          }
+                        />
+                        <span className="generation-file-name" aria-live="polite">
+                          {minimaxReferenceCount} of {MAX_MINIMAX_H3_REFERENCE_IMAGES} selected
+                        </span>
+                        <MediaSourcePicker
+                          disabled={generating}
+                          onUpload={() => referenceFileInput.current?.click()}
+                          onChooseFromLibrary={() => setReferencePickerOpen(true)}
+                        />
+                      </span>
+                      {minimaxReferenceImages.length > 0 && (
+                        <ReferenceImagePreviews
+                          images={minimaxReferenceImages}
+                          onRemove={removeMinimaxH3Reference}
+                        />
+                      )}
+                    </div>
+                  )}
                   {(selectedProvider?.inputs ?? [])
-                    .filter((input) => input.name !== "prompt")
+                    .filter((input) =>
+                      input.name !== "prompt" &&
+                      !(isMinimaxH3ReferenceWorkflow &&
+                        MINIMAX_H3_REFERENCE_INPUTS.some((name) => name === input.name))
+                    )
                     .map((input) => {
                       const isImageProvider = selectedProvider?.id === "gpt-image";
-                      const isVideoWorkflow = generationType?.mediaType.toUpperCase() === "VIDEO";
                       const options = input.name === "model" && isImageProvider
                         ? models
                         : input.options;
@@ -714,6 +907,10 @@ export function GenerationComposerPage({
                             }
                           }}
                           onChooseFromLibrary={() => setPickerFor(input)}
+                          onClearSelection={() => {
+                            setWorkflowFiles((current) => ({ ...current, [input.name]: null }));
+                            setWorkflowLibraryFiles((current) => ({ ...current, [input.name]: null }));
+                          }}
                         />
                       );
                     })}
@@ -780,6 +977,19 @@ export function GenerationComposerPage({
           onSelect={([item]) => {
             setLibraryItems((current) => [...current, item]);
             setPickerOpen(false);
+          }}
+        />
+      )}
+      {referencePickerOpen && (
+        <LibraryPicker
+          pageId={activePageId}
+          accept={["image/png", "image/jpeg", "image/webp"]}
+          limit={MAX_MINIMAX_H3_REFERENCE_IMAGES}
+          onClose={() => setReferencePickerOpen(false)}
+          onSelect={(items) => {
+            setMinimaxH3LibraryReferences(items);
+            setError("");
+            setReferencePickerOpen(false);
           }}
         />
       )}
