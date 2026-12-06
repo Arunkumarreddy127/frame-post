@@ -3,7 +3,6 @@
   "label": "Minimax H3 - Best Action Turbo Ref2V",
   "description": "Generate a video with up to six reference images and editable prompt, duration, aspect ratio, resolution, and seed.",
   "group": "RH",
-  "tool": "VIDEO",
   "workflowIdEnv": "RUNNINGHUB_WORKFLOW_ID_MINIMAX_H3_BEST_ACTION_TURBO_REF2V",
   "inputs": [
     {
