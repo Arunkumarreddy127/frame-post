@@ -3,7 +3,12 @@
    ============================================================================
    
    This file contains enhanced styling for the content generation system,
-   including image generation, video generation, and upscaling workflows.
+   including image generation, video generation, and workflow services.
+   
+   Supported Routes:
+   - /create/image - Image generation using OpenAI GPT models
+   - /create/video - Video generation and processing workflows
+   - /create/rh/:workflowKey - Running Hub specific workflows
    
    Key improvements:
    - Better visual hierarchy and information architecture
