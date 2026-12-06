@@ -15,7 +15,6 @@ import {
   createImageGeneration,
   downloadFile,
   getCatalog,
-  getGeneration,
   startWorkflowGeneration,
 } from "../generationApi";
 import { addProductionItem } from "../productionApi";
@@ -28,7 +27,6 @@ import type {
   WorkflowInput,
   InstanceType,
 } from "../types";
-import { initialValueFor } from "../components/DynamicInputField";
 
 type GenerationComposerPageProps = ShellRouteProps & {
   pageId?: string;
@@ -36,34 +34,110 @@ type GenerationComposerPageProps = ShellRouteProps & {
 
 const FALLBACK_MODELS = ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"];
 
-const SIZES = [
-  { value: "auto", label: "Auto" },
-  { value: "1024x1024", label: "Square 1024x1024" },
-  { value: "1024x1536", label: "Portrait 1024x1536" },
-  { value: "1536x1024", label: "Landscape 1536x1024" },
-];
-
-const QUALITIES = [
-  { value: "auto", label: "Auto" },
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "xhigh", label: "Extra High" },
-  { value: "max", label: "Max" },
-];
-
-const INSTANCE_TYPES: { value: InstanceType; label: string }[] = [
-  { value: "default", label: "Standard (24GB)" },
-  { value: "plus", label: "Plus (48GB)" },
-  { value: "ultra", label: "Ultra (84GB)" },
-];
-
-const MAX_IMAGES = 4;
 const MAX_ATTACHMENTS = 4;
 const MAX_PROMPT_LENGTH = 32000;
 
 function isFileInput(input: WorkflowInput) {
   return input.type === "image" || input.type === "video";
+}
+
+type ProviderInputControlProps = {
+  input: WorkflowInput;
+  value: string;
+  file: File | null;
+  libraryFile: MediaItem | null;
+  disabled: boolean;
+  onValueChange: (value: string) => void;
+  onFileChange: (file: File | null) => void;
+  onChooseFromLibrary: () => void;
+};
+
+function ProviderInputControl({
+  input,
+  value,
+  file,
+  libraryFile,
+  disabled,
+  onValueChange,
+  onFileChange,
+  onChooseFromLibrary,
+}: ProviderInputControlProps) {
+  const label = input.required ? `${input.label} *` : input.label;
+
+  if (isFileInput(input)) {
+    return (
+      <label className="generation-control">
+        <span className="generation-control-label">{label}</span>
+        <span className="generation-file-control">
+          <input
+            type="file"
+            accept={input.accept?.join(",")}
+            disabled={disabled}
+            onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
+          />
+          <span className="generation-file-name">
+            {file?.name ?? libraryFile?.name ?? `Choose ${input.type}`}
+          </span>
+          <Paperclip size={14} aria-hidden="true" />
+        </span>
+        <button
+          type="button"
+          className="file-button"
+          disabled={disabled}
+          onClick={onChooseFromLibrary}
+        >
+          <FolderOpen size={14} aria-hidden="true" />
+          Choose from Library
+        </button>
+      </label>
+    );
+  }
+
+  const fieldClass = `generation-control-field${input.type === "textarea" ? " generation-control-textarea" : ""}`;
+  return (
+    <label className={`generation-control${input.type === "textarea" ? " generation-control-wide" : ""}`}>
+      <span className="generation-control-label">{label}</span>
+      {input.type === "select" ? (
+        <span className="generation-select-wrapper">
+          <select
+            className={fieldClass}
+            value={value}
+            disabled={disabled}
+            onChange={(event) => onValueChange(event.target.value)}
+          >
+            {(input.default === null || input.default === undefined) && (
+              <option value="">{input.label}</option>
+            )}
+            {(input.options ?? []).map((option) => (
+              <option key={String(option)} value={String(option)}>
+                {String(option)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="image-gen-select-icon" size={14} aria-hidden="true" />
+        </span>
+      ) : input.type === "textarea" ? (
+        <textarea
+          className={fieldClass}
+          value={value}
+          disabled={disabled}
+          maxLength={input.maxLength ?? undefined}
+          onChange={(event) => onValueChange(event.target.value)}
+        />
+      ) : (
+        <input
+          className={fieldClass}
+          type={input.type === "number" ? "number" : "text"}
+          value={value}
+          disabled={disabled}
+          maxLength={input.maxLength ?? undefined}
+          min={input.min ?? undefined}
+          max={input.max ?? undefined}
+          onChange={(event) => onValueChange(event.target.value)}
+        />
+      )}
+    </label>
+  );
 }
 
 export function GenerationComposerPage({
@@ -102,13 +176,11 @@ export function GenerationComposerPage({
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // State for workflow generation
-  const [workflowInputs, setWorkflowInputs] = useState<WorkflowInput[]>([]);
   const [workflowValues, setWorkflowValues] = useState<Record<string, string>>({});
   const [workflowFiles, setWorkflowFiles] = useState<Record<string, File | null>>({});
   const [workflowLibraryFiles, setWorkflowLibraryFiles] = useState<Record<string, MediaItem | null>>({});
   const [instanceType, setInstanceType] = useState<InstanceType>("default");
   const [pickerFor, setPickerFor] = useState<WorkflowInput | null>(null);
-  const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Shared state
   const [parent, setParent] = useState<{
@@ -171,20 +243,16 @@ export function GenerationComposerPage({
       setModels(selectedProvider.availableModels.length > 0 ? selectedProvider.availableModels : FALLBACK_MODELS);
       setModel(selectedProvider.availableModels[0] ?? FALLBACK_MODELS[0]);
     } else {
-      // Workflow-based provider, load workflow inputs
-      setWorkflowInputs(selectedProvider.inputs);
-      
       // Initialize workflow values with defaults
       const initialValues: Record<string, string> = {};
       for (const input of selectedProvider.inputs) {
-        if (input.default) {
+        if (input.default !== null && input.default !== undefined) {
           initialValues[input.name] = String(input.default);
         }
       }
       setWorkflowValues(initialValues);
       setWorkflowFiles({});
       setWorkflowLibraryFiles({});
-      fileRefs.current = {};
     }
   }, [selectedProvider]);
 
@@ -384,6 +452,8 @@ export function GenerationComposerPage({
     );
   }
 
+  const promptDefinition = selectedProvider?.inputs.find((input) => input.name === "prompt");
+
   return (
     <AppShell
       user={user}
@@ -407,10 +477,11 @@ export function GenerationComposerPage({
           {generationType.providers.length > 1 && (
             <section className="image-gen-section">
               <h3>Provider</h3>
-              <label className="image-gen-control">
-                <span className="image-gen-control-label">Provider</span>
-                <div className="image-gen-select-wrapper">
+              <label className="generation-control">
+                <span className="generation-control-label">Provider</span>
+                <span className="generation-select-wrapper">
                   <select
+                    className="generation-control-field"
                     value={selectedProvider?.id ?? ""}
                     onChange={(event) => {
                       const provider = generationType.providers.find(
@@ -431,407 +502,150 @@ export function GenerationComposerPage({
                     size={14}
                     aria-hidden="true"
                   />
-                </div>
+                </span>
               </label>
             </section>
           )}
 
           <section className="image-gen-section">
-            <h3>Prompt</h3>
+            <h3>{promptDefinition ? "Prompt" : "Inputs"}</h3>
             <div className="image-gen-prompt">
-              {selectedProvider?.id === "gpt-image" && (
-                <>
-                  {parent && (
-                    <div className="image-gen-parent">
-                      <img src={parent.url} alt="Original image" />
-                      <span>Editing from this image</span>
-                      <button
-                        type="button"
-                        aria-label="Cancel edit"
-                        onClick={() => setParent(null)}
-                      >
+              {selectedProvider?.id === "gpt-image" && parent && (
+                <div className="image-gen-parent">
+                  <img src={parent.url} alt="Original image" />
+                  <span>Editing from this image</span>
+                  <button type="button" aria-label="Cancel edit" onClick={() => setParent(null)}>
+                    <X size={12} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {selectedProvider?.id === "gpt-image" && attachmentCount > 0 && (
+                <ul className="image-gen-attachments">
+                  {libraryItems.map((item) => (
+                    <li key={item.key}>
+                      <img src={item.url} alt={item.name} title="From Library" />
+                      <button type="button" aria-label={`Remove ${item.name}`} onClick={() =>
+                        setLibraryItems((current) => current.filter((entry) => entry.key !== item.key))
+                      }>
                         <X size={12} aria-hidden="true" />
                       </button>
-                    </div>
-                  )}
-                  {attachmentCount > 0 && (
-                    <ul className="image-gen-attachments">
-                      {libraryItems.map((item) => (
-                        <li key={item.key}>
-                          <img
-                            src={item.url}
-                            alt={item.name}
-                            title="From Library"
-                          />
-                          <button
-                            type="button"
-                            aria-label={`Remove ${item.name}`}
-                            onClick={() =>
-                              setLibraryItems((current) =>
-                                current.filter((entry) => entry.key !== item.key)
-                              )
-                            }
-                          >
-                            <X size={12} aria-hidden="true" />
-                          </button>
-                        </li>
-                      ))}
-                      {attachments.map((file, index) => (
-                        <li key={`${file.name}-${index}`}>
-                          <img
-                            src={URL.createObjectURL(file)}
-                            alt={file.name}
-                            title="Double-click to view"
-                            onDoubleClick={() =>
-                              setFullView({
-                                url: URL.createObjectURL(file),
-                                alt: file.name,
-                              })
-                            }
-                          />
-                          <button
-                            type="button"
-                            aria-label={`Remove ${file.name}`}
-                            onClick={() =>
-                              setAttachments((current) =>
-                                current.filter((_, i) => i !== index)
-                              )
-                            }
-                          >
-                            <X size={12} aria-hidden="true" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <textarea
-                    ref={promptInput}
-                    value={prompt}
-                    onChange={(event) => setPrompt(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                        event.preventDefault();
-                        event.currentTarget.form?.requestSubmit();
-                      }
-                    }}
-                    placeholder="Describe what you want to see..."
-                    rows={6}
-                    maxLength={MAX_PROMPT_LENGTH}
-                    aria-label="Prompt"
-                  />
-                  <div className="image-gen-prompt-actions">
-                    <input
-                      ref={fileInput}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      multiple
-                      hidden
-                      onChange={(event) => addFiles(event.target.files)}
-                    />
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      aria-label="Attach images"
-                      disabled={attachmentCount >= MAX_ATTACHMENTS}
-                      onClick={() => fileInput.current?.click()}
-                    >
+                    </li>
+                  ))}
+                  {attachments.map((file, index) => (
+                    <li key={`${file.name}-${index}`}>
+                      <img src={URL.createObjectURL(file)} alt={file.name} title="Double-click to view"
+                        onDoubleClick={() => setFullView({ url: URL.createObjectURL(file), alt: file.name })} />
+                      <button type="button" aria-label={`Remove ${file.name}`} onClick={() =>
+                        setAttachments((current) => current.filter((_, i) => i !== index))
+                      }>
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {promptDefinition && (promptDefinition.type === "textarea" ? (
+                <textarea
+                  ref={promptInput}
+                  value={selectedProvider?.id === "gpt-image" ? prompt : workflowValues.prompt ?? ""}
+                  onChange={(event) => selectedProvider?.id === "gpt-image"
+                    ? setPrompt(event.target.value)
+                    : setWorkflowValues((current) => ({ ...current, prompt: event.target.value }))}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                      event.preventDefault();
+                      event.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  placeholder={selectedProvider?.id === "gpt-image" ? "Describe what you want to see..." : promptDefinition.label}
+                  rows={6}
+                  maxLength={promptDefinition.maxLength ?? MAX_PROMPT_LENGTH}
+                  aria-label={promptDefinition.label}
+                  disabled={generating}
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={selectedProvider?.id === "gpt-image" ? prompt : workflowValues.prompt ?? ""}
+                  onChange={(event) => selectedProvider?.id === "gpt-image"
+                    ? setPrompt(event.target.value)
+                    : setWorkflowValues((current) => ({ ...current, prompt: event.target.value }))}
+                  maxLength={promptDefinition.maxLength ?? undefined}
+                  placeholder={promptDefinition.label}
+                  aria-label={promptDefinition.label}
+                  disabled={generating}
+                />
+              ))}
+              <div className="generation-controls">
+                {(selectedProvider?.inputs ?? [])
+                  .filter((input) => input.name !== "prompt")
+                  .map((input) => {
+                    const isImageProvider = selectedProvider?.id === "gpt-image";
+                    const options = input.name === "model" && isImageProvider
+                      ? models
+                      : input.options;
+                    const controlInput = options === input.options ? input : { ...input, options };
+                    const value = isImageProvider
+                      ? input.name === "model" ? model
+                        : input.name === "size" ? size
+                          : input.name === "quality" ? quality
+                            : input.name === "count" ? String(count)
+                              : workflowValues[input.name] ?? ""
+                      : workflowValues[input.name] ?? "";
+                    return (
+                      <ProviderInputControl
+                        key={input.name}
+                        input={controlInput}
+                        value={value}
+                        file={workflowFiles[input.name] ?? null}
+                        libraryFile={workflowLibraryFiles[input.name] ?? null}
+                        disabled={generating}
+                        onValueChange={(nextValue) => {
+                          if (isImageProvider) {
+                            if (input.name === "model") setModel(nextValue);
+                            else if (input.name === "size") setSize(nextValue);
+                            else if (input.name === "quality") setQuality(nextValue);
+                            else if (input.name === "count") setCount(Number(nextValue) || 1);
+                            else setWorkflowValues((current) => ({ ...current, [input.name]: nextValue }));
+                          } else {
+                            setWorkflowValues((current) => ({ ...current, [input.name]: nextValue }));
+                          }
+                        }}
+                        onFileChange={(file) => {
+                          setWorkflowFiles((current) => ({ ...current, [input.name]: file }));
+                          if (file) {
+                            setWorkflowLibraryFiles((current) => ({ ...current, [input.name]: null }));
+                          }
+                        }}
+                        onChooseFromLibrary={() => setPickerFor(input)}
+                      />
+                    );
+                  })}
+              </div>
+              {!selectedProvider?.inputs.length && (
+                <p className="status">No inputs required for this workflow</p>
+              )}
+              <div className="image-gen-prompt-actions">
+                {selectedProvider?.id === "gpt-image" && (
+                  <>
+                    <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+                      onChange={(event) => addFiles(event.target.files)} />
+                    <button type="button" className="secondary-button" aria-label="Attach images"
+                      disabled={attachmentCount >= MAX_ATTACHMENTS} onClick={() => fileInput.current?.click()}>
                       <Paperclip size={16} aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      aria-label="Choose images from Library"
-                      title="Choose from Library"
-                      disabled={attachmentCount >= MAX_ATTACHMENTS}
-                      onClick={() => setPickerOpen(true)}
-                    >
+                    <button type="button" className="secondary-button" aria-label="Choose images from Library"
+                      title="Choose from Library" disabled={attachmentCount >= MAX_ATTACHMENTS}
+                      onClick={() => setPickerOpen(true)}>
                       <FolderOpen size={16} aria-hidden="true" />
                     </button>
-                    <div style={{ flex: 1 }} />
-                    <label className="image-gen-control">
-                      <span className="image-gen-control-label">Model</span>
-                      <div className="image-gen-select-wrapper">
-                        <select
-                          value={model}
-                          onChange={(event) => setModel(event.target.value)}
-                          disabled={generating}
-                        >
-                          {models.map((item) => (
-                            <option key={item} value={item}>
-                              {item}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="image-gen-select-icon"
-                          size={14}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </label>
-                    <label className="image-gen-control">
-                      <span className="image-gen-control-label">Size</span>
-                      <div className="image-gen-select-wrapper">
-                        <select
-                          value={size}
-                          onChange={(event) => setSize(event.target.value)}
-                          disabled={generating}
-                        >
-                          {SIZES.map((item) => (
-                            <option key={item.value} value={item.value}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="image-gen-select-icon"
-                          size={14}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </label>
-                    <label className="image-gen-control">
-                      <span className="image-gen-control-label">Quality</span>
-                      <div className="image-gen-select-wrapper">
-                        <select
-                          value={quality}
-                          onChange={(event) => setQuality(event.target.value)}
-                          disabled={generating}
-                        >
-                          {QUALITIES.map((item) => (
-                            <option key={item.value} value={item.value}>
-                              {item.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="image-gen-select-icon"
-                          size={14}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </label>
-                    <label className="image-gen-control">
-                      <span className="image-gen-control-label">Count</span>
-                      <div className="image-gen-select-wrapper">
-                        <select
-                          value={count}
-                          onChange={(event) =>
-                            setCount(Number(event.target.value))
-                          }
-                          disabled={generating}
-                        >
-                          {Array.from({ length: MAX_IMAGES }, (_, index) => index + 1).map(
-                            (item) => (
-                              <option key={item} value={item}>
-                                {item}
-                              </option>
-                            )
-                          )}
-                        </select>
-                        <ChevronDown
-                          className="image-gen-select-icon"
-                          size={14}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </label>
-                    <button
-                      type="submit"
-                      className="primary-button"
-                      aria-label="Generate"
-                      disabled={generating || !activePageId}
-                      title="Generate (Ctrl/⌘ + Enter)"
-                    >
-                      <ArrowUp size={16} aria-hidden="true" />
-                    </button>
-                  </div>
-                </>
-              )}
-              {selectedProvider && selectedProvider.id !== "gpt-image" && (
-                <>
-                  {workflowInputs.length === 0 ? (
-                    <p className="status">No inputs required for this workflow</p>
-                  ) : (
-                    <div className="workflow-inputs">
-                      {workflowInputs.map((input) => (
-                        <div key={input.name} className="workflow-input">
-                          <label>
-                            <span className="label-text">
-                              {input.label}{" "}
-                              {input.required && (
-                                <span className="required">*</span>
-                              )}
-                            </span>
-                            {input.type === "textarea" && (
-                              <textarea
-                                name={input.name}
-                                placeholder={input.label}
-                                value={workflowValues[input.name] ?? ""}
-                                onChange={(e) =>
-                                  setWorkflowValues((current) => ({
-                                    ...current,
-                                    [input.name]: e.target.value,
-                                  }))
-                                }
-                                {...(input.maxLength !== null &&
-                                  input.maxLength !== undefined && {
-                                    maxLength: input.maxLength,
-                                  })}
-                              />
-                            )}
-                            {input.type === "text" && (
-                              <input
-                                type="text"
-                                name={input.name}
-                                placeholder={input.label}
-                                value={workflowValues[input.name] ?? ""}
-                                onChange={(e) =>
-                                  setWorkflowValues((current) => ({
-                                    ...current,
-                                    [input.name]: e.target.value,
-                                  }))
-                                }
-                                {...(input.maxLength !== null &&
-                                  input.maxLength !== undefined && {
-                                    maxLength: input.maxLength,
-                                  })}
-                              />
-                            )}
-                            {input.type === "number" && (
-                              <input
-                                type="number"
-                                name={input.name}
-                                placeholder={input.label}
-                                value={workflowValues[input.name] ?? ""}
-                                onChange={(e) =>
-                                  setWorkflowValues((current) => ({
-                                    ...current,
-                                    [input.name]: e.target.value,
-                                  }))
-                                }
-                                {...(input.min !== null &&
-                                  input.min !== undefined && {
-                                    min: input.min,
-                                  })}
-                                {...(input.max !== null &&
-                                  input.max !== undefined && {
-                                    max: input.max,
-                                  })}
-                              />
-                            )}
-                            {input.type === "select" && (
-                              <select
-                                name={input.name}
-                                value={workflowValues[input.name] ?? ""}
-                                onChange={(e) =>
-                                  setWorkflowValues((current) => ({
-                                    ...current,
-                                    [input.name]: e.target.value,
-                                  }))
-                                }
-                              >
-                                <option value="">
-                                  {input.label}
-                                </option>
-                                {input.options?.map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
-                            )}
-                            {input.type === "image" && (
-                              <>
-                                <div className="file-input-row">
-                                  <input
-                                    ref={(el) => {
-                                      if (el)
-                                        fileRefs.current[input.name] = el;
-                                    }}
-                                    type="file"
-                                    accept={input.accept?.join(",")}
-                                    onChange={(e) => {
-                                      const file = e.target.files?.[0];
-                                      if (file) {
-                                        setWorkflowFiles((current) => ({
-                                          ...current,
-                                          [input.name]: file,
-                                        }));
-                                      }
-                                    }}
-                                    style={{ display: "none" }}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="file-button"
-                                    onClick={() =>
-                                      fileRefs.current[input.name]?.click()
-                                    }
-                                  >
-                                    <Paperclip
-                                      size={16}
-                                      aria-hidden="true"
-                                    />
-                                    Upload {input.label}
-                                  </button>
-                                  {workflowFiles[input.name] && (
-                                    <span className="file-name">
-                                      {workflowFiles[input.name]?.name}
-                                    </span>
-                                  )}
-                                </div>
-                              </>
-                            )}
-                            {input.type === "video" && (
-                              <>
-                                <div className="file-input-row">
-                                  <input
-                                    ref={(el) => {
-                                      if (el)
-                                        fileRefs.current[input.name] = el;
-                                    }}
-                                    type="file"
-                                    accept={input.accept?.join(",")}
-                                    onChange={(e) => {
-                                      const file = e.target.files?.[0];
-                                      if (file) {
-                                        setWorkflowFiles((current) => ({
-                                          ...current,
-                                          [input.name]: file,
-                                        }));
-                                      }
-                                    }}
-                                    style={{ display: "none" }}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="file-button"
-                                    onClick={() =>
-                                      fileRefs.current[input.name]?.click()
-                                    }
-                                  >
-                                    <Paperclip
-                                      size={16}
-                                      aria-hidden="true"
-                                    />
-                                    Upload {input.label}
-                                  </button>
-                                  {workflowFiles[input.name] && (
-                                    <span className="file-name">
-                                      {workflowFiles[input.name]?.name}
-                                    </span>
-                                  )}
-                                </div>
-                              </>
-                            )}
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
+                  </>
+                )}
+                <button type="submit" className="primary-button" aria-label="Generate"
+                  disabled={generating || !activePageId} title="Generate (Ctrl/⌘ + Enter)">
+                  <ArrowUp size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </section>
 
@@ -872,6 +686,25 @@ export function GenerationComposerPage({
           onSelect={([item]) => {
             setLibraryItems((current) => [...current, item]);
             setPickerOpen(false);
+          }}
+        />
+      )}
+      {pickerFor && (
+        <LibraryPicker
+          pageId={activePageId}
+          accept={pickerFor.accept ?? ["image/png", "image/jpeg", "image/webp"]}
+          limit={1}
+          onClose={() => setPickerFor(null)}
+          onSelect={([item]) => {
+            setWorkflowLibraryFiles((current) => ({
+              ...current,
+              [pickerFor.name]: item,
+            }));
+            setWorkflowFiles((current) => ({
+              ...current,
+              [pickerFor.name]: null,
+            }));
+            setPickerFor(null);
           }}
         />
       )}

@@ -137,12 +137,19 @@ class GenerationServiceTest {
                 new com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView(
                         "qwen-image-2-1", "Qwen Image 2.1", "Generate images with Qwen", "RH", "IMAGE",
                         true, qwenInputs, "image", "image/png");
+        com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView upscaleWorkflow =
+                new com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView(
+                        "seedvr2-video-upscale", "SeedVR2 - Video Upscale", "Upscale a video", "RH", "UPSCALE",
+                        true, List.of(), "video", "video/mp4");
         
-        when(runningHubService.workflows()).thenReturn(List.of(qwenWorkflow));
-        when(imageService.availableModels()).thenReturn(List.of("gpt-image-2.5-sunburst"));
+        when(runningHubService.workflows()).thenReturn(List.of(qwenWorkflow, upscaleWorkflow));
+        when(imageService.availableModels()).thenReturn(List.of("gpt-image-2.5-sunburst", "gpt-image-2.5-flare"));
 
         GenerationService.Catalog catalog = service.catalog();
 
+        assertThat(catalog.generationTypes()).extracting(GenerationService.GenerationType::id)
+                .containsExactly("image", "upscale");
+        assertThat(catalog.generationTypes().get(1).mediaType()).isEqualTo("VIDEO");
         assertThat(catalog.generationTypes())
                 .flatMap(GenerationService.GenerationType::providers)
                 .filteredOn(p -> p.id().equals("qwen-image-2-1"))
@@ -152,6 +159,20 @@ class GenerationServiceTest {
                     assertThat(provider.inputs().get(0).name()).isEqualTo("prompt");
                     assertThat(provider.inputs().get(1).name()).isEqualTo("aspectRatio");
                     assertThat(provider.inputs().get(1).options()).contains("1:1 (Square)", "16:9 (Widescreen)");
+                });
+        assertThat(catalog.generationTypes())
+                .filteredOn(type -> type.id().equals("image"))
+                .singleElement()
+                .satisfies(type -> {
+                    var gptImage = type.providers().getFirst();
+                    assertThat(gptImage.id()).isEqualTo("gpt-image");
+                    assertThat(gptImage.inputs()).extracting(
+                            com.example.framepost.runninghub.WorkflowDefinition.InputDefinition::name)
+                            .containsExactly("prompt", "model", "size", "quality", "count");
+                    assertThat(gptImage.inputs().get(1).options())
+                            .containsExactly("gpt-image-2.5-sunburst", "gpt-image-2.5-flare");
+                    assertThat(gptImage.inputs().get(2).defaultValue()).isEqualTo("auto");
+                    assertThat(gptImage.inputs().get(4).options()).containsExactly("1", "2", "3", "4");
                 });
     }
 

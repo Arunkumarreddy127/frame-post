@@ -94,19 +94,32 @@ public class GenerationService {
     public Catalog catalog() {
         List<WorkflowView> workflows = runningHubService.workflows();
         List<GenerationProvider> imageProviders = new ArrayList<>();
+        Map<String, List<GenerationProvider>> workflowProviders = new LinkedHashMap<>();
+        Map<String, String> workflowMediaTypes = new LinkedHashMap<>();
+        List<String> availableModels = imageService.availableModels();
 
         // GPT Image provider
         imageProviders.add(new GenerationProvider(
                 "gpt-image",
                 "GPT Image",
                 "Generate images using OpenAI GPT models",
-                imageService.availableModels(),
-                List.of(),
+                availableModels,
+                List.of(
+                        new InputDefinition("prompt", "textarea", "Prompt", true, null, null, 32000,
+                                null, null, null, null),
+                        new InputDefinition("model", "select", "Model", true, null, null, null,
+                                availableModels, null, null, null),
+                        new InputDefinition("size", "select", "Size", true, null, null, null,
+                                List.of("auto", "1024x1024", "1024x1536", "1536x1024"), "auto", null, null),
+                        new InputDefinition("quality", "select", "Quality", true, null, null, null,
+                                List.of("auto", "low", "medium", "high", "xhigh", "max"), "auto", null, null),
+                        new InputDefinition("count", "select", "Count", true, null, null, null,
+                                List.of("1", "2", "3", "4"), "1", null, null)
+                ),
                 true
         ));
 
-        // Classify workflows by their tool type
-        List<GenerationProvider> videoProviders = new ArrayList<>();
+        // Keep every workflow's controls in the catalog and group by its declared tool type.
         for (WorkflowView workflow : workflows) {
             GenerationProvider provider = new GenerationProvider(
                     workflow.key(),
@@ -116,22 +129,30 @@ public class GenerationService {
                     workflow.inputs(),
                     workflow.configured()
             );
-            
-            if ("VIDEO".equalsIgnoreCase(workflow.tool())) {
-                videoProviders.add(provider);
-            } else if ("Image".equalsIgnoreCase(workflow.tool())) {
+            String typeId = workflow.tool().toLowerCase(Locale.ROOT);
+            if ("image".equals(typeId)) {
                 imageProviders.add(provider);
+            } else {
+                workflowProviders.computeIfAbsent(typeId, ignored -> new ArrayList<>()).add(provider);
+                workflowMediaTypes.putIfAbsent(typeId, workflow.outputType().toUpperCase(Locale.ROOT));
             }
         }
 
         // Build generation types
         List<GenerationType> types = new ArrayList<>();
         types.add(new GenerationType("image", "Image", "IMAGE", imageProviders));
-        if (!videoProviders.isEmpty()) {
+        List<GenerationProvider> videoProviders = workflowProviders.remove("video");
+        if (videoProviders != null) {
             types.add(new GenerationType("video", "Video", "VIDEO", videoProviders));
         }
+        workflowProviders.forEach((typeId, providers) -> types.add(new GenerationType(
+                typeId, generationTypeLabel(typeId), workflowMediaTypes.get(typeId), providers)));
 
         return new Catalog(types);
+    }
+
+    private static String generationTypeLabel(String typeId) {
+        return typeId.isEmpty() ? typeId : typeId.substring(0, 1).toUpperCase(Locale.ROOT) + typeId.substring(1);
     }
 
     /**
