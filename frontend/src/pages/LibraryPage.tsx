@@ -177,15 +177,11 @@ export function LibraryPage({ user, onLogout, pageId }: LibraryPageProps) {
     try {
       const generation = await getGeneration(item.generationId, pageId);
       const base = generation.pageId ? `/pages/${generation.pageId}` : "";
-      const path =
-        generation.provider === "OPENAI"
-          ? `${base}/create/gpt-image-gen`
-          : `${base}/create/rh/${generation.workflowKey}`;
       const params = new URLSearchParams({
         from: generation.id,
         result: item.key,
       });
-      navigate(`${path}?${params.toString()}`);
+      navigate(`${base}/create/image?${params.toString()}`);
     } catch (caught) {
       setActionError(
         caught instanceof Error ? caught.message : "Unable to open this file",

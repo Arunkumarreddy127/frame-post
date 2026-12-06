@@ -1,7 +1,7 @@
 export { CreatePage } from "./CreatePage";
 export { FilesPage } from "./FilesPage";
 export { GenerationsPage } from "./GenerationsPage";
-export { GptImageGenPage } from "./GptImageGenPage";
+export { GenerationComposerPage } from "./GenerationComposerPage";
 export { HomePage } from "./HomePage";
 export { PageDetailPage } from "./PageDetailPage";
 export { PageEditorPage } from "./PageEditorPage";
@@ -9,4 +9,3 @@ export { PageListPage } from "./PageListPage";
 export { LibraryPage } from "./LibraryPage";
 export { ProductionsPage } from "./ProductionsPage";
 export { ProductionDetailPage } from "./ProductionDetailPage";
-export { RunningHubWorkflowPage } from "./RunningHubWorkflowPage";

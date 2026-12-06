@@ -112,6 +112,49 @@ class GenerationServiceTest {
         });
     }
 
+    @Test
+    void catalogIncludesWorkflowInputs() {
+        RunningHubGenerationService runningHubService = mock(RunningHubGenerationService.class);
+        ImageGenerationService imageService = mock(ImageGenerationService.class);
+        GenerationService service = new GenerationService(
+                store,
+                pages,
+                storage,
+                imageService,
+                runningHubService,
+                mock(LibraryFileResolver.class));
+        
+        // Mock a workflow with inputs
+        List<com.example.framepost.runninghub.WorkflowDefinition.InputDefinition> qwenInputs = List.of(
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "prompt", "textarea", "Prompt", true, null, null, 7000, null, null, null, null),
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "aspectRatio", "select", "Aspect ratio", true, null, null, null,
+                        List.of("1:1 (Square)", "16:9 (Widescreen)"), "16:9 (Widescreen)", null, null)
+        );
+        
+        com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView qwenWorkflow =
+                new com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView(
+                        "qwen-image-2-1", "Qwen Image 2.1", "Generate images with Qwen", "RH", "IMAGE",
+                        true, qwenInputs, "image", "image/png");
+        
+        when(runningHubService.workflows()).thenReturn(List.of(qwenWorkflow));
+        when(imageService.availableModels()).thenReturn(List.of("gpt-image-2.5-sunburst"));
+
+        GenerationService.Catalog catalog = service.catalog();
+
+        assertThat(catalog.generationTypes())
+                .flatMap(GenerationService.GenerationType::providers)
+                .filteredOn(p -> p.id().equals("qwen-image-2-1"))
+                .singleElement()
+                .satisfies(provider -> {
+                    assertThat(provider.inputs()).hasSize(2);
+                    assertThat(provider.inputs().get(0).name()).isEqualTo("prompt");
+                    assertThat(provider.inputs().get(1).name()).isEqualTo("aspectRatio");
+                    assertThat(provider.inputs().get(1).options()).contains("1:1 (Square)", "16:9 (Widescreen)");
+                });
+    }
+
     private static ContentGeneration generation(
             String id, String userId, String pageId, String parentGenerationId
     ) {

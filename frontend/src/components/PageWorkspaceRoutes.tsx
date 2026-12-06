@@ -1,19 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Route, Routes, useLocation, useParams } from "react-router-dom";
 import { CreatePage } from "../pages/CreatePage";
 import { FilesPage } from "../pages/FilesPage";
 import { GenerationsPage } from "../pages/GenerationsPage";
-import { GptImageGenPage } from "../pages/GptImageGenPage";
+import { GenerationComposerPage } from "../pages/GenerationComposerPage";
 import { PageDetailPage } from "../pages/PageDetailPage";
 import { PageEditorPage } from "../pages/PageEditorPage";
 import { LibraryPage } from "../pages/LibraryPage";
 import { ProductionsPage } from "../pages/ProductionsPage";
 import { ProductionDetailPage } from "../pages/ProductionDetailPage";
-import { RunningHubWorkflowPage } from "../pages/RunningHubWorkflowPage";
 import type { ShellRouteProps } from "../types";
 import { useFilesWorkspaceContext } from "./files/FilesWorkspaceProvider";
-
-const LEGACY_MINIMAX_KEY = "minimax-h3-ff-image-to-video";
 
 type CachedPageRoute = {
   key: string;
@@ -102,22 +99,9 @@ export function PageWorkspaceRoutes({ user, onLogout }: ShellRouteProps) {
         }
       />
       <Route
-        path="create/gpt-image-gen"
-        element={<GptImageGenPage user={user} onLogout={onLogout} />}
-      />
-      <Route
-        path="create/rh-minimax-h3-ff-image-to-video"
+        path="create/:typeId"
         element={
-          <Navigate
-            to={`/pages/${pageId}/create/rh/${LEGACY_MINIMAX_KEY}`}
-            replace
-          />
-        }
-      />
-      <Route
-        path="create/rh/:workflowKey"
-        element={
-          <RunningHubWorkflowPage user={user} onLogout={onLogout} />
+          <GenerationComposerPage user={user} onLogout={onLogout} pageId={pageId} />
         }
       />
       <Route

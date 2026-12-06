@@ -4706,3 +4706,88 @@ h2 {
     grid-row: 1;
   }
 }
+
+/* Workflow input styling */
+.workflow-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.workflow-input {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.workflow-input label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.workflow-input .label-text {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.workflow-input .required {
+  color: #dc2626;
+}
+
+.workflow-input textarea,
+.workflow-input input[type="text"],
+.workflow-input input[type="number"],
+.workflow-input select {
+  padding: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-family: inherit;
+}
+
+.workflow-input textarea:focus,
+.workflow-input input[type="text"]:focus,
+.workflow-input input[type="number"]:focus,
+.workflow-input select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.file-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background-color: #3b82f6;
+  color: white;
+  border: none;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.file-button:hover {
+  background-color: #2563eb;
+}
+
+.file-name {
+  font-size: 0.75rem;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 300px;
+}

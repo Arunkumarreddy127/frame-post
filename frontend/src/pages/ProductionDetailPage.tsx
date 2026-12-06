@@ -49,7 +49,21 @@ export function ProductionDetailPage({
 
   useEffect(() => {
     getCatalog()
-      .then(({ runningHubWorkflows }) => setWorkflows(runningHubWorkflows))
+      .then((catalog) => {
+        const workflows = catalog.generationTypes.flatMap((type) =>
+          type.providers.map((provider) => ({
+            key: provider.id,
+            label: provider.label,
+            description: provider.description,
+            group: type.id,
+            configured: provider.configured,
+            inputs: [],
+            outputType: type.mediaType,
+            outputContentType: "",
+          }))
+        );
+        setWorkflows(workflows);
+      })
       .catch((caught: unknown) =>
         setWorkflowError(
           caught instanceof Error ? caught.message : "Unable to load generators",
@@ -292,39 +306,19 @@ export function ProductionDetailPage({
           <h3>Images</h3>
           <Link
             className="secondary-button"
-            to={`${activePageId ? `/pages/${activePageId}` : ""}/create/gpt-image-gen?productionId=${encodeURIComponent(production.id)}`}
+            to={`${activePageId ? `/pages/${activePageId}` : ""}/create/image?productionId=${encodeURIComponent(production.id)}`}
           >
-            GPT Image
+            Generate Image
           </Link>
-          {workflows
-            .filter((workflow) => workflow.outputType.toLowerCase() === "image")
-            .map((workflow) => (
-              <Link
-                className="secondary-button"
-                key={workflow.key}
-                to={`${activePageId ? `/pages/${activePageId}` : ""}/create/rh/${encodeURIComponent(workflow.key)}?productionId=${encodeURIComponent(production.id)}`}
-              >
-                {workflow.label}
-              </Link>
-            ))}
         </div>
         <div className="production-generator-group">
           <h3>Videos</h3>
-          {workflows
-            .filter((workflow) => workflow.outputType.toLowerCase() === "video")
-            .map((workflow) => (
-              <Link
-                className="secondary-button"
-                key={workflow.key}
-                to={`${activePageId ? `/pages/${activePageId}` : ""}/create/rh/${encodeURIComponent(workflow.key)}?productionId=${encodeURIComponent(production.id)}`}
-              >
-                {workflow.label}
-              </Link>
-            ))}
-          {!workflowError &&
-            workflows.every(
-              (workflow) => workflow.outputType.toLowerCase() !== "video",
-            ) && <p className="status">No video workflows are available.</p>}
+          <Link
+            className="secondary-button"
+            to={`${activePageId ? `/pages/${activePageId}` : ""}/create/video?productionId=${encodeURIComponent(production.id)}`}
+          >
+            Generate Video
+          </Link>
         </div>
       </section>
 

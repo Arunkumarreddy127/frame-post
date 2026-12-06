@@ -4,17 +4,14 @@ import { WorkspaceRouteCache } from "./WorkspaceRouteCache";
 import { CreatePage } from "../pages/CreatePage";
 import { FilesPage } from "../pages/FilesPage";
 import { GenerationsPage } from "../pages/GenerationsPage";
-import { GptImageGenPage } from "../pages/GptImageGenPage";
+import { GenerationComposerPage } from "../pages/GenerationComposerPage";
 import { HomePage } from "../pages/HomePage";
 import { PageEditorPage } from "../pages/PageEditorPage";
 import { PageListPage } from "../pages/PageListPage";
 import { LibraryPage } from "../pages/LibraryPage";
 import { ProductionsPage } from "../pages/ProductionsPage";
 import { ProductionDetailPage } from "../pages/ProductionDetailPage";
-import { RunningHubWorkflowPage } from "../pages/RunningHubWorkflowPage";
 import type { ShellRouteProps } from "../types";
-
-const LEGACY_MINIMAX_KEY = "minimax-h3-ff-image-to-video";
 
 export function GlobalWorkspaceLayout({ user, onLogout }: ShellRouteProps) {
   return (
@@ -62,23 +59,8 @@ export function GlobalWorkspaceLayout({ user, onLogout }: ShellRouteProps) {
           element={<CreatePage user={user} onLogout={onLogout} />}
         />
         <Route
-          path="/create/gpt-image-gen"
-          element={<GptImageGenPage user={user} onLogout={onLogout} />}
-        />
-        <Route
-          path="/create/rh-minimax-h3-ff-image-to-video"
-          element={
-            <Navigate
-              to={`/create/rh/${LEGACY_MINIMAX_KEY}`}
-              replace
-            />
-          }
-        />
-        <Route
-          path="/create/rh/:workflowKey"
-          element={
-            <RunningHubWorkflowPage user={user} onLogout={onLogout} />
-          }
+          path="/create/:typeId"
+          element={<GenerationComposerPage user={user} onLogout={onLogout} />}
         />
         <Route
           path="/library"

@@ -173,9 +173,24 @@ export type Workflow = {
   outputContentType: string;
 };
 
+export type CatalogGenerationProvider = {
+  id: string;
+  label: string;
+  description: string;
+  availableModels: string[];
+  inputs: WorkflowInput[];
+  configured: boolean;
+};
+
+export type CatalogGenerationType = {
+  id: string;
+  label: string;
+  mediaType: string;
+  providers: CatalogGenerationProvider[];
+};
+
 export type Catalog = {
-  imageModels: string[];
-  runningHubWorkflows: Workflow[];
+  generationTypes: CatalogGenerationType[];
 };
 
 export type Production = {

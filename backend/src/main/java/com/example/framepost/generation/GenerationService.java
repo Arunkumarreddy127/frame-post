@@ -1,5 +1,6 @@
 package com.example.framepost.generation;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -20,6 +21,7 @@ import com.example.framepost.page.PageService;
 import com.example.framepost.production.ProductionService;
 import com.example.framepost.runninghub.RunningHubGenerationService;
 import com.example.framepost.runninghub.RunningHubGenerationService.WorkflowView;
+import com.example.framepost.runninghub.WorkflowDefinition.InputDefinition;
 import com.example.framepost.storage.StorageService;
 
 /**
@@ -61,7 +63,25 @@ public class GenerationService {
         this.productions = productions;
     }
 
-    public record Catalog(List<String> imageModels, List<WorkflowView> runningHubWorkflows) {
+    public record GenerationProvider(
+            String id,
+            String label,
+            String description,
+            List<String> availableModels,
+            List<InputDefinition> inputs,
+            boolean configured
+    ) {
+    }
+
+    public record GenerationType(
+            String id,
+            String label,
+            String mediaType,
+            List<GenerationProvider> providers
+    ) {
+    }
+
+    public record Catalog(List<GenerationType> generationTypes) {
     }
 
     public record ImageRequest(
@@ -72,7 +92,46 @@ public class GenerationService {
     }
 
     public Catalog catalog() {
-        return new Catalog(imageService.availableModels(), runningHubService.workflows());
+        List<WorkflowView> workflows = runningHubService.workflows();
+        List<GenerationProvider> imageProviders = new ArrayList<>();
+
+        // GPT Image provider
+        imageProviders.add(new GenerationProvider(
+                "gpt-image",
+                "GPT Image",
+                "Generate images using OpenAI GPT models",
+                imageService.availableModels(),
+                List.of(),
+                true
+        ));
+
+        // Classify workflows by their tool type
+        List<GenerationProvider> videoProviders = new ArrayList<>();
+        for (WorkflowView workflow : workflows) {
+            GenerationProvider provider = new GenerationProvider(
+                    workflow.key(),
+                    workflow.label(),
+                    workflow.description(),
+                    List.of(),
+                    workflow.inputs(),
+                    workflow.configured()
+            );
+            
+            if ("VIDEO".equalsIgnoreCase(workflow.tool())) {
+                videoProviders.add(provider);
+            } else if ("Image".equalsIgnoreCase(workflow.tool())) {
+                imageProviders.add(provider);
+            }
+        }
+
+        // Build generation types
+        List<GenerationType> types = new ArrayList<>();
+        types.add(new GenerationType("image", "Image", "IMAGE", imageProviders));
+        if (!videoProviders.isEmpty()) {
+            types.add(new GenerationType("video", "Video", "VIDEO", videoProviders));
+        }
+
+        return new Catalog(types);
     }
 
     /**

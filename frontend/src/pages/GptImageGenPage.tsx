@@ -111,11 +111,14 @@ export function GptImageGenPage({
   useEffect(() => {
     let cancelled = false;
     getCatalog()
-      .then(({ imageModels }) => {
-        if (cancelled || imageModels.length === 0) return;
-        setModels(imageModels);
+      .then((catalog) => {
+        const imageType = catalog.generationTypes.find((t) => t.id === "image");
+        const gptProvider = imageType?.providers.find((p) => p.id === "gpt-image");
+        const availableModels = gptProvider?.availableModels ?? [];
+        if (cancelled || availableModels.length === 0) return;
+        setModels(availableModels);
         setModel((current) =>
-          imageModels.includes(current) ? current : imageModels[0],
+          availableModels.includes(current) ? current : availableModels[0],
         );
       })
       .catch(() => undefined);

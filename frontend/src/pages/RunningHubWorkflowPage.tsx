@@ -109,19 +109,38 @@ export function RunningHubWorkflowPage({
 
   useEffect(() => {
     getCatalog()
-      .then(({ runningHubWorkflows: all }) => {
-        const match = all.find((item) => item.key === workflowKey) ?? null;
-        setWorkflow(match);
-        setLoadError(match ? null : "This RunningHub workflow does not exist.");
-        if (match) {
-          setValues(
-            Object.fromEntries(
-              match.inputs.map((input) => [input.name, initialValueFor(input)]),
-            ),
-          );
-          setFiles({});
-          setLibraryFiles({});
+      .then((catalog) => {
+        // Find the provider across all types
+        for (const type of catalog.generationTypes) {
+          const provider = type.providers.find((p) => p.id === workflowKey);
+          if (provider) {
+            // Convert provider to Workflow-like structure
+            const workflow = {
+              key: provider.id,
+              label: provider.label,
+              description: provider.description,
+              group: type.id,
+              configured: provider.configured,
+              inputs: provider.inputs,
+              outputType: type.mediaType,
+              outputContentType: "",
+            };
+            setWorkflow(workflow);
+            setLoadError(null);
+            // Initialize values with defaults from workflow inputs
+            const initialValues: Record<string, string> = {};
+            provider.inputs.forEach((input) => {
+              if (input.default !== null && input.default !== undefined) {
+                initialValues[input.name] = String(input.default);
+              }
+            });
+            setValues(initialValues);
+            setFiles({});
+            setLibraryFiles({});
+            return;
+          }
         }
+        setLoadError("This workflow does not exist.");
       })
       .catch((caught: Error) => setLoadError(caught.message));
   }, [workflowKey]);
