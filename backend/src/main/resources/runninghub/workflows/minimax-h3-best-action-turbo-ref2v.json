@@ -11,13 +11,12 @@
       "type": "textarea",
       "label": "Prompt",
       "required": true,
-      "maxLength": 7000,
-      "default": "subject_definitions:\n<Picture 1>: Background reference for the sunlit mid-level city side street. Retain its street layout, shopfronts, building shapes, perspective, and color atmosphere. It is an environment reference, not a required first frame.\n<Picture 2>: Character reference for the girl. Retain her face, hairstyle, outfit, body proportions, and shoulder bag consistently. If the sheet contains multiple views, use them as views of the same girl, not separate characters.\n<Picture 3>: Character reference for the ginger cat. Retain its orange coat, tabby markings, face, body proportions, and tail consistently. If the sheet contains multiple views, use them as views of the same cat, not separate characters.\n\nsummary: A 4-second, 16:9 cinematic anime-film shot at 24 fps. On the referenced warm, sunlit city side street, the ginger cat playfully dashes past and the girl notices and begins chasing it. One continuous wide shot, with natural, readable motion and a gentle camera follow.\n\nretention_analysis: Preserve the environment and perspective from <Picture 1>, and preserve the girl’s and cat’s distinct designs from <Picture 2> and <Picture 3>. Keep the girl and cat separate and recognizable; do not merge, duplicate, omit, or swap them. The background remains stable, with coherent scale, lighting, and contact shadows.\n\ndetailed_description: [Shot 1] One continuous 4-second wide shot on the street shown in <Picture 1>. The ginger cat from <Picture 3> darts from left to right across the foreground, tail raised, then briefly glances back while continuing to move. The girl from <Picture 2>, farther back near the shopfronts, notices the cat, smiles, and starts running after it. Her hair, clothes, and shoulder bag respond naturally to her movement. Gently track right with the cat and subtly pan to include the girl, keeping both readable in the frame. Warm afternoon light, soft shadows, detailed anime-film backgrounds, expressive but believable acting. End with the girl still in playful pursuit; she does not catch the cat.\n\noverall_soundscape: Soft city street ambience, light footsteps and cat pawsteps, with the girl giving a brief playful laugh. No dialogue.\n\nnon_diegetic_music: Gentle, playful cinematic instrumental music kept subtle beneath the scene.\n"
+      "maxLength": 7000
     },
     {
       "name": "environmentReference",
       "type": "image",
-      "label": "Environment reference (Picture 1)",
+      "label": "Reference image 1",
       "required": true,
       "accept": ["image/png", "image/jpeg", "image/webp"],
       "maxBytes": 20971520
@@ -25,7 +24,7 @@
     {
       "name": "girlReference",
       "type": "image",
-      "label": "Girl reference (Picture 2)",
+      "label": "Reference image 2",
       "required": false,
       "accept": ["image/png", "image/jpeg", "image/webp"],
       "maxBytes": 20971520
@@ -33,7 +32,7 @@
     {
       "name": "catReference",
       "type": "image",
-      "label": "Cat reference (Picture 3)",
+      "label": "Reference image 3",
       "required": false,
       "accept": ["image/png", "image/jpeg", "image/webp"],
       "maxBytes": 20971520
@@ -116,32 +115,27 @@
     {
       "input": "girlReference",
       "nodeId": "49",
-      "fieldName": "image",
-      "fallbackInput": "environmentReference"
+      "fieldName": "image"
     },
     {
       "input": "catReference",
       "nodeId": "50",
-      "fieldName": "image",
-      "fallbackInput": "environmentReference"
+      "fieldName": "image"
     },
     {
       "input": "referenceImage4",
       "nodeId": "43",
-      "fieldName": "image",
-      "fallbackInput": "environmentReference"
+      "fieldName": "image"
     },
     {
       "input": "referenceImage5",
       "nodeId": "19",
-      "fieldName": "image",
-      "fallbackInput": "environmentReference"
+      "fieldName": "image"
     },
     {
       "input": "referenceImage6",
       "nodeId": "23",
-      "fieldName": "image",
-      "fallbackInput": "environmentReference"
+      "fieldName": "image"
     },
     {
       "input": "duration",
