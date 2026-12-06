@@ -31,6 +31,7 @@ import {
   ArrowLeft,
   ArrowUp,
   ChevronDown,
+  Sparkles,
   X,
 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -316,7 +317,7 @@ export function GenerationComposerPage({
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
-  const referenceFileInput = useRef<HTMLInputElement>(null);
+  const workflowPromptFileInput = useRef<HTMLInputElement>(null);
   const promptInput = useRef<HTMLTextAreaElement>(null);
   const restoredFrom = useRef("");
   const [fullView, setFullView] = useState<{ url: string; alt: string } | null>(null);
@@ -463,7 +464,7 @@ export function GenerationComposerPage({
   function handleMinimaxH3ReferenceUpload(files: FileList | null) {
     if (!files) return;
     const selected = Array.from(files);
-    if (referenceFileInput.current) referenceFileInput.current.value = "";
+    if (workflowPromptFileInput.current) workflowPromptFileInput.current.value = "";
     setError(
       selected.length > MAX_MINIMAX_H3_REFERENCE_IMAGES
         ? `Only the first ${MAX_MINIMAX_H3_REFERENCE_IMAGES} reference images were selected.`
@@ -665,15 +666,64 @@ export function GenerationComposerPage({
 
   const promptDefinition = selectedProvider?.inputs.find((input) => input.name === "prompt");
   const isVideoWorkflow = generationType.mediaType.toUpperCase() === "VIDEO";
+  const promptAttachmentInput =
+    selectedProvider?.inputs.find((input) => input.type === "video") ??
+    selectedProvider?.inputs.find(isFileInput) ??
+    null;
+  const canAttachToPrompt =
+    selectedProvider?.id === "gpt-image" ||
+    (isVideoWorkflow && promptAttachmentInput !== null);
+  const mediaLabel = generationType.mediaType.toLowerCase();
+  const generationDescription =
+    selectedProvider?.id === "gpt-image"
+      ? "Turn a detailed prompt into polished images. Choose a model and output settings, then generate."
+      : selectedProvider?.description ??
+        `Configure your ${mediaLabel} inputs and options, then start generation.`;
   const isMinimaxH3ReferenceWorkflow =
     selectedProvider?.id === "minimax-h3-best-action-turbo-ref2v";
+  const promptAttachmentPreviews: ReferenceImagePreviewItem[] =
+    isMinimaxH3ReferenceWorkflow
+      ? minimaxReferenceImages
+      : promptAttachmentInput && workflowFiles[promptAttachmentInput.name]
+        ? [{
+            key: promptAttachmentInput.name,
+            name: workflowFiles[promptAttachmentInput.name]!.name,
+            file: workflowFiles[promptAttachmentInput.name]!,
+          }]
+        : promptAttachmentInput && workflowLibraryFiles[promptAttachmentInput.name]
+          ? [{
+              key: promptAttachmentInput.name,
+              name: workflowLibraryFiles[promptAttachmentInput.name]!.name,
+              url: workflowLibraryFiles[promptAttachmentInput.name]!.url,
+            }]
+          : [];
+  const settingsInputs = (selectedProvider?.inputs ?? []).filter(
+    (input) =>
+      input.name !== "prompt" &&
+      !(isVideoWorkflow && input.name === promptAttachmentInput?.name) &&
+      !(isMinimaxH3ReferenceWorkflow &&
+        MINIMAX_H3_REFERENCE_INPUTS.some((name) => name === input.name)),
+  );
 
   const form = (
-    <form className="panel image-gen-form" onSubmit={submit}>
-          <h2 className="app-page-title">{generationType.label}</h2>
-          <p className="app-page-description">
-            Generate {generationType.label.toLowerCase()} using the selected provider.
-          </p>
+    <form className="panel image-gen-form generation-composer" onSubmit={submit}>
+          <header className="generation-composer-header">
+            <div className="generation-composer-heading">
+              <span className="generation-composer-eyebrow">
+                <Sparkles size={15} aria-hidden="true" />
+                {generationType.label} studio
+              </span>
+              <h2 className="generation-composer-title">
+                Create {mediaLabel}
+              </h2>
+              <p className="generation-composer-description">
+                {generationDescription}
+              </p>
+            </div>
+            <span className="generation-composer-provider">
+              {selectedProvider?.label}
+            </span>
+          </header>
 
           {generationType.providers.length > 1 && (
             <section className="image-gen-section">
@@ -709,7 +759,17 @@ export function GenerationComposerPage({
           )}
 
           <section className="image-gen-section">
-            <h3>{promptDefinition ? "Generate" : "Workflow Inputs"}</h3>
+            <div className="generation-composer-section-heading">
+              <div>
+                <span className="generation-composer-step">01</span>
+                <h3>{promptDefinition ? "Describe your creation" : "Workflow inputs"}</h3>
+              </div>
+              <p>
+                {isVideoWorkflow
+                  ? "Describe the scene, movement, and visual style."
+                  : "Describe the subject, style, lighting, and composition."}
+              </p>
+            </div>
             <div className="image-gen-prompt">
               {selectedProvider?.id === "gpt-image" && parent && (
                 <div className="image-gen-parent">
@@ -748,6 +808,32 @@ export function GenerationComposerPage({
                   </ul>
                 </div>
               )}
+              {isVideoWorkflow && promptAttachmentPreviews.length > 0 && (
+                <div className="image-gen-attachments-section">
+                  {isMinimaxH3ReferenceWorkflow && (
+                    <label className="image-gen-attachments-label">
+                      Reference images
+                    </label>
+                  )}
+                  <ReferenceImagePreviews
+                    images={promptAttachmentPreviews}
+                    onRemove={(index) => {
+                      if (isMinimaxH3ReferenceWorkflow) {
+                        removeMinimaxH3Reference(index);
+                      } else if (promptAttachmentInput) {
+                        setWorkflowFiles((current) => ({
+                          ...current,
+                          [promptAttachmentInput.name]: null,
+                        }));
+                        setWorkflowLibraryFiles((current) => ({
+                          ...current,
+                          [promptAttachmentInput.name]: null,
+                        }));
+                      }
+                    }}
+                  />
+                </div>
+              )}
               <label className="image-gen-prompt-label">
                 {promptDefinition?.label || "Description"}
               </label>
@@ -783,59 +869,89 @@ export function GenerationComposerPage({
                   disabled={generating}
                 />
               ))}
-              {promptDefinition?.maxLength && (
-                <div className="char-count">
-                  <span>{selectedProvider?.id === "gpt-image"
-                    ? prompt.length
-                    : (workflowValues.prompt ?? "").length} / {promptDefinition.maxLength}</span>
+              {(canAttachToPrompt || promptDefinition?.maxLength) && (
+                <div className="generation-composer-prompt-footer">
+                  {selectedProvider?.id === "gpt-image" && (
+                    <>
+                      <input
+                        ref={fileInput}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        multiple
+                        hidden
+                        onChange={(event) => addFiles(event.target.files)}
+                      />
+                      <MediaSourcePicker
+                        disabled={generating || attachmentCount >= MAX_ATTACHMENTS}
+                        onUpload={() => fileInput.current?.click()}
+                        onChooseFromLibrary={() => setPickerOpen(true)}
+                      />
+                    </>
+                  )}
+                  {selectedProvider?.id !== "gpt-image" &&
+                    isVideoWorkflow &&
+                    promptAttachmentInput && (
+                      <>
+                        <input
+                          ref={workflowPromptFileInput}
+                          type="file"
+                          accept={promptAttachmentInput.accept?.join(",")}
+                          multiple={isMinimaxH3ReferenceWorkflow}
+                          hidden
+                          onChange={(event) => {
+                            if (isMinimaxH3ReferenceWorkflow) {
+                              handleMinimaxH3ReferenceUpload(event.currentTarget.files);
+                              return;
+                            }
+                            const file = event.currentTarget.files?.[0] ?? null;
+                            event.currentTarget.value = "";
+                            setWorkflowFiles((current) => ({
+                              ...current,
+                              [promptAttachmentInput.name]: file,
+                            }));
+                            if (file) {
+                              setWorkflowLibraryFiles((current) => ({
+                                ...current,
+                                [promptAttachmentInput.name]: null,
+                              }));
+                            }
+                          }}
+                        />
+                        <MediaSourcePicker
+                          disabled={
+                            generating ||
+                            (isMinimaxH3ReferenceWorkflow &&
+                              minimaxReferenceCount >= MAX_MINIMAX_H3_REFERENCE_IMAGES)
+                          }
+                          onUpload={() => workflowPromptFileInput.current?.click()}
+                          onChooseFromLibrary={() => {
+                            if (isMinimaxH3ReferenceWorkflow) {
+                              setReferencePickerOpen(true);
+                            } else {
+                              setPickerFor(promptAttachmentInput);
+                            }
+                          }}
+                        />
+                      </>
+                    )}
+                  {promptDefinition?.maxLength && (
+                    <div className="char-count">
+                      <span>{selectedProvider?.id === "gpt-image"
+                        ? prompt.length
+                        : (workflowValues.prompt ?? "").length} / {promptDefinition.maxLength}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
-            {(selectedProvider?.inputs ?? []).filter((input) => input.name !== "prompt").length > 0 && (
+            {settingsInputs.length > 0 && (
               <div className="image-gen-settings-section">
-                <label className="image-gen-settings-title">Settings</label>
+              <div className="generation-composer-settings-heading">
+                <label className="image-gen-settings-title">Output settings</label>
+                <span>Adjust the result before generating</span>
+              </div>
                 <div className="generation-controls">
-                  {isMinimaxH3ReferenceWorkflow && (
-                    <div className="generation-control">
-                      <span className="generation-control-label">
-                        Reference images (up to {MAX_MINIMAX_H3_REFERENCE_IMAGES}) *
-                      </span>
-                      <span className="generation-file-control generation-file-control-video">
-                        <input
-                          ref={referenceFileInput}
-                          className="generation-file-input"
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          multiple
-                          disabled={generating}
-                          onChange={(event) =>
-                            handleMinimaxH3ReferenceUpload(event.currentTarget.files)
-                          }
-                        />
-                        <span className="generation-file-name" aria-live="polite">
-                          {minimaxReferenceCount} of {MAX_MINIMAX_H3_REFERENCE_IMAGES} selected
-                        </span>
-                        <MediaSourcePicker
-                          disabled={generating}
-                          onUpload={() => referenceFileInput.current?.click()}
-                          onChooseFromLibrary={() => setReferencePickerOpen(true)}
-                        />
-                      </span>
-                      {minimaxReferenceImages.length > 0 && (
-                        <ReferenceImagePreviews
-                          images={minimaxReferenceImages}
-                          onRemove={removeMinimaxH3Reference}
-                        />
-                      )}
-                    </div>
-                  )}
-                  {(selectedProvider?.inputs ?? [])
-                    .filter((input) =>
-                      input.name !== "prompt" &&
-                      !(isMinimaxH3ReferenceWorkflow &&
-                        MINIMAX_H3_REFERENCE_INPUTS.some((name) => name === input.name))
-                    )
-                    .map((input) => {
+                  {settingsInputs.map((input) => {
                       const isImageProvider = selectedProvider?.id === "gpt-image";
                       const options = input.name === "model" && isImageProvider
                         ? models
@@ -889,17 +1005,6 @@ export function GenerationComposerPage({
               <p className="status">No inputs required for this workflow</p>
             )}
             <div className="image-gen-prompt-actions">
-              {selectedProvider?.id === "gpt-image" && (
-                <>
-                  <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
-                    onChange={(event) => addFiles(event.target.files)} />
-                  <MediaSourcePicker
-                    disabled={attachmentCount >= MAX_ATTACHMENTS}
-                    onUpload={() => fileInput.current?.click()}
-                    onChooseFromLibrary={() => setPickerOpen(true)}
-                  />
-                </>
-              )}
               <button type="submit" className="primary-button" aria-label="Generate"
                 disabled={generating || !activePageId} title="Generate (Ctrl/⌘ + Enter)">
                 <ArrowUp size={16} aria-hidden="true" />

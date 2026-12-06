@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Clapperboard, Image } from "lucide-react";
+import { ChevronRight, Clapperboard, Image, Paperclip } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { LibraryPicker } from "../components/library/LibraryPicker";
-import { MediaSourcePicker } from "../components/library/MediaSourcePicker";
 import { getCatalog } from "../generationApi";
 import {
   getProduction,
@@ -371,17 +370,29 @@ export function ProductionDetailPage({
                   </button>
                 </li>
               ))}
+              <li>
+                <button
+                  className="create-item production-generator-card"
+                  type="button"
+                  onClick={() => setLibraryPickerOpen(true)}
+                >
+                  <span className="create-item-icon">
+                    <Paperclip size={20} strokeWidth={1.8} aria-hidden="true" />
+                  </span>
+                  <span className="create-item-text">
+                    <strong>Add from Library</strong>
+                    <span>Existing media</span>
+                  </span>
+                  <ChevronRight
+                    className="create-item-chevron"
+                    size={18}
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
             </ul>
           </section>
         )}
-
-        <div style={{ marginBottom: "1.5rem" }}>
-          <MediaSourcePicker
-            disabled={false}
-            label="Add from Library"
-            onChooseFromLibrary={() => setLibraryPickerOpen(true)}
-          />
-        </div>
       </div>
 
       {libraryPickerOpen && (
