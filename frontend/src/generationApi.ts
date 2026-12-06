@@ -2,6 +2,7 @@ import { API_BASE_URL } from "./api";
 import type {
   Catalog,
   Generation,
+  GenerationEstimate,
   GenerationProvider,
   InstanceType,
   MediaItem,
@@ -49,6 +50,21 @@ export type PageOptions = { before?: string; limit?: number };
 
 export function getCatalog() {
   return request<Catalog>("/api/generations/catalog");
+}
+
+export function getGenerationEstimate(
+  pageId: string,
+  workflowKey: string,
+  instanceType: InstanceType,
+  inputs: Record<string, string>,
+) {
+  const params: Record<string, string> = { workflowKey, instanceType };
+  Object.entries(inputs).forEach(([name, value]) => {
+    if (value) params[name] = value;
+  });
+  return request<GenerationEstimate>(
+    scoped(pageId, "/generations/estimate") + query(params),
+  );
 }
 
 export function listGenerations(

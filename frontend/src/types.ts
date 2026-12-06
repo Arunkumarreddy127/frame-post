@@ -94,6 +94,17 @@ export type InstructionFileProposal =
 export type GenerationProvider = "OPENAI" | "RUNNINGHUB";
 export type GenerationStatus = "PROCESSING" | "COMPLETED" | "FAILED";
 
+export type GenerationEstimate = {
+  workflowKey: string;
+  instanceType: string;
+  estimatedUsd: number | null;
+  minimumUsd: number | null;
+  maximumUsd: number | null;
+  sampleCount: number;
+  basis: string;
+  message: string;
+};
+
 /** A stored input (`slot` set) or output (`type` set) file. */
 export type MediaItem = {
   id: string;
@@ -123,6 +134,13 @@ export type Generation = {
   mediaType: "IMAGE" | "VIDEO";
   workflowKey: string | null;
   instanceType: string | null;
+  usage: {
+    consumeMoney: string | null;
+    consumeCoins: string | null;
+    taskCostTime: string | null;
+    thirdPartyConsumeMoney: string | null;
+    fetchedAt: string | null;
+  } | null;
   inputs: Record<string, string>;
   status: GenerationStatus;
   error: string | null;

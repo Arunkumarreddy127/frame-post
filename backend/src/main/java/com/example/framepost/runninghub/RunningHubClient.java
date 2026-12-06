@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.example.framepost.config.RunningHubProperties;
@@ -85,6 +86,22 @@ public class RunningHubClient {
         return post("/task/openapi/status", "application/json", json(taskPayload(taskId))).asText("");
     }
 
+    public Optional<RunningHubUsage> taskUsage(String taskId) {
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("taskId", taskId);
+        JsonNode root = postV2("/openapi/v2/query", json(payload));
+        JsonNode usage = root.path("usage");
+        if (!usage.isObject() || usage.isMissingNode()) {
+            return Optional.empty();
+        }
+        return Optional.of(new RunningHubUsage(
+                nullableText(usage, "consumeMoney"),
+                nullableText(usage, "consumeCoins"),
+                nullableText(usage, "taskCostTime"),
+                nullableText(usage, "thirdPartyConsumeMoney"),
+                java.time.Instant.now()));
+    }
+
     /**
      * Returns the URL of the first output whose extension is in {@code extensions}, falling back to
      * the first output of any type.
@@ -150,6 +167,36 @@ public class RunningHubClient {
             Thread.currentThread().interrupt();
             throw new RunningHubException("RunningHub request was interrupted");
         }
+    }
+
+    private JsonNode postV2(String path, byte[] body) {
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    HttpRequest.newBuilder(URI.create(baseUrl() + path))
+                            .timeout(timeout())
+                            .header("Authorization", "Bearer " + requireApiKey())
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            JsonNode root = objectMapper.readTree(response.body());
+            if (response.statusCode() / 100 != 2) {
+                String message = root.path("errorMessage").asText("");
+                throw new RunningHubException("RunningHub usage request failed"
+                        + (message.isBlank() ? "" : ": " + message));
+            }
+            return root;
+        } catch (IOException exception) {
+            throw new RunningHubException("Unable to reach RunningHub usage API");
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new RunningHubException("RunningHub usage request was interrupted");
+        }
+    }
+
+    private static String nullableText(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        return value == null || value.isNull() ? null : value.asText();
     }
 
     private ObjectNode taskPayload(String taskId) {

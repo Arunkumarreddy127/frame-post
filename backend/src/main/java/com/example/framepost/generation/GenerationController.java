@@ -73,6 +73,18 @@ public class GenerationController {
         return service.catalog();
     }
 
+    @GetMapping({"/generations/estimate", "/pages/{pageId}/generations/estimate"})
+    public GenerationService.GenerationEstimate estimate(
+            @PathVariable(required = false) String pageId,
+            @RequestParam String workflowKey,
+            @RequestParam(required = false) String instanceType,
+            @RequestParam Map<String, String> inputs,
+            HttpServletRequest request
+    ) {
+        return service.estimateRunningHub(
+                currentUser(request), pageId, workflowKey, instanceType, inputs);
+    }
+
     /**
      * Newest-first page of generations. {@code before} is the {@code nextCursor} of the previous page;
      * {@code globalOnly} limits the unscoped route to generations outside any page.

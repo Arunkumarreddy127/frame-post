@@ -44,6 +44,7 @@ import {
   createImageGeneration,
   downloadFile,
   getCatalog,
+  getGenerationEstimate,
   startWorkflowGeneration,
 } from "../generationApi";
 import { addProductionItem } from "../productionApi";
@@ -52,6 +53,7 @@ import type {
   CatalogGenerationProvider,
   CatalogGenerationType,
   MediaItem,
+  GenerationEstimate,
   ShellRouteProps,
   WorkflowInput,
   InstanceType,
@@ -307,6 +309,9 @@ export function GenerationComposerPage({
   const [instanceType, setInstanceType] = useState<InstanceType>("default");
   const [pickerFor, setPickerFor] = useState<WorkflowInput | null>(null);
   const [referencePickerOpen, setReferencePickerOpen] = useState(false);
+  const [estimate, setEstimate] = useState<GenerationEstimate | null>(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
+  const [estimateError, setEstimateError] = useState("");
 
   // Shared state
   const [parent, setParent] = useState<{
@@ -340,6 +345,14 @@ export function GenerationComposerPage({
     [workflowFiles, workflowLibraryFiles],
   );
   const minimaxReferenceCount = minimaxReferenceImages.length;
+  const estimateInputs = useMemo(() => {
+    const comparable = { ...workflowValues };
+    delete comparable.prompt;
+    delete comparable.negativePrompt;
+    delete comparable.seed;
+    return comparable;
+  }, [workflowValues]);
+  const estimateInputsKey = JSON.stringify(estimateInputs);
 
   const {
     items: history,
@@ -398,7 +411,41 @@ export function GenerationComposerPage({
       setWorkflowFiles({});
       setWorkflowLibraryFiles({});
     }
+    setEstimate(null);
+    setEstimateError("");
   }, [selectedProvider]);
+
+  useEffect(() => {
+    if (!activePageId || !selectedProvider || selectedProvider.id === "gpt-image") {
+      setEstimate(null);
+      setEstimateLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setEstimateLoading(true);
+    setEstimateError("");
+    getGenerationEstimate(
+      activePageId,
+      selectedProvider.id,
+      instanceType,
+      JSON.parse(estimateInputsKey) as Record<string, string>,
+    )
+      .then((result) => {
+        if (!cancelled) setEstimate(result);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setEstimate(null);
+          setEstimateError(caught instanceof Error ? caught.message : "Unable to estimate cost");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setEstimateLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activePageId, selectedProvider, instanceType, estimateInputsKey]);
 
   useEffect(() => {
     if (!fullView) return;
@@ -1005,6 +1052,25 @@ export function GenerationComposerPage({
               <p className="status">No inputs required for this workflow</p>
             )}
             <div className="image-gen-prompt-actions">
+              {selectedProvider?.id !== "gpt-image" && (
+                <div className="generation-estimate" role="status" aria-live="polite">
+                  {estimateLoading && <span>Calculating estimated cost…</span>}
+                  {!estimateLoading && estimate && estimate.estimatedUsd !== null && (
+                    <>
+                      <strong>Estimated cost: ${estimate.estimatedUsd.toFixed(4)} USD</strong>
+                      <span>
+                        {estimate.sampleCount} comparable generation{estimate.sampleCount === 1 ? "" : "s"}
+                        {" · "}
+                        {estimate.basis === "EXACT_HISTORICAL_AVERAGE" ? "exact settings" : "workflow and tier"}
+                      </span>
+                    </>
+                  )}
+                  {!estimateLoading && estimate && estimate.estimatedUsd === null && !estimateError && (
+                    <span>No comparable USD pricing is available yet.</span>
+                  )}
+                  {estimateError && <span>{estimateError}</span>}
+                </div>
+              )}
               <button type="submit" className="primary-button" aria-label="Generate"
                 disabled={generating || !activePageId} title="Generate (Ctrl/⌘ + Enter)">
                 <ArrowUp size={16} aria-hidden="true" />

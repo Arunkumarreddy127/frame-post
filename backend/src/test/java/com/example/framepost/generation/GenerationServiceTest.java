@@ -21,6 +21,7 @@ import com.example.framepost.generation.ContentGenerationStore.Hydrated;
 import com.example.framepost.image.ImageGenerationService;
 import com.example.framepost.page.PageService;
 import com.example.framepost.runninghub.RunningHubGenerationService;
+import com.example.framepost.runninghub.RunningHubUsage;
 import com.example.framepost.storage.StorageService;
 
 class GenerationServiceTest {
@@ -174,6 +175,34 @@ class GenerationServiceTest {
                     assertThat(gptImage.inputs().get(2).defaultValue()).isEqualTo("auto");
                     assertThat(gptImage.inputs().get(4).options()).containsExactly("1", "2", "3", "4");
                 });
+    }
+
+    @Test
+    void estimatesExactRunningHubHistoryInUsd() {
+        ContentGeneration first = runningHubGeneration("first", "0.160");
+        ContentGeneration second = runningHubGeneration("second", "0.157");
+        when(store.queryGenerationsForEstimate("owner", "page-1", "minimax-h3-ff-image-to-video"))
+                .thenReturn(List.of(first, second));
+
+        GenerationService.GenerationEstimate estimate = service.estimateRunningHub(
+                owner, "page-1", "minimax-h3-ff-image-to-video", "default",
+                Map.of("workflowKey", "minimax-h3-ff-image-to-video", "instanceType", "default",
+                        "duration", "10", "longestSide", "1920", "aspectRatio", "9:16"));
+
+        assertThat(estimate.estimatedUsd()).isEqualByComparingTo("0.1585");
+        assertThat(estimate.sampleCount()).isEqualTo(2);
+        assertThat(estimate.basis()).isEqualTo("EXACT_HISTORICAL_AVERAGE");
+    }
+
+    private static ContentGeneration runningHubGeneration(String id, String amount) {
+        return new ContentGeneration(
+                id, "owner", "page-1", 2, ContentGeneration.Provider.RUNNINGHUB,
+                ContentGeneration.MediaType.VIDEO, "minimax-h3-ff-image-to-video",
+                Map.of("duration", "10", "longestSide", "1920", "aspectRatio", "9:16"),
+                List.of(), List.of(),
+                new ContentGeneration.ProviderMetadata("task-" + id, "default",
+                        new RunningHubUsage(amount, null, "641", null, Instant.now())),
+                ContentGeneration.Status.COMPLETED, null, Instant.now(), null, null);
     }
 
     private static ContentGeneration generation(

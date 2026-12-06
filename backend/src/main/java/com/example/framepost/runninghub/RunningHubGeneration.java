@@ -27,7 +27,8 @@ public record RunningHubGeneration(
         String error,
         String instanceType,
         Instant createdAt,
-        Map<String, MediaMetadata> mediaMetadata
+        Map<String, MediaMetadata> mediaMetadata,
+        RunningHubUsage usage
 ) {
 
     public RunningHubGeneration {
@@ -41,24 +42,27 @@ public record RunningHubGeneration(
             Instant createdAt
     ) {
         this(id, userId, pageId, workflowKey, inputs, inputFileKeys, resultKey, resultType, resultContentType,
-                runningHubTaskId, status, error, instanceType, createdAt, Map.of());
+                runningHubTaskId, status, error, instanceType, createdAt, Map.of(), null);
     }
 
     RunningHubGeneration withTaskId(String taskId) {
         return new RunningHubGeneration(id, userId, pageId, workflowKey, inputs, inputFileKeys, resultKey, resultType,
-                resultContentType, taskId, status, error, instanceType, createdAt, mediaMetadata);
+                resultContentType, taskId, status, error, instanceType, createdAt, mediaMetadata, usage);
     }
 
-    RunningHubGeneration completed(String key, String type, String contentType, MediaMetadata metadata) {
+    RunningHubGeneration completed(
+            String key, String type, String contentType, MediaMetadata metadata, RunningHubUsage taskUsage
+    ) {
         Map<String, MediaMetadata> merged = new java.util.LinkedHashMap<>(mediaMetadata);
         merged.put(key, metadata);
         return new RunningHubGeneration(id, userId, pageId, workflowKey, inputs, inputFileKeys, key, type, contentType,
-                runningHubTaskId, RunningHubGenerationStatus.COMPLETED, null, instanceType, createdAt, merged);
+                runningHubTaskId, RunningHubGenerationStatus.COMPLETED, null, instanceType, createdAt, merged,
+                taskUsage);
     }
 
     RunningHubGeneration failed(String message) {
         return new RunningHubGeneration(id, userId, pageId, workflowKey, inputs, inputFileKeys, resultKey, resultType,
                 resultContentType, runningHubTaskId, RunningHubGenerationStatus.FAILED, message, instanceType, createdAt,
-                mediaMetadata);
+                mediaMetadata, usage);
     }
 }

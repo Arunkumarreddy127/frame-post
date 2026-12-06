@@ -152,6 +152,16 @@ public class ContentGenerationStore {
         return mongo.find(build(criteria, cursor, limit), ContentGeneration.class);
     }
 
+    public List<ContentGeneration> queryGenerationsForEstimate(
+            String userId, String pageId, String workflowKey
+    ) {
+        List<Criteria> criteria = scope(userId, pageId, false);
+        criteria.add(Criteria.where("provider").is(ContentGeneration.Provider.RUNNINGHUB));
+        criteria.add(Criteria.where("workflowKey").is(workflowKey));
+        return mongo.find(new Query(new Criteria().andOperator(criteria)).with(NEWEST_FIRST),
+                ContentGeneration.class);
+    }
+
     /** Files that belong to a generation; inputs picked from the Library are references and are left out. */
     public List<ContentInput> queryInputs(String userId, String pageId, boolean globalOnly, Cursor cursor, int limit) {
         List<Criteria> criteria = scope(userId, pageId, globalOnly);

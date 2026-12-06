@@ -37,23 +37,30 @@ export function GenerationArticle({
         </div>
       )}
       {generation.status === "COMPLETED" && (
-        <div className="image-gen-grid">
-          {generation.outputs.map((output) => (
-            <GenerationTile
-              key={output.id}
-              item={output}
-              alt={prompt || output.name}
-              onFullView={onFullView}
-              onDownload={onDownload}
-              onDelete={() => onDelete(generation)}
-              onEdit={
-                canEdit && output.mediaType === "image"
-                  ? () => onEdit(generation, output)
-                  : undefined
-              }
-            />
-          ))}
-        </div>
+        <>
+          <div className="image-gen-grid">
+            {generation.outputs.map((output) => (
+              <GenerationTile
+                key={output.id}
+                item={output}
+                alt={prompt || output.name}
+                onFullView={onFullView}
+                onDownload={onDownload}
+                onDelete={() => onDelete(generation)}
+                onEdit={
+                  canEdit && output.mediaType === "image"
+                    ? () => onEdit(generation, output)
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+          {generation.usage?.consumeMoney && (
+            <p className="image-gen-meta status">
+              RunningHub reported cost: ${generation.usage.consumeMoney} USD
+            </p>
+          )}
+        </>
       )}
       {(generation.parentGenerationId ||
         (!prompt && generation.inputFiles.length > 0)) && (

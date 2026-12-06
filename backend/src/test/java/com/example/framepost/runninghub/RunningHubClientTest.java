@@ -10,6 +10,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.example.framepost.config.RunningHubProperties;
@@ -83,6 +84,21 @@ class RunningHubClientTest {
         client().createTask("workflow-1", List.of(), null, "plus");
 
         assertTrue(lastBody.get().contains("\"instanceType\":\"plus\""));
+    }
+
+    @Test
+    void taskUsageReadsV2BillingResponse() {
+        response.set("""
+                {"taskId":"task-9","status":"SUCCESS","usage":{"consumeMoney":"0.157","consumeCoins":null,
+                "taskCostTime":"641","thirdPartyConsumeMoney":null}}
+                """.replaceAll("\\s+", ""));
+
+        Optional<RunningHubUsage> usage = client().taskUsage("task-9");
+
+        assertEquals("/openapi/v2/query", lastPath.get());
+        assertTrue(lastBody.get().contains("\"taskId\":\"task-9\""));
+        assertEquals("0.157", usage.orElseThrow().consumeMoney());
+        assertEquals("641", usage.orElseThrow().taskCostTime());
     }
 
     @Test

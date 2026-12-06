@@ -200,7 +200,7 @@ public class RunningHubGenerationService {
 
         RunningHubGeneration generation = new RunningHubGeneration(id, user.id(), pageId, workflowKey, values, inputKeys,
                 null, null, null, null, RunningHubGenerationStatus.PROCESSING, null, instanceType, Instant.now(),
-                metadata);
+                metadata, null);
         repository.save(generation);
         executor.execute(() -> process(generation, definition, workflowId, nodes, uploads));
         return GenerationResponse.from(generation, storage::publicUrl);
@@ -343,12 +343,19 @@ public class RunningHubGenerationService {
             OutputDefinition output = definition.output();
             String extension = output.extensions().getFirst();
             byte[] bytes = client.download(client.outputUrl(taskId, output.extensions()));
+            RunningHubUsage usage = null;
+            try {
+                var taskUsage = client.taskUsage(taskId);
+                usage = taskUsage == null ? null : taskUsage.orElse(null);
+            } catch (RunningHubException exception) {
+                log.warn("RunningHub generation {} completed but usage lookup failed", id, exception);
+            }
             User owner = users.findById(generation.userId())
                     .orElseThrow(() -> new RunningHubException("Generation owner no longer exists"));
             String key = StorageKeys.outputPrefix(owner, id) + generation.workflowKey() + "-output." + extension;
             store(key, bytes, output.contentType());
             publish(repository.save(generation.completed(key, output.type(), output.contentType(),
-                    MediaMetadata.of(bytes, output.contentType()))));
+                    MediaMetadata.of(bytes, output.contentType()), usage)));
         } catch (RuntimeException exception) {
             log.warn("RunningHub generation {} could not be completed", id, exception);
             failIfProcessing(id, failureMessage(exception));
@@ -513,6 +520,7 @@ public class RunningHubGenerationService {
             String resultType,
             String resultUrl,
             String resultContentType,
+            RunningHubUsage usage,
             Instant createdAt
     ) {
         static GenerationResponse from(RunningHubGeneration generation, Function<String, String> publicUrl) {
@@ -531,6 +539,7 @@ public class RunningHubGenerationService {
                     generation.resultType(),
                     generation.resultKey() == null ? null : publicUrl.apply(generation.resultKey()),
                     generation.resultContentType(),
+                    generation.usage(),
                     generation.createdAt());
         }
     }

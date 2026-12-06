@@ -1,10 +1,14 @@
 package com.example.framepost.generation;
 
 import java.util.ArrayList;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -89,6 +93,96 @@ public class GenerationService {
             List<MultipartFile> attachments, List<String> attachmentKeys,
             String parentGenerationId, String parentResultKey
     ) {
+    }
+
+    public record GenerationEstimate(
+            String workflowKey,
+            String instanceType,
+            BigDecimal estimatedUsd,
+            BigDecimal minimumUsd,
+            BigDecimal maximumUsd,
+            int sampleCount,
+            String basis,
+            String message
+    ) {
+    }
+
+    public GenerationEstimate estimateRunningHub(
+            User user, String pageId, String workflowKey, String instanceType, Map<String, String> inputs
+    ) {
+        if (pageId == null || pageId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "pageId is required for estimates");
+        }
+        pageService.get(user, pageId);
+        if (workflowKey == null || workflowKey.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "workflowKey is required");
+        }
+        String tier = instanceType == null || instanceType.isBlank() ? "default" : instanceType;
+        List<ContentGeneration> candidates = store.queryGenerationsForEstimate(user.id(), pageId, workflowKey).stream()
+                .filter(generation -> generation.providerMetadata() != null)
+                .filter(generation -> tier.equals(defaultTier(generation.providerMetadata().instanceType())))
+                .filter(generation -> amount(generation) != null)
+                .toList();
+        List<BigDecimal> exact = candidates.stream()
+                .filter(generation -> comparableInputs(generation.inputs()).equals(comparableInputs(inputs)))
+                .map(GenerationService::amount)
+                .filter(Objects::nonNull)
+                .toList();
+        if (!exact.isEmpty()) {
+            return estimate(workflowKey, tier, exact, "EXACT_HISTORICAL_AVERAGE",
+                    "Based on exact comparable generations.");
+        }
+        List<BigDecimal> tierAverage = candidates.stream()
+                .map(GenerationService::amount)
+                .filter(Objects::nonNull)
+                .toList();
+        if (!tierAverage.isEmpty()) {
+            return estimate(workflowKey, tier, tierAverage, "WORKFLOW_TIER_HISTORICAL_AVERAGE",
+                    "No exact match; based on this workflow and compute tier.");
+        }
+        return new GenerationEstimate(workflowKey, tier, null, null, null, 0, "UNAVAILABLE",
+                "No completed comparable generations have a recorded USD cost.");
+    }
+
+    private static GenerationEstimate estimate(
+            String workflowKey, String tier, List<BigDecimal> values, String basis, String message
+    ) {
+        BigDecimal total = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal average = total.divide(BigDecimal.valueOf(values.size()), 6, RoundingMode.HALF_UP);
+        return new GenerationEstimate(workflowKey, tier, average, values.stream().min(BigDecimal::compareTo).orElseThrow(),
+                values.stream().max(BigDecimal::compareTo).orElseThrow(), values.size(), basis, message);
+    }
+
+    private static BigDecimal amount(ContentGeneration generation) {
+        if (generation.providerMetadata() == null || generation.providerMetadata().usage() == null) {
+            return null;
+        }
+        String raw = generation.providerMetadata().usage().consumeMoney();
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(raw);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static String defaultTier(String tier) {
+        return tier == null || tier.isBlank() ? "default" : tier;
+    }
+
+    private static Map<String, String> comparableInputs(Map<String, String> inputs) {
+        Map<String, String> comparable = new LinkedHashMap<>();
+        if (inputs != null) {
+            inputs.forEach((key, value) -> {
+                if (!Set.of("prompt", "negativePrompt", "seed", "workflowKey", "instanceType")
+                        .contains(key) && value != null && !value.isBlank()) {
+                    comparable.put(key, value);
+                }
+            });
+        }
+        return comparable;
     }
 
     public Catalog catalog() {
@@ -286,6 +380,7 @@ public class GenerationService {
                 generation.id(), generation.pageId(), generation.provider(), generation.generationType(),
                 generation.workflowKey(),
                 generation.providerMetadata() == null ? null : generation.providerMetadata().instanceType(),
+                generation.providerMetadata() == null ? null : generation.providerMetadata().usage(),
                 generation.inputs(), generation.status(), generation.error(),
                 generation.createdAt(), generation.parentGenerationId(), generation.parentResultKey(),
                 hydrated.inputs().stream().map(this::toItem).toList(),

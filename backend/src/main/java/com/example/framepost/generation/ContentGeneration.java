@@ -14,6 +14,7 @@ import com.example.framepost.image.ImageGeneration;
 import com.example.framepost.image.ImageGenerationStatus;
 import com.example.framepost.runninghub.RunningHubGeneration;
 import com.example.framepost.runninghub.RunningHubGenerationStatus;
+import com.example.framepost.runninghub.RunningHubUsage;
 
 @Document("content_generations")
 public record ContentGeneration(
@@ -25,7 +26,11 @@ public record ContentGeneration(
     public enum Provider { OPENAI, RUNNINGHUB }
     public enum MediaType { IMAGE, VIDEO }
     public enum Status { PROCESSING, COMPLETED, FAILED }
-    public record ProviderMetadata(String runningHubTaskId, String instanceType) {}
+    public record ProviderMetadata(String runningHubTaskId, String instanceType, RunningHubUsage usage) {
+        public ProviderMetadata(String runningHubTaskId, String instanceType) {
+            this(runningHubTaskId, instanceType, null);
+        }
+    }
 
     public ContentGeneration {
         inputs = immutableMap(inputs);
@@ -96,7 +101,7 @@ public record ContentGeneration(
         MediaType type = MediaType.valueOf(outputType.toUpperCase(java.util.Locale.ROOT));
         return new ContentGeneration(source.id(), source.userId(), source.pageId(), 2, Provider.RUNNINGHUB,
                 type, source.workflowKey(), source.inputs(), inputIds, outputIds,
-                new ProviderMetadata(source.runningHubTaskId(), source.instanceType()),
+                new ProviderMetadata(source.runningHubTaskId(), source.instanceType(), source.usage()),
                 Status.valueOf(source.status().name()), source.error(), source.createdAt(), null, null);
     }
 
@@ -122,7 +127,8 @@ public record ContentGeneration(
                 result == null ? null : result.contentType(),
                 providerMetadata == null ? null : providerMetadata.runningHubTaskId(),
                 RunningHubGenerationStatus.valueOf(status.name()), error,
-                providerMetadata == null ? null : providerMetadata.instanceType(), createdAt, metadata);
+                providerMetadata == null ? null : providerMetadata.instanceType(), createdAt, metadata,
+                providerMetadata == null ? null : providerMetadata.usage());
     }
 
     private static void putMetadata(
