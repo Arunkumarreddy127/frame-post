@@ -1,3 +1,30 @@
+/**
+ * GenerationComposerPage.tsx
+ * 
+ * Production content generation tool for multi-provider image, video, and upscaling services.
+ * 
+ * Page Descriptions & Features:
+ * 
+ * GPT Image Generation (/create/gpt-image-gen)
+ * - Create stunning images from detailed text descriptions
+ * - Choose from multiple AI models optimized for different styles
+ * - Control output size, quality, and quantity
+ * - Use reference images to guide style and composition
+ * - Generate up to 4 images in parallel
+ * 
+ * Running Hub Workflows (/create/rh/:workflowKey)
+ * - Execute complex multi-step creative workflows
+ * - Upload custom video, image, or reference materials  
+ * - Configure workflow parameters and advanced options
+ * - Support for frame-based and sequence processing
+ * - Real-time progress monitoring
+ * 
+ * Image Upscaling (/create/upscale)
+ * - Enhance image resolution up to 4x original size
+ * - Preserve details while improving clarity
+ * - Quick processing with high-quality outputs
+ */
+
 import {
   ArrowLeft,
   ArrowUp,

@@ -17,6 +17,7 @@ import { FilesWorkspaceProvider } from "./components/files/FilesWorkspaceProvide
 import { useAuth } from "./hooks/useAuth";
 import type { User } from "./types";
 import "./styles.css";
+import "./styles-enhanced.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
