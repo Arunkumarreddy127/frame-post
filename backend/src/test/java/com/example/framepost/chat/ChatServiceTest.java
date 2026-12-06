@@ -53,7 +53,7 @@ class ChatServiceTest {
             messages,
             pageService,
             pages,
-            new OpenAiProperties("test-key", List.of("gpt-6-luna", "gpt-6.1-sol", "gpt-6-astra"), 120),
+            new OpenAiProperties("test-key", List.of("gpt-6-luna", "gpt-6.2-sol", "gpt-6.1-terra"), 120),
             openAiClient,
             instructionService,
             storage,
@@ -181,7 +181,8 @@ class ChatServiceTest {
     void editingUserMessageDeletesFollowingMessagesAndPreservesItsAttachments() {
         Instant now = Instant.now();
         ChatConversation conversation = new ChatConversation(
-                "conversation-id", user.id(), null, "Chat", "gpt-6-luna", now, now);
+                "conversation-id", user.id(), null, "Chat", "gpt-6-luna", now, now,
+                List.of(), new ChatUsage(100, 50, 150, 0L, new java.math.BigDecimal("0.0035")));
         ChatAttachment originalAttachment =
                 new ChatAttachment("reference.png", "image/png", 3, "chats/user/original.png");
         ChatMessage original = new ChatMessage(
@@ -205,7 +206,8 @@ class ChatServiceTest {
         Mockito.doAnswer(invocation -> {
             Consumer<String> onDelta = invocation.getArgument(4);
             onDelta.accept("replacement response");
-            return null;
+            return OpenAiCreditCalculator.priceUsage(
+                    "gpt-6-luna", new ChatUsage(11, 7, 18), OpenAiPricingTestFixture.pricing());
         }).when(openAiClient).streamResponse(any(), any(), any(), anyBoolean(), any(), any());
 
         service.editMessageAndStream(
@@ -217,8 +219,14 @@ class ChatServiceTest {
 
         verify(storage).delete("chats/user/later.png");
         verify(messages).deleteAll(List.of(following));
+        verify(conversations, timeout(2_000)).save(org.mockito.ArgumentMatchers.argThat(updated ->
+                updated.tokenUsage().inputTokens() == 111
+                        && updated.tokenUsage().outputTokens() == 57
+                        && updated.tokenUsage().totalTokens() == 168
+                        && updated.tokenUsage().creditsUsed().compareTo(new java.math.BigDecimal("0.00396")) == 0));
         verify(messages).save(org.mockito.ArgumentMatchers.argThat(message ->
-                message.id().equals(original.id())
+                message.id() != null
+                        && message.id().equals(original.id())
                         && message.content().equals("new prompt")
                         && message.attachments().equals(List.of(originalAttachment))));
     }
@@ -249,7 +257,7 @@ class ChatServiceTest {
         Mockito.doAnswer(invocation -> {
             Consumer<String> onDelta = invocation.getArgument(4);
             onDelta.accept("replacement response");
-            return null;
+            return ChatUsage.zero();
         }).when(openAiClient).streamResponse(any(), any(), any(), anyBoolean(), any(), any());
 
         service.retryAssistantResponse(user, null, conversation.id(), failed.id());
@@ -263,7 +271,7 @@ class ChatServiceTest {
         Instant now = Instant.now();
         when(conversations.findByUserIdOrderByUpdatedAtDesc(user.id())).thenReturn(List.of(
                 new ChatConversation("global-id", user.id(), null, "Global", "gpt-6-luna", now, now),
-                new ChatConversation("page-id", user.id(), "page-id", "Page", "gpt-6.1-sol", now, now)
+                new ChatConversation("page-id", user.id(), "page-id", "Page", "gpt-6.2-sol", now, now)
         ));
         when(pages.findByIdAndUserId("page-id", user.id())).thenReturn(Optional.of(new Page(
                 "page-id",

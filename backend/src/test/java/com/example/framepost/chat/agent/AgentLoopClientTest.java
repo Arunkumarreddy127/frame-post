@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.ArrayList;
@@ -12,6 +13,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.framepost.chat.ChatMessage;
 import com.example.framepost.chat.ChatRole;
+import com.example.framepost.chat.ChatUsage;
+import com.example.framepost.chat.OpenAiPricingTestFixture;
 import com.example.framepost.config.OpenAiProperties;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
@@ -55,7 +58,7 @@ class AgentLoopClientTest {
             };
             
             AgentLoopClient client = new AgentLoopClient(
-                    new OpenAiProperties("test-key", List.of("test-model"), 10),
+                    new OpenAiProperties("test-key", List.of("gpt-6-luna"), 10, OpenAiPricingTestFixture.pricing()),
                     URI.create("http://localhost:" + server.getAddress().getPort() + "/responses"),
                     null
             );
@@ -64,8 +67,8 @@ class AgentLoopClientTest {
                     new ChatMessage("1", "conv1", ChatRole.USER, "Find something", null, null, null)
             );
             
-            client.runAgent(
-                    "test-model",
+            ChatUsage usage = client.runAgent(
+                    "gpt-6-luna",
                     "You are helpful.",
                     context,
                     registry,
@@ -75,6 +78,7 @@ class AgentLoopClientTest {
             );
             
             // Verify loop executed
+            assertEquals(new ChatUsage(8, 3, 11, 0L, new BigDecimal("0.00023000")), usage);
             assertEquals(1, toolCalls.size(), "Should execute one tool call");
             assertEquals("search_docs", toolCalls.get(0).toolName());
             assertEquals(1, deltas.size(), "Should receive content delta");
@@ -114,13 +118,13 @@ class AgentLoopClientTest {
             };
             
             AgentLoopClient client = new AgentLoopClient(
-                    new OpenAiProperties("test-key", List.of("test-model"), 10),
+                    new OpenAiProperties("test-key", List.of("gpt-6-luna"), 10, OpenAiPricingTestFixture.pricing()),
                     URI.create("http://localhost:" + server.getAddress().getPort() + "/responses"),
                     null
             );
             
             client.runAgent(
-                    "test-model",
+                    "gpt-6-luna",
                     "You are helpful.",
                     List.of(),
                     registry,
@@ -140,12 +144,16 @@ class AgentLoopClientTest {
         return switch (eventType) {
             case "tool_call" -> """
                 data: {"type":"response.output_item.done","response":{"id":"resp-1"},"item":{"type":"function_call","call_id":"call-1","name":"%s","arguments":%s}}
+
+                data: {"type":"response.completed","response":{"id":"resp-1","usage":{"input_tokens":3,"output_tokens":1,"total_tokens":4}}}
                 
                 data: [DONE]
                 
                 """.formatted(name, arguments);
             case "content_delta" -> """
                 data: {"type":"response.output_text.delta","response":{"id":"resp-1"},"delta":"%s"}
+
+                data: {"type":"response.completed","response":{"id":"resp-1","usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}}
                 
                 data: [DONE]
                 

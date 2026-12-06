@@ -13,6 +13,8 @@ import java.util.stream.Stream;
 
 import com.example.framepost.chat.ChatMessage;
 import com.example.framepost.chat.ChatRole;
+import com.example.framepost.chat.ChatUsage;
+import com.example.framepost.chat.OpenAiCreditCalculator;
 import com.example.framepost.config.OpenAiProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,7 +46,7 @@ public class AgentLoopClient {
         this.storage = storage;
     }
     
-    public void runAgent(
+    public ChatUsage runAgent(
             String model,
             String developerInstructions,
             List<ChatMessage> messages,
@@ -57,6 +59,7 @@ public class AgentLoopClient {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
         }
         
+        ChatUsage usage = ChatUsage.zero();
         try {
             Instant startTime = Instant.now();
             String previousResponseId = null;
@@ -66,7 +69,7 @@ public class AgentLoopClient {
             while (stepCount < limits.maxSteps()) {
                 if (System.currentTimeMillis() - startTime.toEpochMilli() > limits.timeoutMillis()) {
                     callbacks.onError("Agent loop timeout exceeded");
-                    return;
+                    return usage;
                 }
                 
                 StreamResult result = streamWithCallbacks(
@@ -78,9 +81,11 @@ public class AgentLoopClient {
                         toolOutputs,
                         callbacks
                 );
+                usage = usage.plus(OpenAiCreditCalculator.priceUsage(
+                        model, result.usage(), properties.creditPricing()));
                 
                 if (result.toolCalls().isEmpty()) {
-                    return;
+                    return usage;
                 }
                 
                 if (result.responseId() == null || result.responseId().isBlank()) {
@@ -108,12 +113,14 @@ public class AgentLoopClient {
             if (stepCount >= limits.maxSteps()) {
                 callbacks.onError("Agent loop exceeded maximum steps: " + limits.maxSteps());
             }
+            return usage;
         } catch (IOException exception) {
             callbacks.onError("Unable to reach OpenAI: " + exception.getMessage());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             callbacks.onError("OpenAI request was interrupted");
         }
+        return usage;
     }
     
     private StreamResult streamWithCallbacks(
@@ -261,6 +268,8 @@ public class AgentLoopClient {
             
             if ("response.output_text.delta".equals(type)) {
                 callbacks.onContentDelta(event.path("delta").asText());
+            } else if ("response.completed".equals(type)) {
+                result.usage = ChatUsage.from(event.path("response").path("usage"));
             } else if ("response.output_item.done".equals(type)
                     && "function_call".equals(event.path("item").path("type").asText())) {
                 JsonNode item = event.path("item");
@@ -307,14 +316,15 @@ public class AgentLoopClient {
     
     private record ToolOutput(String callId, String output) {}
     
-    private record StreamResult(String responseId, List<ToolCall> toolCalls) {}
+    private record StreamResult(String responseId, List<ToolCall> toolCalls, ChatUsage usage) {}
     
     private static class StreamResultBuilder {
         private String responseId;
         private final List<ToolCall> toolCalls = new ArrayList<>();
+        private ChatUsage usage = ChatUsage.zero();
         
         private StreamResult build() {
-            return new StreamResult(responseId, List.copyOf(toolCalls));
+            return new StreamResult(responseId, List.copyOf(toolCalls), usage);
         }
     }
     

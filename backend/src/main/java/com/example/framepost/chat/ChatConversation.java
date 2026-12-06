@@ -19,12 +19,27 @@ public record ChatConversation(
         String model,
         Instant createdAt,
         Instant updatedAt,
-        List<String> instructionFileIds
+        List<String> instructionFileIds,
+        ChatUsage tokenUsage
 ) {
 
     @PersistenceCreator
     public ChatConversation {
         instructionFileIds = instructionFileIds == null ? List.of() : List.copyOf(instructionFileIds);
+        tokenUsage = tokenUsage == null ? ChatUsage.zero() : tokenUsage;
+    }
+
+    public ChatConversation(
+            String id,
+            String userId,
+            String pageId,
+            String title,
+            String model,
+            Instant createdAt,
+            Instant updatedAt,
+            List<String> instructionFileIds
+    ) {
+        this(id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, ChatUsage.zero());
     }
 
     public ChatConversation(
@@ -36,14 +51,20 @@ public record ChatConversation(
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, userId, pageId, title, model, createdAt, updatedAt, List.of());
+        this(id, userId, pageId, title, model, createdAt, updatedAt, List.of(), ChatUsage.zero());
     }
 
     ChatConversation with(String title, String model, Instant updatedAt) {
-        return new ChatConversation(id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds);
+        return new ChatConversation(
+                id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, tokenUsage);
     }
 
     ChatConversation withInstructionFileIds(List<String> ids, Instant updatedAt) {
-        return new ChatConversation(id, userId, pageId, title, model, createdAt, updatedAt, ids);
+        return new ChatConversation(id, userId, pageId, title, model, createdAt, updatedAt, ids, tokenUsage);
+    }
+
+    ChatConversation addUsage(ChatUsage usage, String model, Instant updatedAt) {
+        return new ChatConversation(
+                id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, tokenUsage.plus(usage));
     }
 }

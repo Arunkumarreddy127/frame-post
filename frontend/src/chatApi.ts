@@ -9,6 +9,14 @@ export type ChatModel = string;
 
 export type ChatStreamEvent =
   | { type: "delta"; text: string }
+  | {
+      type: "usage";
+      input_tokens: number;
+      output_tokens: number;
+      total_tokens: number;
+      cached_input_tokens: number;
+      credits_used: number;
+    }
   | { type: "thinking"; text: string }
   | { type: "tool_call"; call_id: string; tool_name: string; arguments: string }
   | { type: "tool_result"; call_id: string; result: string }
@@ -286,6 +294,24 @@ export function parseSseFrame(frame: string): ChatStreamEvent | null {
 
   if (eventType === "delta" && typeof payload.text === "string") {
     return { type: "delta", text: payload.text };
+  }
+
+  if (
+    eventType === "usage" &&
+    typeof payload.input_tokens === "number" &&
+    typeof payload.output_tokens === "number" &&
+    typeof payload.total_tokens === "number" &&
+    typeof payload.cached_input_tokens === "number" &&
+    typeof payload.credits_used === "number"
+  ) {
+    return {
+      type: "usage",
+      input_tokens: payload.input_tokens,
+      output_tokens: payload.output_tokens,
+      total_tokens: payload.total_tokens,
+      cached_input_tokens: payload.cached_input_tokens,
+      credits_used: payload.credits_used,
+    };
   }
 
   if (eventType === "complete") return { type: "complete" };

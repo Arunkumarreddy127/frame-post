@@ -37,8 +37,33 @@ framepost:
       public-base-url: ${R2_PUBLIC_BASE_URL:}
   openai:
     api-key: ${OPENAI_API_KEY:}
-    allowed-models: ${OPENAI_ALLOWED_MODELS:gpt-6-luna,gpt-6.1-terra,gpt-6.1-sol}
+    allowed-models: ${OPENAI_ALLOWED_MODELS:gpt-6-luna,gpt-6.2-sol,gpt-6.1-terra}
     request-timeout-seconds: ${OPENAI_REQUEST_TIMEOUT_SECONDS:120}
+    credit-pricing:
+      credits-per-usd: ${OPENAI_CREDITS_PER_USD:100}
+      long-context-token-threshold: ${OPENAI_LONG_CONTEXT_TOKEN_THRESHOLD:272000}
+      models:
+        "[gpt-6-luna]":
+          input-usd-per-million: ${OPENAI_GPT_6_LUNA_INPUT_USD_PER_MILLION:0.10}
+          output-usd-per-million: ${OPENAI_GPT_6_LUNA_OUTPUT_USD_PER_MILLION:0.50}
+          cached-input-usd-per-million: ${OPENAI_GPT_6_LUNA_CACHED_INPUT_USD_PER_MILLION:0.01}
+          long-input-usd-per-million: ${OPENAI_GPT_6_LUNA_LONG_INPUT_USD_PER_MILLION:0.20}
+          long-output-usd-per-million: ${OPENAI_GPT_6_LUNA_LONG_OUTPUT_USD_PER_MILLION:0.75}
+          long-cached-input-usd-per-million: ${OPENAI_GPT_6_LUNA_LONG_CACHED_INPUT_USD_PER_MILLION:0.02}
+        "[gpt-6.2-sol]":
+          input-usd-per-million: ${OPENAI_GPT_6_2_SOL_INPUT_USD_PER_MILLION:2.00}
+          output-usd-per-million: ${OPENAI_GPT_6_2_SOL_OUTPUT_USD_PER_MILLION:10.00}
+          cached-input-usd-per-million: ${OPENAI_GPT_6_2_SOL_CACHED_INPUT_USD_PER_MILLION:0.10}
+          long-input-usd-per-million: ${OPENAI_GPT_6_2_SOL_LONG_INPUT_USD_PER_MILLION:4.00}
+          long-output-usd-per-million: ${OPENAI_GPT_6_2_SOL_LONG_OUTPUT_USD_PER_MILLION:15.00}
+          long-cached-input-usd-per-million: ${OPENAI_GPT_6_2_SOL_LONG_CACHED_INPUT_USD_PER_MILLION:0.20}
+        "[gpt-6.1-terra]":
+          input-usd-per-million: ${OPENAI_GPT_6_1_TERRA_INPUT_USD_PER_MILLION:1.00}
+          output-usd-per-million: ${OPENAI_GPT_6_1_TERRA_OUTPUT_USD_PER_MILLION:5.00}
+          cached-input-usd-per-million: ${OPENAI_GPT_6_1_TERRA_CACHED_INPUT_USD_PER_MILLION:0.05}
+          long-input-usd-per-million: ${OPENAI_GPT_6_1_TERRA_LONG_INPUT_USD_PER_MILLION:2.00}
+          long-output-usd-per-million: ${OPENAI_GPT_6_1_TERRA_LONG_OUTPUT_USD_PER_MILLION:7.50}
+          long-cached-input-usd-per-million: ${OPENAI_GPT_6_1_TERRA_LONG_CACHED_INPUT_USD_PER_MILLION:0.10}
   image:
     allowed-models: ${OPENAI_IMAGE_ALLOWED_MODELS:gpt-image-2.5-sunburst,gpt-image-2.5-flare}
     request-timeout-seconds: ${OPENAI_IMAGE_REQUEST_TIMEOUT_SECONDS:300}

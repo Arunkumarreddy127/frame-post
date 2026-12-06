@@ -530,7 +530,7 @@ public class ChatService {
         StringBuilder reply = new StringBuilder();
         List<InstructionFileProposal> proposals = new ArrayList<>();
         try {
-            openAiClient.streamResponse(
+            ChatUsage usage = openAiClient.streamResponse(
                     model,
                     developerInstructions(page, instructionFiles),
                     context,
@@ -573,8 +573,9 @@ public class ChatService {
                 messages.deleteById(retryMessageId);
             }
             ChatConversation completedConversation = conversations.save(
-                    conversation.with(conversation.title(), model, Instant.now())
+                    conversation.addUsage(usage, model, Instant.now())
             );
+            send(emitter, "usage", completedConversation.tokenUsage().asSseData());
             send(emitter, "complete", Map.of(
                     "conversation", ChatConversationSummary.from(completedConversation, pageName(completedConversation)),
                     "message", ChatMessageResponse.from(assistantMessage)
@@ -711,7 +712,7 @@ public class ChatService {
                 toolRegistry.register(InstructionToolFactory.createInstructionTool());
             }
 
-            agentLoopClient.runAgent(
+            ChatUsage usage = agentLoopClient.runAgent(
                     model,
                     developerInstructions(null, instructionFiles),
                     context,
@@ -755,9 +756,10 @@ public class ChatService {
             }
 
             ChatConversation updated = conversations.save(
-                    conversation.with(conversation.title(), model, Instant.now())
+                    conversation.addUsage(usage, model, Instant.now())
             );
 
+            send(emitter, "usage", updated.tokenUsage().asSseData());
             send(emitter, "complete", Map.of(
                     "conversation", ChatConversationSummary.from(updated, pageName(updated)),
                     "message", ChatMessageResponse.from(assistantMessage)
@@ -1162,7 +1164,8 @@ public class ChatService {
             String pageName,
             Instant createdAt,
             Instant updatedAt,
-            List<String> instructionFileIds
+            List<String> instructionFileIds,
+            ChatUsage tokenUsage
     ) {
         static ChatConversationSummary from(ChatConversation conversation, String pageName) {
             return new ChatConversationSummary(
@@ -1173,7 +1176,8 @@ public class ChatService {
                     pageName,
                     conversation.createdAt(),
                     conversation.updatedAt(),
-                    conversation.instructionFileIds()
+                    conversation.instructionFileIds(),
+                    conversation.tokenUsage()
             );
         }
     }
@@ -1187,6 +1191,7 @@ public class ChatService {
             Instant createdAt,
             Instant updatedAt,
             List<String> instructionFileIds,
+            ChatUsage tokenUsage,
             List<ChatMessageResponse> messages
     ) {
         static ChatConversationResponse from(
@@ -1203,6 +1208,7 @@ public class ChatService {
                     conversation.createdAt(),
                     conversation.updatedAt(),
                     conversation.instructionFileIds(),
+                    conversation.tokenUsage(),
                     messages.stream().map(ChatMessageResponse::from).toList()
             );
         }

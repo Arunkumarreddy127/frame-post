@@ -136,12 +136,13 @@ public class AgentResponseService {
                 }
             };
             
-            agentLoopClient.runAgent(model, developerInstructions, context, toolRegistry, limits, callbacks, toolHandler);
+            ChatUsage usage = agentLoopClient.runAgent(
+                    model, developerInstructions, context, toolRegistry, limits, callbacks, toolHandler);
             
             if (reply.isEmpty()) {
                 throw new AgentLoopClient.AgentLoopException("Agent returned empty response");
             }
-            
+
             ChatMessage assistantMessage = messages.save(new ChatMessage(
                     null,
                     conversation.id(),
@@ -157,9 +158,10 @@ public class AgentResponseService {
             }
             
             ChatConversation updated = conversations.save(
-                    conversation.with(conversation.title(), model, Instant.now())
+                    conversation.addUsage(usage, model, Instant.now())
             );
             
+            send(emitter, "usage", updated.tokenUsage().asSseData());
             send(emitter, "complete", Map.of(
                     "message_id", assistantMessage.id(),
                     "agent_event_ids", agentEventIds

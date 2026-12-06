@@ -41,6 +41,14 @@ export type ChatMessage = {
   attachments: ChatMessageAttachment[];
 };
 
+export type ChatUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  cachedInputTokens: number;
+  creditsUsed: number;
+};
+
 export type ChatConversationSummary = {
   id: string;
   title: string;
@@ -50,6 +58,7 @@ export type ChatConversationSummary = {
   createdAt: string;
   updatedAt: string;
   instructionFileIds: string[];
+  tokenUsage: ChatUsage;
 };
 
 export type ChatConversation = ChatConversationSummary & {

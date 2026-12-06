@@ -47,6 +47,7 @@ import type {
   ChatConversation,
   ChatConversationSummary,
   ChatMessage,
+  ChatUsage,
   InstructionFile,
   InstructionFileProposal,
   InstructionProposal,
@@ -88,6 +89,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
   const [libraryImages, setLibraryImages] = useState<MediaItem[]>([]);
   const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [streamingText, setStreamingText] = useState("");
+  const [tokenUsage, setTokenUsage] = useState<ChatUsage | null>(null);
   const [thinkingText, setThinkingText] = useState("");
   const [showThinking, setShowThinking] = useState(false);
   const [toolCalls, setToolCalls] = useState<Map<string, { tool: string; args: string; result?: string }>>(new Map());
@@ -155,6 +157,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
     async function loadInitialConversations() {
       setLoading(true);
       setConversation(null);
+      setTokenUsage(null);
       setEditingTitle(false);
       setTitleDraft("");
       setConversations([]);
@@ -283,6 +286,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
       const loaded = await getConversation(conversationId, activePageId);
       if (!active) return false;
       setConversation(loaded);
+      setTokenUsage(loaded.tokenUsage);
       setEditingMessageId(null);
       setEditingTitle(false);
       setModel(
@@ -332,6 +336,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
     setError("");
     setEditingMessageId(null);
     setConversation(null);
+    setTokenUsage(null);
     setEditingTitle(false);
     setTitleDraft("");
     setStreamingText("");
@@ -354,6 +359,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
       );
       setConversations(remaining);
       setConversation(null);
+      setTokenUsage(null);
       setEditingMessageId(null);
       setEditingTitle(false);
       setTitleDraft("");
@@ -506,6 +512,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
         selectedConversation = createdConversation;
         setConversations((current) => [createdConversation, ...current]);
         setConversation(createdConversation);
+        setTokenUsage(createdConversation.tokenUsage);
         setView("conversation");
       }
 
@@ -626,6 +633,14 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
       });
     } else if (streamEvent.type === "instruction_proposal") {
       setProposals((current) => [...current, streamEvent.proposal]);
+    } else if (streamEvent.type === "usage") {
+      setTokenUsage({
+        inputTokens: streamEvent.input_tokens,
+        outputTokens: streamEvent.output_tokens,
+        totalTokens: streamEvent.total_tokens,
+        cachedInputTokens: streamEvent.cached_input_tokens,
+        creditsUsed: streamEvent.credits_used,
+      });
     } else if (streamEvent.type === "error") {
       setError(streamEvent.message);
     }
@@ -1200,6 +1215,22 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
                     <ChatMarkdown content={streamingText} copyable={false} />
                   </article>
                 )}
+                {!sending &&
+                  tokenUsage &&
+                  tokenUsage.totalTokens > 0 &&
+                  conversation?.messages.some(
+                    (message) =>
+                      message.role === "assistant" &&
+                      message.status === "completed",
+                  ) && (
+                    <p className="chat-token-usage" aria-live="polite">
+                      Conversation tokens:{" "}
+                      {tokenUsage.inputTokens.toLocaleString()} input ·{" "}
+                      {tokenUsage.outputTokens.toLocaleString()} output ·{" "}
+                      {tokenUsage.totalTokens.toLocaleString()} total ·{" "}
+                      Estimated cost: {tokenUsage.creditsUsed.toFixed(6)} credits
+                    </p>
+                  )}
               </>
             )}
           </div>

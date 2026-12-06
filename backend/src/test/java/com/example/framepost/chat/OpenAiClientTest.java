@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -42,12 +43,12 @@ class OpenAiClientTest {
         org.mockito.Mockito.when(storage.read("chats/user-id/image.png")).thenReturn(image);
         org.mockito.Mockito.when(storage.read("chats/user-id/document.pdf")).thenReturn(pdf);
         OpenAiClient client = new OpenAiClient(
-            new OpenAiProperties("test-key", List.of("test-model"), 10),
+            new OpenAiProperties("test-key", List.of("gpt-6-luna"), 10, OpenAiPricingTestFixture.pricing()),
             URI.create("http://localhost:" + server.getAddress().getPort() + "/responses"),
             storage
         );
-        client.streamResponse(
-            "test-model",
+        ChatUsage usage = client.streamResponse(
+            "gpt-6-luna",
             "Developer context",
             List.of(new ChatMessage(
                 "message-id", "conversation-id", ChatRole.USER, "Describe this", null,
@@ -73,6 +74,7 @@ class OpenAiClientTest {
             content.get(2).path("text").asText());
         assertFalse(requests.getFirst().contains("input_file"));
         assertFalse(requests.getFirst().contains("file_data"));
+        assertEquals(new ChatUsage(12, 3, 15, 2L, new BigDecimal("0.00025200")), usage);
     } finally {
         server.stop(0);
     }
@@ -84,7 +86,7 @@ class OpenAiClientTest {
         byte[] pdf = createPdf("");
         org.mockito.Mockito.when(storage.read("chats/user-id/scanned.pdf")).thenReturn(pdf);
         OpenAiClient client = new OpenAiClient(
-                new OpenAiProperties("test-key", List.of("test-model"), 10),
+                new OpenAiProperties("test-key", List.of("gpt-6-luna"), 10, OpenAiPricingTestFixture.pricing()),
                 URI.create("http://localhost:1/responses"),
                 storage);
         ChatMessage message = new ChatMessage(
@@ -96,7 +98,7 @@ class OpenAiClientTest {
         OpenAiClient.OpenAiRequestException exception = assertThrows(
                 OpenAiClient.OpenAiRequestException.class,
                 () -> client.streamResponse(
-                        "test-model", "Developer context", List.of(message), false, ignored -> {}, ignored -> ""));
+                        "gpt-6-luna", "Developer context", List.of(message), false, ignored -> {}, ignored -> ""));
 
         assertTrue(exception.getMessage().contains("Scanned PDFs require OCR"));
     }
@@ -128,14 +130,14 @@ class OpenAiClientTest {
         server.start();
         try {
             OpenAiClient client = new OpenAiClient(
-                    new OpenAiProperties("test-key", List.of("test-model"), 10),
+                    new OpenAiProperties("test-key", List.of("gpt-6-luna"), 10, OpenAiPricingTestFixture.pricing()),
                     URI.create("http://localhost:" + server.getAddress().getPort() + "/responses")
             );
             StringBuilder response = new StringBuilder();
             List<OpenAiClient.ToolCall> toolCalls = new ArrayList<>();
 
-            client.streamResponse(
-                    "test-model",
+            ChatUsage usage = client.streamResponse(
+                    "gpt-6-luna",
                     "Developer context",
                     List.of(),
                     true,
@@ -146,6 +148,7 @@ class OpenAiClientTest {
                     }
             );
 
+            assertEquals(new ChatUsage(30, 7, 37, 0L, new BigDecimal("0.00065000")), usage);
             assertEquals("Answer based on the file.", response.toString());
             assertEquals(1, toolCalls.size());
             assertTrue(requests.get(0).contains("\"role\":\"developer\""));
@@ -166,6 +169,8 @@ class OpenAiClientTest {
 
                         data: {"type":"response.output_item.done","item":{"type":"function_call","call_id":"call-1","name":"read_instruction_file","arguments":"{\\"file_id\\":\\"file-1\\"}"}}
 
+                        data: {"type":"response.completed","response":{"id":"response-1","usage":{"input_tokens":10,"output_tokens":2,"total_tokens":12}}}
+
                         data: [DONE]
 
                         """
@@ -173,6 +178,8 @@ class OpenAiClientTest {
                         data: {"type":"response.created","response":{"id":"response-2"}}
 
                         data: {"type":"response.output_text.delta","delta":"Answer based on the file."}
+
+                        data: {"type":"response.completed","response":{"id":"response-2","usage":{"input_tokens":20,"output_tokens":5,"total_tokens":25}}}
 
                         data: [DONE]
 
@@ -188,6 +195,9 @@ class OpenAiClientTest {
         requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
         byte[] bytes = ("data: {\"type\":\"response.created\",\"response\":{\"id\":\"response-" + requestNumber + "\"}}\n\n"
                 + "data: {\"type\":\"response.output_text.delta\",\"delta\":\"ok\"}\n\n"
+                + "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"response-" + requestNumber
+                + "\",\"usage\":{\"input_tokens\":12,\"output_tokens\":3,\"total_tokens\":15,"
+                + "\"input_tokens_details\":{\"cached_tokens\":2}}}}\n\n"
                 + "data: [DONE]\n\n").getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
         exchange.sendResponseHeaders(200, bytes.length);

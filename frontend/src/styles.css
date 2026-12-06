@@ -1757,6 +1757,12 @@ textarea {
   font-weight: 600;
 }
 
+.chat-token-usage {
+  margin: 0.4rem 0 0;
+  color: #57606a;
+  font-size: 0.72rem;
+}
+
 .tool-details {
   margin: 0.3rem 0;
 }

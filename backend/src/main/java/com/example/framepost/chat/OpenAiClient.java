@@ -66,7 +66,7 @@ public class OpenAiClient {
         this.storage = storage;
     }
 
-    public void streamResponse(
+    public ChatUsage streamResponse(
             String model,
             String developerInstructions,
             List<ChatMessage> messages,
@@ -81,6 +81,7 @@ public class OpenAiClient {
         try {
             String previousResponseId = null;
             List<ToolOutput> toolOutputs = List.of();
+            ChatUsage usage = ChatUsage.zero();
             for (int continuation = 0; ; continuation++) {
                 StreamResult result = stream(
                         model,
@@ -91,8 +92,10 @@ public class OpenAiClient {
                         toolOutputs,
                         onDelta
                 );
+                usage = usage.plus(OpenAiCreditCalculator.priceUsage(
+                        model, result.usage(), properties.creditPricing()));
                 if (result.toolCalls().isEmpty()) {
-                    return;
+                    return usage;
                 }
                 if (continuation >= MAX_TOOL_CONTINUATIONS) {
                     throw new OpenAiRequestException("The assistant exceeded the instruction retrieval limit");
@@ -292,6 +295,8 @@ public class OpenAiClient {
             }
             if ("response.output_text.delta".equals(type)) {
                 onDelta.accept(event.path("delta").asText());
+            } else if ("response.completed".equals(type)) {
+                result.usage = ChatUsage.from(event.path("response").path("usage"));
             } else if ("response.output_item.done".equals(type)
                     && "function_call".equals(event.path("item").path("type").asText())) {
                 JsonNode item = event.path("item");
@@ -335,15 +340,16 @@ public class OpenAiClient {
     private record ToolOutput(String callId, String output) {
     }
 
-    private record StreamResult(String responseId, List<ToolCall> toolCalls) {
+    private record StreamResult(String responseId, List<ToolCall> toolCalls, ChatUsage usage) {
     }
 
     private static class StreamResultBuilder {
         private String responseId;
         private final List<ToolCall> toolCalls = new ArrayList<>();
+        private ChatUsage usage = ChatUsage.zero();
 
         private StreamResult build() {
-            return new StreamResult(responseId, List.copyOf(toolCalls));
+            return new StreamResult(responseId, List.copyOf(toolCalls), usage);
         }
     }
 

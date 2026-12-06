@@ -18,6 +18,21 @@ describe("parseSseFrame", () => {
     });
   });
 
+  it("parses token usage", () => {
+    expect(
+      parseSseFrame(
+        'event: usage\ndata: {"input_tokens":12,"output_tokens":3,"total_tokens":15,"cached_input_tokens":2,"credits_used":0.001}',
+      ),
+    ).toEqual({
+      type: "usage",
+      input_tokens: 12,
+      output_tokens: 3,
+      total_tokens: 15,
+      cached_input_tokens: 2,
+      credits_used: 0.001,
+    });
+  });
+
   it("parses completion and error events", () => {
     expect(parseSseFrame("event: complete\ndata: {}")).toEqual({
       type: "complete",
