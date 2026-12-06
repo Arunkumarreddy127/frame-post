@@ -74,16 +74,11 @@ a:hover {
   display: grid;
   grid-template-columns: 11.5rem minmax(0, 1fr);
   align-items: center;
-  width: min(100%, 76rem);
+  width: min(100%, 100rem);
   min-height: inherit;
   margin: 0 auto;
   padding: 0 0.3rem;
   gap: 1.5rem;
-}
-
-.app-header-inner.has-chat {
-  grid-template-columns: 11.5rem minmax(0, 1fr) clamp(22rem, 26vw, 27rem);
-  width: min(100%, 100rem);
 }
 
 .app-header-main {
@@ -115,10 +110,6 @@ a:hover {
   display: inline-grid;
   place-items: center;
   font-size: 0.72rem;
-}
-
-.app-header-inner.has-chat .app-header-main {
-  display: contents;
 }
 
 .user-info {
@@ -318,9 +309,12 @@ a:hover {
   border-top: 1px solid #d0d7de;
 }
 
+.app-body {
+  width: min(100%, 100rem);
+}
+
 .app-body.has-chat {
   grid-template-columns: 11.5rem minmax(0, 1fr) clamp(22rem, 26vw, 27rem);
-  width: min(100%, 100rem);
 }
 
 .app-main {

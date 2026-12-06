@@ -19,7 +19,7 @@ export function Header({
 }: HeaderProps) {
   return (
     <header className="app-header">
-      <div className={`app-header-inner${chatOpen ? " has-chat" : ""}`}>
+      <div className="app-header-inner">
         <LinkBrand />
         <div className="app-header-main">
           <div className="app-header-right">
