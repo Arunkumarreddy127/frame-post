@@ -1,6 +1,7 @@
 # Framepost Admin Frontend
 
-Standalone Vite frontend for the Framepost admin console.
+Standalone Vite frontend for the Framepost admin console. The current scope is
+admin authentication; administration features can be added later.
 
 ## Development
 
