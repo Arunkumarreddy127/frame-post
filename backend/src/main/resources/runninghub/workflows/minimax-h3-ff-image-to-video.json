@@ -29,7 +29,7 @@
       "name": "duration",
       "type": "select",
       "label": "Duration (seconds)",
-      "default": "8",
+      "default": "3",
       "options": [
         "3",
         "4",
@@ -46,7 +46,7 @@
       "name": "longestSide",
       "type": "select",
       "label": "Longest side (px)",
-      "default": "1344",
+      "default": "864",
       "options": [
         "864",
         "1024",
