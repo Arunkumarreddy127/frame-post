@@ -33,6 +33,11 @@ framepost:
   auth:
     cookie-secure: ${AUTH_COOKIE_SECURE:false}
     session-hours: ${AUTH_SESSION_HOURS:24}
+  admin:
+    cookie-secure: ${ADMIN_COOKIE_SECURE:${AUTH_COOKIE_SECURE:false}}
+    session-hours: ${ADMIN_SESSION_HOURS:8}
+    bootstrap-username: ${ADMIN_BOOTSTRAP_USERNAME:}
+    bootstrap-password: ${ADMIN_BOOTSTRAP_PASSWORD:}
   storage:
     r2:
       account-id: ${R2_ACCOUNT_ID:replace-me}
