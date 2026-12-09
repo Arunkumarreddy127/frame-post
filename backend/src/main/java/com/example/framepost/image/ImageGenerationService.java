@@ -14,6 +14,8 @@ import java.util.function.Function;
 
 import com.example.framepost.auth.User;
 import com.example.framepost.config.ImageProperties;
+import com.example.framepost.generation.GenerationDefinitionDocument;
+import com.example.framepost.generation.GenerationDefinitionService;
 import com.example.framepost.generation.LibraryFile;
 import com.example.framepost.generation.MediaMetadata;
 import com.example.framepost.image.ImageGeneration.ImageResult;
@@ -54,6 +56,24 @@ public class ImageGenerationService {
     private final ImageProperties properties;
     private final OpenAiImageClient client;
     private final StorageService storage;
+    private final GenerationDefinitionService definitions;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ImageGenerationService(
+            ImageGenerationRepository repository,
+            PageService pageService,
+            ImageProperties properties,
+            OpenAiImageClient client,
+            StorageService storage,
+            GenerationDefinitionService definitions
+    ) {
+        this.repository = repository;
+        this.pageService = pageService;
+        this.properties = properties;
+        this.client = client;
+        this.storage = storage;
+        this.definitions = definitions;
+    }
 
     public ImageGenerationService(
             ImageGenerationRepository repository,
@@ -62,11 +82,7 @@ public class ImageGenerationService {
             OpenAiImageClient client,
             StorageService storage
     ) {
-        this.repository = repository;
-        this.pageService = pageService;
-        this.properties = properties;
-        this.client = client;
-        this.storage = storage;
+        this(repository, pageService, properties, client, storage, null);
     }
 
     public List<String> availableModels() {
@@ -131,20 +147,28 @@ public class ImageGenerationService {
     ) {
         validateScope(user, pageId);
         validateParent(user, pageId, parentGenerationId, parentResultKey);
+        GenerationDefinitionDocument definition = definitions == null
+                ? legacyDefinition()
+                : definitions.requireEnabled("gpt-image");
+        Map<String, com.example.framepost.runninghub.WorkflowDefinition.InputDefinition> definitionInputs =
+                new LinkedHashMap<>();
+        definition.inputs().forEach(input -> definitionInputs.put(input.name(), input));
         String cleanPrompt = prompt == null ? "" : prompt.trim();
-        if (cleanPrompt.isEmpty() || cleanPrompt.length() > MAX_PROMPT_LENGTH) {
-            throw badRequest("Enter a prompt of up to " + MAX_PROMPT_LENGTH + " characters");
+        int maxPromptLength = definitionInputs.get("prompt").maxLength() == null
+                ? MAX_PROMPT_LENGTH : definitionInputs.get("prompt").maxLength();
+        if (cleanPrompt.isEmpty() || cleanPrompt.length() > maxPromptLength) {
+            throw badRequest("Enter a prompt of up to " + maxPromptLength + " characters");
         }
-        if (model == null || !properties.allowedModels().contains(model)) {
+        if (model == null || !options(definitionInputs, "model").contains(model)) {
             throw badRequest("The selected model is not available");
         }
-        if (size == null || !SIZES.contains(size)) {
+        if (size == null || !options(definitionInputs, "size").contains(size)) {
             throw badRequest("The selected size is not available");
         }
-        if (quality == null || !QUALITIES.contains(quality)) {
+        if (quality == null || !options(definitionInputs, "quality").contains(quality)) {
             throw badRequest("The selected quality is not available");
         }
-        if (count < 1 || count > MAX_IMAGES) {
+        if (count < 1 || !options(definitionInputs, "count").contains(String.valueOf(count))) {
             throw badRequest("Number of images must be between 1 and " + MAX_IMAGES);
         }
         List<MultipartFile> files = attachments == null
@@ -169,7 +193,9 @@ public class ImageGenerationService {
         try {
             List<byte[]> generated = client.generate(new ImageRequest(
                     model, cleanPrompt, count, size, "auto".equals(quality) ? null : quality,
-                    OUTPUT_FORMAT, BACKGROUND, MODERATION), inputs);
+                    setting(definition, "outputFormat", OUTPUT_FORMAT),
+                    setting(definition, "background", BACKGROUND),
+                    setting(definition, "moderation", MODERATION)), inputs);
             for (int index = 0; index < files.size(); index++) {
                 InputImage input = inputs.get(index);
                 String name = StorageKeys.fileName(files.get(index).getOriginalFilename(),
@@ -180,6 +206,7 @@ public class ImageGenerationService {
                 inputKeys.add(key);
                 metadata.put(key, MediaMetadata.of(input.bytes(), input.contentType()));
             }
+
             for (LibraryFile file : library) {
                 inputKeys.add(file.key());
                 metadata.put(file.key(), file.metadata());
@@ -212,6 +239,44 @@ public class ImageGenerationService {
                 inputKeys, results, ImageGenerationStatus.COMPLETED, null, now,
                 parentGenerationId, parentResultKey, metadata));
         return ImageGenerationResponse.from(saved, storage::publicUrl);
+    }
+
+    private static List<String> options(
+            Map<String, com.example.framepost.runninghub.WorkflowDefinition.InputDefinition> inputs,
+            String name
+    ) {
+        var input = inputs.get(name);
+        return input == null || input.options() == null ? List.of() : input.options();
+    }
+
+    private static String setting(GenerationDefinitionDocument definition, String name, String fallback) {
+        Object value = definition.execution().get(name);
+        return value == null || String.valueOf(value).isBlank() ? fallback : String.valueOf(value);
+    }
+
+    private GenerationDefinitionDocument legacyDefinition() {
+        List<com.example.framepost.runninghub.WorkflowDefinition.InputDefinition> inputs = List.of(
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "prompt", "textarea", "Prompt", true, null, null, 32000, null, null, null, null),
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "model", "select", "Model", true, null, null, null, properties.allowedModels(), null, null, null),
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "size", "select", "Size", true, null, null, null,
+                        List.of("auto", "1024x1024", "1024x1536", "1536x1024"), "auto", null, null),
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "quality", "select", "Quality", true, null, null, null,
+                        List.of("auto", "low", "medium", "high", "xhigh", "max"), "auto", null, null),
+                new com.example.framepost.runninghub.WorkflowDefinition.InputDefinition(
+                        "count", "select", "Count", true, null, null, null,
+                        List.of("1", "2", "3", "4"), "1", null, null));
+        return new GenerationDefinitionDocument(
+                null, "gpt-image", "OPENAI", "IMAGE_GENERATION", "IMAGE", "GPT Image",
+                "Generate images using OpenAI GPT models", "AI", true, inputs,
+                Map.of("type", "OPENAI_IMAGE", "models", properties.allowedModels(),
+                        "outputFormat", OUTPUT_FORMAT, "background", BACKGROUND, "moderation", MODERATION),
+                new com.example.framepost.runninghub.WorkflowDefinition.OutputDefinition(
+                        "image", "image/png", List.of("png")),
+                1, null, null, "legacy", "legacy");
     }
 
     public void delete(User user, String pageId, String id) {

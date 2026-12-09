@@ -86,9 +86,9 @@ class RunningHubGenerationServiceTest {
         verify(client, timeout(2000)).createTask(eq("workflow-1"), argThat(nodes ->
                 nodes.contains(new NodeInfo("236", "image", "api/frame.png"))
                         && nodes.contains(new NodeInfo("222", "prompt", "a drone shot"))
-                        && nodes.contains(new NodeInfo("222", "length", "192"))
-                        && nodes.contains(new NodeInfo("222", "width", "768"))
-                        && nodes.contains(new NodeInfo("222", "height", "1344"))), any(), eq("plus"));
+                        && nodes.contains(new NodeInfo("222", "length", "72"))
+                        && nodes.contains(new NodeInfo("222", "width", "480"))
+                        && nodes.contains(new NodeInfo("222", "height", "864"))), any(), eq("plus"));
         verify(storage, timeout(2000)).store(eq("outputs/name-user-1/" + started.id() + "/minimax-h3-ff-image-to-video-output.mp4"),
                 any(), eq(2L), eq("video/mp4"));
         verify(repository, timeout(2000)).save(argThat(saved ->
@@ -102,7 +102,7 @@ class RunningHubGenerationServiceTest {
         when(client.createTask(eq("workflow-best-action"), any(), any(), any())).thenReturn("task-best-action");
         when(client.taskStatus("task-best-action")).thenReturn("FAILED");
 
-        service().start(user, null, MINIMAX_BEST_ACTION, Map.of(),
+        service().start(user, null, MINIMAX_BEST_ACTION, Map.of("prompt", "a cinematic shot"),
                 Map.of("environmentReference", png()), "default");
 
         verify(client, timeout(2000)).createTask(eq("workflow-best-action"), argThat(nodes ->

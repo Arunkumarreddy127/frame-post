@@ -14,8 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/auth")
 public class AdminAuthController {
 
-    private static final String COOKIE_NAME = "framepost_admin_session";
-
     private final AdminAuthService authService;
 
     public AdminAuthController(AdminAuthService authService) {
@@ -40,7 +38,7 @@ public class AdminAuthController {
     @PostMapping("/logout")
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         authService.deleteSession(readSessionCookie(request));
-        Cookie cookie = new Cookie(COOKIE_NAME, "");
+        Cookie cookie = new Cookie(AdminAuthService.COOKIE_NAME, "");
         cookie.setHttpOnly(true);
         cookie.setSecure(authService.properties().cookieSecure());
         cookie.setPath("/");
@@ -49,7 +47,7 @@ public class AdminAuthController {
     }
 
     private void writeSessionCookie(HttpServletResponse response, String token) {
-        Cookie cookie = new Cookie(COOKIE_NAME, token);
+        Cookie cookie = new Cookie(AdminAuthService.COOKIE_NAME, token);
         cookie.setHttpOnly(true);
         cookie.setSecure(authService.properties().cookieSecure());
         cookie.setPath("/");
@@ -62,7 +60,7 @@ public class AdminAuthController {
             return null;
         }
         for (Cookie cookie : request.getCookies()) {
-            if (COOKIE_NAME.equals(cookie.getName())) {
+            if (AdminAuthService.COOKIE_NAME.equals(cookie.getName())) {
                 return cookie.getValue();
             }
         }

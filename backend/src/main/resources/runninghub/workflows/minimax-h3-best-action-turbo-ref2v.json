@@ -115,27 +115,32 @@
     {
       "input": "girlReference",
       "nodeId": "49",
-      "fieldName": "image"
+      "fieldName": "image",
+      "fallbackInput": "environmentReference"
     },
     {
       "input": "catReference",
       "nodeId": "50",
-      "fieldName": "image"
+      "fieldName": "image",
+      "fallbackInput": "environmentReference"
     },
     {
       "input": "referenceImage4",
       "nodeId": "43",
-      "fieldName": "image"
+      "fieldName": "image",
+      "fallbackInput": "environmentReference"
     },
     {
       "input": "referenceImage5",
       "nodeId": "19",
-      "fieldName": "image"
+      "fieldName": "image",
+      "fallbackInput": "environmentReference"
     },
     {
       "input": "referenceImage6",
       "nodeId": "23",
-      "fieldName": "image"
+      "fieldName": "image",
+      "fallbackInput": "environmentReference"
     },
     {
       "input": "duration",

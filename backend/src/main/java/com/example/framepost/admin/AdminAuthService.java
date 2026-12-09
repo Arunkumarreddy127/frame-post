@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AdminAuthService implements CommandLineRunner {
 
+    public static final String COOKIE_NAME = "framepost_admin_session";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AdminUserRepository users;
@@ -79,6 +80,10 @@ public class AdminAuthService implements CommandLineRunner {
         AdminSession session = sessions.findByTokenHashAndExpiresAtAfter(hash(token), Instant.now())
                 .orElseThrow(this::required);
         return users.findById(session.adminUserId()).orElseThrow(this::required);
+    }
+
+    public AdminUser requireSession(String token) {
+        return findBySession(token);
     }
 
     public void deleteSession(String token) {

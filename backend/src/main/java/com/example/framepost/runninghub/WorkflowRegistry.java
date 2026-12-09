@@ -12,6 +12,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import com.example.framepost.generation.GenerationDefinitionDocument;
+import com.example.framepost.generation.GenerationDefinitionService;
 import com.example.framepost.runninghub.WorkflowDefinition.InputDefinition;
 import com.example.framepost.runninghub.WorkflowDefinition.NodeMapping;
 import com.example.framepost.runninghub.WorkflowDefinition.TransformDefinition;
@@ -38,21 +40,31 @@ public class WorkflowRegistry {
 
     private final Map<String, WorkflowDefinition> definitions;
     private final Environment environment;
+    private final GenerationDefinitionService definitionService;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public WorkflowRegistry(List<InputTransform> transforms, Environment environment) throws IOException {
+    public WorkflowRegistry(
+            List<InputTransform> transforms,
+            Environment environment,
+            GenerationDefinitionService definitionService
+    ) {
+        this.definitions = Map.of();
+        this.environment = environment;
+        this.definitionService = definitionService;
+        validateTransforms(transforms);
+    }
+
+    WorkflowRegistry(List<InputTransform> transforms, Environment environment) throws IOException {
         this(loadClasspath(), transforms, environment);
     }
 
     WorkflowRegistry(List<WorkflowDefinition> definitions, List<InputTransform> transforms, Environment environment) {
         this.environment = environment;
-        Map<String, InputTransform> transformsByType = new HashMap<>();
-        for (InputTransform transform : transforms) {
-            transformsByType.put(transform.type(), transform);
-        }
+        this.definitionService = null;
+        validateTransforms(transforms);
         Map<String, WorkflowDefinition> byKey = new LinkedHashMap<>();
         for (WorkflowDefinition definition : definitions) {
-            validate(definition, transformsByType);
+            validate(definition, transformTypes);
             if (byKey.putIfAbsent(definition.key(), definition) != null) {
                 throw new IllegalStateException("Duplicate RunningHub workflow key: " + definition.key());
             }
@@ -60,18 +72,50 @@ public class WorkflowRegistry {
         this.definitions = Map.copyOf(byKey);
     }
 
+    private void validateTransforms(List<InputTransform> transforms) {
+        Map<String, InputTransform> transformsByType = new HashMap<>();
+        for (InputTransform transform : transforms) {
+            transformsByType.put(transform.type(), transform);
+        }
+        this.transformTypes = transformsByType;
+    }
+
+    private Map<String, InputTransform> transformTypes = Map.of();
+
     public List<WorkflowDefinition> all() {
-        return List.copyOf(definitions.values());
+        if (definitionService == null) {
+            return List.copyOf(definitions.values());
+        }
+        return definitionService.enabled().stream()
+                .filter(definition -> "RUNNINGHUB".equals(definition.provider()))
+                .map(this::toWorkflowDefinition)
+                .toList();
     }
 
     public Optional<WorkflowDefinition> find(String key) {
-        return Optional.ofNullable(definitions.get(key));
+        if (definitionService == null) {
+            return Optional.ofNullable(definitions.get(key));
+        }
+        return definitionService.find(key)
+                .filter(definition -> definition.enabled() && "RUNNINGHUB".equals(definition.provider()))
+                .map(this::toWorkflowDefinition);
     }
 
     /** Returns the RunningHub workflow ID from the definition's env var. */
     public Optional<String> workflowId(WorkflowDefinition definition) {
+        if (definitionService != null) {
+            return definitionService.find(definition.key())
+                    .map(definitionService::workflowId)
+                    .filter(value -> value != null && !value.isBlank());
+        }
         String value = environment.getProperty(definition.workflowIdEnv());
         return isBlank(value) ? Optional.empty() : Optional.of(value);
+    }
+
+    private WorkflowDefinition toWorkflowDefinition(GenerationDefinitionDocument definition) {
+        WorkflowDefinition workflow = definitionService.runningHubDefinition(definition);
+        validate(workflow, transformTypes);
+        return workflow;
     }
 
     private static List<WorkflowDefinition> loadClasspath() throws IOException {

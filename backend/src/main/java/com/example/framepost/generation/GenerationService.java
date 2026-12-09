@@ -45,7 +45,27 @@ public class GenerationService {
     private final ImageGenerationService imageService;
     private final RunningHubGenerationService runningHubService;
     private final LibraryFileResolver libraryFiles;
+    private final GenerationDefinitionService definitionService;
     private ProductionService productions;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public GenerationService(
+            ContentGenerationStore store,
+            PageService pageService,
+            StorageService storage,
+            ImageGenerationService imageService,
+            RunningHubGenerationService runningHubService,
+            LibraryFileResolver libraryFiles,
+            GenerationDefinitionService definitionService
+    ) {
+        this.libraryFiles = libraryFiles;
+        this.store = store;
+        this.pageService = pageService;
+        this.storage = storage;
+        this.imageService = imageService;
+        this.runningHubService = runningHubService;
+        this.definitionService = definitionService;
+    }
 
     public GenerationService(
             ContentGenerationStore store,
@@ -55,12 +75,7 @@ public class GenerationService {
             RunningHubGenerationService runningHubService,
             LibraryFileResolver libraryFiles
     ) {
-        this.libraryFiles = libraryFiles;
-        this.store = store;
-        this.pageService = pageService;
-        this.storage = storage;
-        this.imageService = imageService;
-        this.runningHubService = runningHubService;
+        this(store, pageService, storage, imageService, runningHubService, libraryFiles, null);
     }
 
     public void setProductionService(ProductionService productions) {
@@ -190,28 +205,27 @@ public class GenerationService {
         List<GenerationProvider> imageProviders = new ArrayList<>();
         Map<String, List<GenerationProvider>> workflowProviders = new LinkedHashMap<>();
         Map<String, String> workflowMediaTypes = new LinkedHashMap<>();
-        List<String> availableModels = imageService.availableModels();
-
-        // GPT Image provider
-        imageProviders.add(new GenerationProvider(
-                "gpt-image",
-                "GPT Image",
-                "Generate images using OpenAI GPT models",
-                availableModels,
-                List.of(
-                        new InputDefinition("prompt", "textarea", "Prompt", true, null, null, 32000,
-                                null, null, null, null),
-                        new InputDefinition("model", "select", "Model", true, null, null, null,
-                                availableModels, null, null, null),
-                        new InputDefinition("size", "select", "Size", true, null, null, null,
-                                List.of("auto", "1024x1024", "1024x1536", "1536x1024"), "auto", null, null),
-                        new InputDefinition("quality", "select", "Quality", true, null, null, null,
-                                List.of("auto", "low", "medium", "high", "xhigh", "max"), "auto", null, null),
-                        new InputDefinition("count", "select", "Count", true, null, null, null,
-                                List.of("1", "2", "3", "4"), "1", null, null)
-                ),
-                true
-        ));
+        if (definitionService == null) {
+            imageProviders.add(new GenerationProvider(
+                    "gpt-image", "GPT Image", "Generate images using OpenAI GPT models",
+                    imageService.availableModels(),
+                    List.of(
+                            new InputDefinition("prompt", "textarea", "Prompt", true, null, null, 32000, null, null, null, null),
+                            new InputDefinition("model", "select", "Model", true, null, null, null,
+                                    imageService.availableModels(), null, null, null),
+                            new InputDefinition("size", "select", "Size", true, null, null, null,
+                                    List.of("auto", "1024x1024", "1024x1536", "1536x1024"), "auto", null, null),
+                            new InputDefinition("quality", "select", "Quality", true, null, null, null,
+                                    List.of("auto", "low", "medium", "high", "xhigh", "max"), "auto", null, null),
+                            new InputDefinition("count", "select", "Count", true, null, null, null,
+                                    List.of("1", "2", "3", "4"), "1", null, null)),
+                    true));
+        } else {
+            definitionService.enabled().stream()
+                    .filter(definition -> "OPENAI".equals(definition.provider()))
+                    .map(this::providerFromDefinition)
+                    .forEach(imageProviders::add);
+        }
 
         // Keep every workflow's controls in the catalog and group by its declared tool type.
         for (WorkflowView workflow : workflows) {
@@ -243,6 +257,23 @@ public class GenerationService {
                 typeId, generationTypeLabel(typeId), workflowMediaTypes.get(typeId), providers)));
 
         return new Catalog(types);
+    }
+
+    private GenerationProvider providerFromDefinition(GenerationDefinitionDocument definition) {
+        return new GenerationProvider(
+                definition.key(),
+                definition.label(),
+                definition.description(),
+                values(definition.execution().get("models")),
+                definition.inputs(),
+                definition.enabled());
+    }
+
+    private static List<String> values(Object source) {
+        if (!(source instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream().map(String::valueOf).toList();
     }
 
     private static String generationTypeLabel(String typeId) {

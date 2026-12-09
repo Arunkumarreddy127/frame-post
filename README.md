@@ -96,6 +96,22 @@ npm install
 npm run dev
 ```
 
+### Seed generation definitions
+
+Generation definitions are not seeded during backend startup. Run the explicit
+migration script once for the target MongoDB database:
+
+```bash
+cd backend
+python3 -m venv .venv-seed
+.venv-seed/bin/pip install -r scripts/requirements.txt
+.venv-seed/bin/python scripts/seed-generation-definitions.py --dry-run
+.venv-seed/bin/python scripts/seed-generation-definitions.py
+```
+
+The script inserts only missing RunningHub and OpenAI definitions. Existing
+definitions are left unchanged.
+
 The frontend runs at `http://localhost:5173`. The backend actuator health endpoint is available at `http://localhost:8080/actuator/health`.
 
 Register or log in from the frontend. User records, server-managed sessions, page records, conversations, and chat messages are stored in MongoDB. The session cookie is HttpOnly; set `AUTH_COOKIE_SECURE=true` when serving the backend over HTTPS.
