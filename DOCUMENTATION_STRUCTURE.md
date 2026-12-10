@@ -517,73 +517,103 @@ Troubleshooting & Support
 
 ## 🗂️ Confluence Space Structure
 
+**Latest Update:** December 10, 2026 - Hierarchical category structure implemented
+
 ```
 Project Onboarding Documentation (753700)
 ├── Technical Documentation Index (589972) ← START HERE
+│   └── Complete index with all category links and navigation paths
 │
-├── 1️⃣ API Reference & Documentation
+├── 1️⃣ API Reference & Documentation (983043) [CATEGORY PAGE]
 │   ├── API Error Reference (360495)
+│   ├── API Reference (688141)
 │   ├── API Code Examples (557160)
 │   └── Environment Variables Reference (950273)
 │
-├── 2️⃣ Data Models & Storage
+├── 2️⃣ Data Models & Configuration (1310721) [CATEGORY PAGE]
 │   ├── MongoDB Database Schemas (917505)
-│   └── Storage Lifecycle Diagram (1212417)
+│   ├── Storage and Media Management (753730)
+│   ├── Configuration and Deployment (491570)
+│   └── Data Model (295246)
 │
-├── 3️⃣ Architecture & System Design
+├── 3️⃣ Architecture & System Design (360522) [CATEGORY PAGE]
+│   ├── System Architecture (753674)
+│   ├── Agentic Chat Architecture (720921)
 │   ├── Request Flow Sequence Diagram (196670)
-│   └── Agent Loop Execution Diagram (1048577)
+│   ├── Agent Loop Execution Diagram (1048577)
+│   ├── Content-Generation Workflows (295162)
+│   └── Generation Lifecycle (557107)
 │
-├── 4️⃣ Performance, Scaling & Operations
-│   └── Performance & Scaling Guide (1081345)
+├── 4️⃣ Performance, Security & Operations (1277953) [CATEGORY PAGE]
+│   ├── Performance & Scaling Guide (1081345)
+│   └── Troubleshooting & Common Issues (1179649)
 │
-├── 5️⃣ Security & Authentication
-│   └── Security & Authentication Deep Dive (1114113)
+├── 5️⃣ Testing, Debugging & Integration (1146909) [CATEGORY PAGE]
+│   └── Tool Registration & Integration Guide (295301)
 │
-├── 6️⃣ Deployment & Infrastructure
-│   └── Deployment & Infrastructure Guide (786445)
+├── 6️⃣ Frontend Development (1114140) [CATEGORY PAGE]
+│   ├── UI/UX and Accessibility (229409)
+│   └── Admin Frontend Architecture (327970)
 │
-├── 7️⃣ Development & Testing
-│   ├── Testing & Debugging Guide (1146881)
-│   └── Tool Registration & Integration (295301)
+├── 7️⃣ Provider Integration (983065) [CATEGORY PAGE]
+│   ├── Admin API and Data Flows (589946)
+│   └── Minimax H3 - Single Image Reference (589843)
 │
-└── 8️⃣ Troubleshooting & Support
-    └── Troubleshooting & Common Issues (1179649)
+└── 8️⃣ Getting Started & Reference (753757) [CATEGORY PAGE]
+    ├── 00 Start Here (295220)
+    ├── 01 Architecture (589890)
+    ├── Known Limitations and Scope (557134)
+    └── Technical Documentation Index (589972) [Main Entry]
 ```
+
+**Category Pages Created:** December 10, 2026
+- All 8 category pages serve as navigation hubs
+- Each includes description of when to use it
+- Cross-references to child pages for quick navigation
+- Comprehensive index with task-based navigation paths
 
 ---
 
 ## 🎓 Learning Paths
 
 ### Path 1: Backend Developer (1-2 weeks)
-1. Environment Variables Reference
-2. Request Flow Diagram
-3. MongoDB Database Schemas
-4. API Code Examples
-5. Testing & Debugging Guide
-6. Performance & Scaling Guide (selective)
-7. Tool Integration Guide (if building tools)
+1. 00 Start Here (Getting Started & Reference)
+2. Environment Variables Reference (API Reference & Documentation)
+3. Request Flow Sequence Diagram (Architecture & System Design)
+4. MongoDB Database Schemas (Data Models & Configuration)
+5. API Code Examples (API Reference & Documentation)
+6. Testing & Debugging Guide (Testing, Debugging & Integration)
+7. Performance & Scaling Guide (Performance, Security & Operations)
+8. Tool Integration Guide (Testing, Debugging & Integration) [if building tools]
 
 ### Path 2: Frontend Developer (3-4 days)
-1. Environment Variables Reference
-2. Request Flow Diagram (focus on steps 1-2, 14)
-3. API Code Examples (TypeScript section)
-4. Testing & Debugging Guide (cURL scenarios)
-5. API Error Reference (error handling)
+1. 00 Start Here (Getting Started & Reference)
+2. Environment Variables Reference (API Reference & Documentation)
+3. Request Flow Sequence Diagram (Architecture & System Design)
+4. API Code Examples (API Reference & Documentation) - TypeScript section
+5. UI/UX and Accessibility (Frontend Development)
+6. API Error Reference (API Reference & Documentation) - error handling
 
 ### Path 3: DevOps Engineer (3-5 days)
-1. Deployment & Infrastructure Guide
-2. Environment Variables Reference
-3. Performance & Scaling Guide (Monitoring section)
-4. Security Deep Dive (credential management)
-5. Troubleshooting Guide (pod/deployment issues)
+1. Configuration and Deployment (Data Models & Configuration)
+2. Environment Variables Reference (API Reference & Documentation)
+3. Performance & Scaling Guide (Performance, Security & Operations)
+4. Troubleshooting & Common Issues (Performance, Security & Operations)
+5. System Architecture (Architecture & System Design) - for context
 
 ### Path 4: Security Engineer (1 week)
-1. Security & Authentication Deep Dive
-2. Environment Variables Reference (credential management)
-3. API Error Reference (401, 403, rate limiting)
-4. Deployment Guide (security checklist)
-5. Troubleshooting Guide (security-related issues)
+1. Environment Variables Reference (API Reference & Documentation) - credential management
+2. API Error Reference (API Reference & Documentation) - 401, 403, rate limiting
+3. System Architecture (Architecture & System Design) - understand components
+4. Configuration and Deployment (Data Models & Configuration) - deployment security
+5. Performance & Scaling Guide (Performance, Security & Operations) - monitoring
+
+### Path 5: AI/Tool Developer (3-5 days)
+1. Agentic Chat Architecture (Architecture & System Design)
+2. Agent Loop Execution Diagram (Architecture & System Design)
+3. Tool Registration & Integration Guide (Testing, Debugging & Integration)
+4. API Code Examples (API Reference & Documentation)
+5. API Error Reference (API Reference & Documentation)
 
 ---
 
