@@ -26,11 +26,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Component
 public class OpenAiClient {
 
     private static final URI DEFAULT_RESPONSES_URI = URI.create("https://api.openai.com/v1/responses");
+    private static final Logger log = LoggerFactory.getLogger(OpenAiClient.class);
 
     static final String INSTRUCTION_UPDATE_TOOL = "update_instruction_file";
     static final String INSTRUCTION_CREATE_TOOL = "create_instruction_file";
@@ -78,6 +81,9 @@ public class OpenAiClient {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
         }
 
+        long startNanos = System.nanoTime();
+        log.info("OpenAI chat request started: model={}, messages={}, instructionTool={}",
+                model, messages.size(), offerInstructionTool);
         try {
             String previousResponseId = null;
             List<ToolOutput> toolOutputs = List.of();
@@ -95,6 +101,8 @@ public class OpenAiClient {
                 usage = usage.plus(OpenAiCreditCalculator.priceUsage(
                         model, result.usage(), properties.creditPricing()));
                 if (result.toolCalls().isEmpty()) {
+                    log.info("OpenAI chat request completed: model={}, continuations={}, durationMs={}",
+                            model, continuation + 1, elapsedMillis(startNanos));
                     return usage;
                 }
                 if (continuation >= MAX_TOOL_CONTINUATIONS) {
@@ -109,11 +117,19 @@ public class OpenAiClient {
                         .toList();
             }
         } catch (IOException exception) {
+            log.error("OpenAI chat request failed: model={}, durationMs={}",
+                    model, elapsedMillis(startNanos), exception);
             throw new OpenAiRequestException("Unable to reach OpenAI", exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            log.error("OpenAI chat request interrupted: model={}, durationMs={}",
+                    model, elapsedMillis(startNanos), exception);
             throw new OpenAiRequestException("OpenAI request was interrupted", exception);
         }
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     private String requestBody(
@@ -251,6 +267,7 @@ public class OpenAiClient {
                 .build();
         HttpResponse<Stream<String>> response = httpClient.send(request, HttpResponse.BodyHandlers.ofLines());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.warn("OpenAI chat request returned an error: status={}", response.statusCode());
             try (Stream<String> lines = response.body()) {
                 String body = lines.reduce("", (current, line) -> current + line);
                 throw new OpenAiRequestException(providerError(body));

@@ -17,11 +17,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 @Component
 public class RunningHubClient {
 
+    private static final Logger log = LoggerFactory.getLogger(RunningHubClient.class);
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RunningHubProperties properties;
@@ -147,6 +150,8 @@ public class RunningHubClient {
     }
 
     private JsonNode post(String path, String contentType, byte[] body) {
+        long startNanos = System.nanoTime();
+        log.info("RunningHub request started: path={}, bodyBytes={}", path, body.length);
         try {
             HttpResponse<String> response = httpClient.send(
                     HttpRequest.newBuilder(URI.create(baseUrl() + path))
@@ -157,19 +162,29 @@ public class RunningHubClient {
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             JsonNode root = objectMapper.readTree(response.body());
             if (response.statusCode() / 100 != 2 || root.path("code").asInt(-1) != 0) {
+                log.warn("RunningHub request returned an error: path={}, status={}, durationMs={}",
+                        path, response.statusCode(), elapsedMillis(startNanos));
                 String message = root.path("msg").asText("");
                 throw new RunningHubException("RunningHub request failed" + (message.isBlank() ? "" : ": " + message));
             }
+            log.info("RunningHub request completed: path={}, status={}, durationMs={}",
+                    path, response.statusCode(), elapsedMillis(startNanos));
             return root.path("data");
         } catch (IOException exception) {
+            log.error("RunningHub request failed: path={}, durationMs={}",
+                    path, elapsedMillis(startNanos), exception);
             throw new RunningHubException("Unable to reach RunningHub");
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            log.error("RunningHub request interrupted: path={}, durationMs={}",
+                    path, elapsedMillis(startNanos), exception);
             throw new RunningHubException("RunningHub request was interrupted");
         }
     }
 
     private JsonNode postV2(String path, byte[] body) {
+        long startNanos = System.nanoTime();
+        log.info("RunningHub usage request started: path={}, bodyBytes={}", path, body.length);
         try {
             HttpResponse<String> response = httpClient.send(
                     HttpRequest.newBuilder(URI.create(baseUrl() + path))
@@ -181,17 +196,29 @@ public class RunningHubClient {
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             JsonNode root = objectMapper.readTree(response.body());
             if (response.statusCode() / 100 != 2) {
+                log.warn("RunningHub usage request returned an error: path={}, status={}, durationMs={}",
+                        path, response.statusCode(), elapsedMillis(startNanos));
                 String message = root.path("errorMessage").asText("");
                 throw new RunningHubException("RunningHub usage request failed"
                         + (message.isBlank() ? "" : ": " + message));
             }
+            log.info("RunningHub usage request completed: path={}, status={}, durationMs={}",
+                    path, response.statusCode(), elapsedMillis(startNanos));
             return root;
         } catch (IOException exception) {
+            log.error("RunningHub usage request failed: path={}, durationMs={}",
+                    path, elapsedMillis(startNanos), exception);
             throw new RunningHubException("Unable to reach RunningHub usage API");
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            log.error("RunningHub usage request interrupted: path={}, durationMs={}",
+                    path, elapsedMillis(startNanos), exception);
             throw new RunningHubException("RunningHub usage request was interrupted");
         }
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     private static String nullableText(JsonNode node, String field) {

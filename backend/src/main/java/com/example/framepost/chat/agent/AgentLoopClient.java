@@ -21,10 +21,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.example.framepost.storage.StorageService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 public class AgentLoopClient {
+
+    private static final Logger log = LoggerFactory.getLogger(AgentLoopClient.class);
     
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -60,6 +64,9 @@ public class AgentLoopClient {
         }
         
         ChatUsage usage = ChatUsage.zero();
+        long startNanos = System.nanoTime();
+        log.info("Agent request started: model={}, messages={}, maxSteps={}, timeoutMs={}",
+                model, messages.size(), limits.maxSteps(), limits.timeoutMillis());
         try {
             Instant startTime = Instant.now();
             String previousResponseId = null;
@@ -85,6 +92,8 @@ public class AgentLoopClient {
                         model, result.usage(), properties.creditPricing()));
                 
                 if (result.toolCalls().isEmpty()) {
+                    log.info("Agent request completed: model={}, steps={}, durationMs={}",
+                            model, stepCount + 1, elapsedMillis(startNanos));
                     return usage;
                 }
                 
@@ -113,14 +122,24 @@ public class AgentLoopClient {
             if (stepCount >= limits.maxSteps()) {
                 callbacks.onError("Agent loop exceeded maximum steps: " + limits.maxSteps());
             }
+            log.warn("Agent request stopped at maximum steps: model={}, steps={}, durationMs={}",
+                    model, stepCount, elapsedMillis(startNanos));
             return usage;
         } catch (IOException exception) {
+            log.error("Agent request failed reaching OpenAI: model={}, durationMs={}",
+                    model, elapsedMillis(startNanos), exception);
             callbacks.onError("Unable to reach OpenAI: " + exception.getMessage());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            log.error("Agent request interrupted: model={}, durationMs={}",
+                    model, elapsedMillis(startNanos), exception);
             callbacks.onError("OpenAI request was interrupted");
         }
         return usage;
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
     
     private StreamResult streamWithCallbacks(
@@ -144,6 +163,7 @@ public class AgentLoopClient {
         HttpResponse<Stream<String>> response = httpClient.send(request, HttpResponse.BodyHandlers.ofLines());
         
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            log.warn("Agent request returned an error: status={}", response.statusCode());
             try (Stream<String> lines = response.body()) {
                 String body = lines.reduce("", (current, line) -> current + line);
                 throw new AgentLoopException(parseError(body));

@@ -18,6 +18,8 @@ import com.example.framepost.config.OpenAiProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -27,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class OpenAiImageClient {
 
     private static final String DEFAULT_BASE = "https://api.openai.com/v1/images";
+    private static final Logger log = LoggerFactory.getLogger(OpenAiImageClient.class);
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -50,6 +53,9 @@ public class OpenAiImageClient {
         if (openAi.apiKey() == null || openAi.apiKey().isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
         }
+        long startNanos = System.nanoTime();
+        log.info("OpenAI image request started: model={}, count={}, inputImages={}",
+                request.model(), request.count(), inputs.size());
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .timeout(Duration.ofSeconds(image.requestTimeoutSeconds()))
@@ -67,6 +73,8 @@ public class OpenAiImageClient {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             JsonNode body = readTree(response.body());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.warn("OpenAI image request returned an error: model={}, status={}, durationMs={}",
+                        request.model(), response.statusCode(), elapsedMillis(startNanos));
                 String message = body.path("error").path("message").asText();
                 throw new ImageRequestException(message.isBlank() ? "OpenAI could not generate the images" : message);
             }
@@ -80,13 +88,23 @@ public class OpenAiImageClient {
             if (images.isEmpty()) {
                 throw new ImageRequestException("OpenAI returned no images");
             }
+            log.info("OpenAI image request completed: model={}, images={}, durationMs={}",
+                    request.model(), images.size(), elapsedMillis(startNanos));
             return images;
         } catch (IOException exception) {
+            log.error("OpenAI image request failed: model={}, durationMs={}",
+                    request.model(), elapsedMillis(startNanos), exception);
             throw new ImageRequestException("Unable to reach OpenAI", exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            log.error("OpenAI image request interrupted: model={}, durationMs={}",
+                    request.model(), elapsedMillis(startNanos), exception);
             throw new ImageRequestException("OpenAI request was interrupted", exception);
         }
+    }
+
+    private static long elapsedMillis(long startNanos) {
+        return (System.nanoTime() - startNanos) / 1_000_000;
     }
 
     private JsonNode readTree(String body) {
