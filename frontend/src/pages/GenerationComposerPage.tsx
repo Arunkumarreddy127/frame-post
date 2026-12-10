@@ -70,6 +70,12 @@ type GenerationComposerPageProps = ShellRouteProps & {
 
 const FALLBACK_MODELS = ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"];
 
+const INSTANCE_TYPES: { value: InstanceType; label: string; description: string }[] = [
+  { value: "default", label: "Standard (24GB)", description: "0.2 coins/second" },
+  { value: "plus", label: "Plus (48GB)", description: "0.4 coins/second" },
+  { value: "ultra", label: "Ultra (84GB)", description: "Higher tier option" },
+];
+
 const MAX_ATTACHMENTS = 4;
 const MAX_PROMPT_LENGTH = 32000;
 const MINIMAX_H3_REFERENCE_INPUTS = [
@@ -1045,6 +1051,32 @@ export function GenerationComposerPage({
                         />
                       );
                     })}
+                  {selectedProvider?.id !== "gpt-image" && (
+                    <label className="generation-control">
+                      <span className="generation-control-label">GPU tier</span>
+                      <span className="generation-select-wrapper">
+                        <select
+                          className="generation-control-field"
+                          value={instanceType}
+                          onChange={(event) =>
+                            setInstanceType(event.target.value as InstanceType)
+                          }
+                          disabled={generating}
+                        >
+                          {INSTANCE_TYPES.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label} - {option.description}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="image-gen-select-icon"
+                          size={14}
+                          aria-hidden="true"
+                        />
+                      </span>
+                    </label>
+                  )}
                 </div>
               </div>
             )}
