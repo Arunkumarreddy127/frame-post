@@ -15,6 +15,9 @@ admin-frontend/.vite/
 backend/target/
 backend/.mvn/
 
+# Runtime logs
+logs/
+
 # IDE
 .idea/
 .vscode/
