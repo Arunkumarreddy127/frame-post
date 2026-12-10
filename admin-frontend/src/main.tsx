@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import "./styles.css";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
 type Admin = { username: string };
 type GenerationDefinition = {
@@ -33,7 +33,10 @@ type GenerationDefinition = {
   version?: number;
 };
 
-type DefinitionDraft = Omit<GenerationDefinition, "inputs" | "execution" | "output"> & {
+type DefinitionDraft = Omit<
+  GenerationDefinition,
+  "inputs" | "execution" | "output"
+> & {
   inputs: string;
   execution: string;
   output: string;
@@ -46,7 +49,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.detail ?? body?.message ?? body?.error ?? "Request failed");
+    throw new Error(
+      body?.detail ?? body?.message ?? body?.error ?? "Request failed",
+    );
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -75,7 +80,11 @@ function Login({ onLogin }: { onLogin: (admin: Admin) => void }) {
       });
       onLogin(admin);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to sign in");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to sign in",
+      );
     } finally {
       setBusy(false);
     }
@@ -87,26 +96,61 @@ function Login({ onLogin }: { onLogin: (admin: Admin) => void }) {
         <div className="brand-mark">F</div>
         <p className="eyebrow">FRAMEPOST ADMIN</p>
         <h1>Welcome back</h1>
-        <p className="muted">Sign in to manage the tools that power Framepost generation.</p>
+        <p className="muted">
+          Sign in to manage the tools that power Framepost generation.
+        </p>
         <form onSubmit={submit}>
-          <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required /></label>
-          <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required /></label>
+          <label>
+            Username
+            <input
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </label>
           {error && <p className="error">{error}</p>}
-          <button className="primary full" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
+          <button className="primary full" disabled={busy}>
+            {busy ? "Signing in..." : "Sign in"}
+          </button>
         </form>
       </section>
     </main>
   );
 }
 
-function AppHeader({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
+function AppHeader({
+  admin,
+  onLogout,
+}: {
+  admin: Admin;
+  onLogout: () => void;
+}) {
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        <button className="brand-mark brand-button" onClick={() => goTo("/")} aria-label="Framepost admin home">FRAMEPOST</button>
+        <button
+          className="brand-mark brand-button"
+          onClick={() => goTo("/")}
+          aria-label="Framepost admin home"
+        >
+          FRAMEPOST
+        </button>
         <div className="user-info">
           <span>{admin.username}</span>
-          <button className="user-logout" onClick={onLogout}><LogOut size={14} /> Log out</button>
+          <button className="user-logout" onClick={onLogout}>
+            <LogOut size={14} /> Log out
+          </button>
         </div>
       </div>
     </header>
@@ -118,10 +162,16 @@ function AdminSidebar({ path }: { path: string }) {
     <aside className="app-sidebar">
       <nav className="sidebar-nav" aria-label="Admin navigation">
         <p className="sidebar-section-label">Workspace</p>
-        <button className={`sidebar-link${path === "/" ? " active" : ""}`} onClick={() => goTo("/")}>
+        <button
+          className={`sidebar-link${path === "/" ? " active" : ""}`}
+          onClick={() => goTo("/")}
+        >
           <Home size={15} /> Home
         </button>
-        <button className={`sidebar-link${path.startsWith("/generation-definitions") ? " active" : ""}`} onClick={() => goTo("/generation-definitions")}>
+        <button
+          className={`sidebar-link${path.startsWith("/generation-definitions") ? " active" : ""}`}
+          onClick={() => goTo("/generation-definitions")}
+        >
           <FileCog size={15} /> Generation definitions
         </button>
       </nav>
@@ -129,7 +179,17 @@ function AdminSidebar({ path }: { path: string }) {
   );
 }
 
-function PageFrame({ admin, onLogout, path, children }: { admin: Admin; onLogout: () => void; path: string; children: React.ReactNode }) {
+function PageFrame({
+  admin,
+  onLogout,
+  path,
+  children,
+}: {
+  admin: Admin;
+  onLogout: () => void;
+  path: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="shell app-shell">
       <AppHeader admin={admin} onLogout={onLogout} />
@@ -143,27 +203,59 @@ function PageFrame({ admin, onLogout, path, children }: { admin: Admin; onLogout
   );
 }
 
-function HomePage({ definitions, loadError }: { definitions: GenerationDefinition[]; loadError: string }) {
-  const enabledCount = definitions.filter((definition) => definition.enabled).length;
+function HomePage({
+  definitions,
+  loadError,
+}: {
+  definitions: GenerationDefinition[];
+  loadError: string;
+}) {
+  const enabledCount = definitions.filter(
+    (definition) => definition.enabled,
+  ).length;
   return (
     <section className="home-page">
       <div className="home-page-intro">
         <p className="eyebrow">FRAMEPOST ADMIN</p>
         <h1 className="app-page-title">Good to see you.</h1>
-        <p className="app-page-description">Manage your Framepost workspace from one place.</p>
+        <p className="app-page-description">
+          Manage your Framepost workspace from one place.
+        </p>
       </div>
       <div className="home-shortcuts">
-        <button className="home-shortcut" onClick={() => goTo("/generation-definitions")}>
-          <span className="home-shortcut-icon"><WandSparkles size={20} /></span>
+        <button
+          className="home-shortcut"
+          onClick={() => goTo("/generation-definitions")}
+        >
+          <span className="home-shortcut-icon">
+            <WandSparkles size={20} />
+          </span>
           <strong>Generation definitions</strong>
-          <span>Create, edit, and enable the tools available in Framepost.</span>
-          <span className="shortcut-action">Open definitions <ArrowRight size={15} /></span>
+          <span>
+            Create, edit, and enable the tools available in Framepost.
+          </span>
+          <span className="shortcut-action">
+            Open definitions <ArrowRight size={15} />
+          </span>
         </button>
         <div className="home-shortcut home-stat-card">
-          <span className="home-shortcut-icon"><CheckCircle2 size={20} /></span>
-          <strong>{loadError ? "Unable to load definitions" : `${enabledCount} active definition${enabledCount === 1 ? "" : "s"}`}</strong>
-          <span>{loadError || "Currently enabled for the Framepost creation experience."}</span>
-          <span className="shortcut-meta">{loadError ? "Check your admin session and backend" : `${definitions.length} total definition${definitions.length === 1 ? "" : "s"}`}</span>
+          <span className="home-shortcut-icon">
+            <CheckCircle2 size={20} />
+          </span>
+          <strong>
+            {loadError
+              ? "Unable to load definitions"
+              : `${enabledCount} active definition${enabledCount === 1 ? "" : "s"}`}
+          </strong>
+          <span>
+            {loadError ||
+              "Currently enabled for the Framepost creation experience."}
+          </span>
+          <span className="shortcut-meta">
+            {loadError
+              ? "Check your admin session and backend"
+              : `${definitions.length} total definition${definitions.length === 1 ? "" : "s"}`}
+          </span>
         </div>
       </div>
     </section>
@@ -197,9 +289,17 @@ function emptyDraft(): DefinitionDraft {
     description: "",
     group: "AI",
     enabled: false,
-    inputs: JSON.stringify([{ name: "prompt", type: "textarea", label: "Prompt", required: true }], null, 2),
+    inputs: JSON.stringify(
+      [{ name: "prompt", type: "textarea", label: "Prompt", required: true }],
+      null,
+      2,
+    ),
     execution: JSON.stringify({ type: "OPENAI_IMAGE" }, null, 2),
-    output: JSON.stringify({ type: "image", contentType: "image/png", extensions: ["png"] }, null, 2),
+    output: JSON.stringify(
+      { type: "image", contentType: "image/png", extensions: ["png"] },
+      null,
+      2,
+    ),
   };
 }
 
@@ -216,14 +316,20 @@ function GenerationDefinitionsPage() {
     setLoading(true);
     setError("");
     try {
-      const result = await request<GenerationDefinition[]>("/api/admin/generation-definitions");
+      const result = await request<GenerationDefinition[]>(
+        "/api/admin/generation-definitions",
+      );
       setDefinitions(result);
       const key = selectKey ?? selectedKey ?? result[0]?.key ?? "";
       const selected = result.find((item) => item.key === key) ?? result[0];
       setSelectedKey(selected?.key ?? "");
       setDraft(selected ? toDraft(selected) : null);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to load definitions");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to load definitions",
+      );
     } finally {
       setLoading(false);
     }
@@ -243,7 +349,7 @@ function GenerationDefinitionsPage() {
   }
 
   function updateDraft(field: keyof DefinitionDraft, value: string | boolean) {
-    setDraft((current) => current ? { ...current, [field]: value } : current);
+    setDraft((current) => (current ? { ...current, [field]: value } : current));
     setMessage("");
     setError("");
   }
@@ -274,13 +380,16 @@ function GenerationDefinitionsPage() {
         execution: parseField("execution"),
         output: parseField("output"),
       };
-      if (!definition.key || !definition.label) throw new Error("Key and label are required");
+      if (!definition.key || !definition.label)
+        throw new Error("Key and label are required");
       if (selectedKey && definition.key !== selectedKey) {
         throw new Error("The key cannot be changed for an existing definition");
       }
       const exists = Boolean(selectedKey);
       const saved = await request<GenerationDefinition>(
-        exists ? `/api/admin/generation-definitions/${encodeURIComponent(selectedKey)}` : "/api/admin/generation-definitions",
+        exists
+          ? `/api/admin/generation-definitions/${encodeURIComponent(selectedKey)}`
+          : "/api/admin/generation-definitions",
         {
           method: exists ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -290,7 +399,11 @@ function GenerationDefinitionsPage() {
       setMessage("Definition saved.");
       await loadDefinitions(saved.key);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to save definition");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to save definition",
+      );
     } finally {
       setBusy(false);
     }
@@ -301,17 +414,27 @@ function GenerationDefinitionsPage() {
     setBusy(true);
     setError("");
     try {
-      await request<void>(`/api/admin/generation-definitions/${encodeURIComponent(selectedKey)}`, { method: "DELETE" });
+      await request<void>(
+        `/api/admin/generation-definitions/${encodeURIComponent(selectedKey)}`,
+        { method: "DELETE" },
+      );
       setMessage("Definition deleted.");
       await loadDefinitions();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Unable to delete definition");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to delete definition",
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  const selectedDefinition = useMemo(() => definitions.find((item) => item.key === selectedKey), [definitions, selectedKey]);
+  const selectedDefinition = useMemo(
+    () => definitions.find((item) => item.key === selectedKey),
+    [definitions, selectedKey],
+  );
 
   return (
     <section className="definitions-page">
@@ -319,24 +442,65 @@ function GenerationDefinitionsPage() {
         <div>
           <p className="eyebrow">CONFIGURATION</p>
           <h1 className="app-page-title">Generation definitions</h1>
-          <p className="app-page-description">Control which generation tools are available to Framepost users.</p>
+          <p className="app-page-description">
+            Control which generation tools are available to Framepost users.
+          </p>
         </div>
-        <button className="secondary-button" onClick={() => void loadDefinitions()} disabled={loading}><RefreshCw size={15} /> Refresh</button>
+        <button
+          className="secondary-button"
+          onClick={() => void loadDefinitions()}
+          disabled={loading}
+        >
+          <RefreshCw size={15} /> Refresh
+        </button>
       </div>
       <div className="definitions-layout">
         <aside className="definitions-list-panel">
           <div className="panel-heading">
-            <div><strong>All definitions</strong><span>{definitions.length} configured</span></div>
-            <button className="icon-button" onClick={() => { setSelectedKey(""); setDraft(emptyDraft()); setMessage(""); setError(""); }} title="Create definition"><Plus size={17} /></button>
+            <div>
+              <strong>All definitions</strong>
+              <span>{definitions.length} configured</span>
+            </div>
+            <button
+              className="icon-button"
+              onClick={() => {
+                setSelectedKey("");
+                setDraft(emptyDraft());
+                setMessage("");
+                setError("");
+              }}
+              title="Create definition"
+            >
+              <Plus size={17} />
+            </button>
           </div>
-          {loading && <p className="muted panel-empty">Loading definitions...</p>}
-          {!loading && definitions.length === 0 && <p className="muted panel-empty">No definitions yet. Create your first one.</p>}
+          {loading && (
+            <p className="muted panel-empty">Loading definitions...</p>
+          )}
+          {!loading && definitions.length === 0 && (
+            <p className="muted panel-empty">
+              No definitions yet. Create your first one.
+            </p>
+          )}
           <div className="definition-list">
             {definitions.map((definition) => (
-              <button className={`definition-item${selectedKey === definition.key ? " selected" : ""}`} key={definition.key} onClick={() => selectDefinition(definition.key)}>
-                <span className="definition-item-top"><strong>{definition.label || definition.key}</strong><ChevronRight size={15} /></span>
-                <span className="definition-item-meta">{definition.provider} · {definition.operation}</span>
-                <span className={`status-pill${definition.enabled ? " enabled" : ""}`}>{definition.enabled ? "Enabled" : "Disabled"}</span>
+              <button
+                className={`definition-item${selectedKey === definition.key ? " selected" : ""}`}
+                key={definition.key}
+                onClick={() => selectDefinition(definition.key)}
+              >
+                <span className="definition-item-top">
+                  <strong>{definition.label || definition.key}</strong>
+                  <ChevronRight size={15} />
+                </span>
+                <span className="definition-item-meta">
+                  {definition.provider} · {definition.operation}
+                </span>
+                <span
+                  className={`status-pill${definition.enabled ? " enabled" : ""}`}
+                >
+                  {definition.enabled ? "Enabled" : "Disabled"}
+                </span>
               </button>
             ))}
           </div>
@@ -345,31 +509,174 @@ function GenerationDefinitionsPage() {
           {draft ? (
             <>
               <div className="editor-heading">
-                <div><p className="eyebrow">{selectedDefinition ? "EDIT DEFINITION" : "NEW DEFINITION"}</p><h2>{draft.label || "Untitled definition"}</h2></div>
-                <label className="toggle-label"><input type="checkbox" checked={draft.enabled} onChange={(event) => updateDraft("enabled", event.target.checked)} /><span>Enabled</span></label>
+                <div>
+                  <p className="eyebrow">
+                    {selectedDefinition ? "EDIT DEFINITION" : "NEW DEFINITION"}
+                  </p>
+                  <h2>{draft.label || "Untitled definition"}</h2>
+                </div>
+                <label className="toggle-label">
+                  <input
+                    type="checkbox"
+                    checked={draft.enabled}
+                    onChange={(event) =>
+                      updateDraft("enabled", event.target.checked)
+                    }
+                  />
+                  <span>Enabled</span>
+                </label>
               </div>
               <div className="editor-form">
-                <label>Key<input value={draft.key} readOnly={Boolean(selectedKey)} onChange={(event) => updateDraft("key", event.target.value)} /></label>
-                <label>Label<input value={draft.label} onChange={(event) => updateDraft("label", event.target.value)} /></label>
-                <label>Provider<select value={draft.provider} onChange={(event) => updateDraft("provider", event.target.value)}><option>OPENAI</option><option>RUNNINGHUB</option></select></label>
-                <label>Operation<select value={draft.operation} onChange={(event) => updateDraft("operation", event.target.value)}><option>IMAGE_GENERATION</option><option>VIDEO_GENERATION</option><option>UPSCALE</option></select></label>
-                <label>Tool<input value={draft.tool} onChange={(event) => updateDraft("tool", event.target.value)} /></label>
-                <label>Group<input value={draft.group} onChange={(event) => updateDraft("group", event.target.value)} /></label>
-                <label className="wide">Description<textarea rows={3} value={draft.description} onChange={(event) => updateDraft("description", event.target.value)} /></label>
-                <label>Inputs JSON<textarea className="json-input" rows={10} value={draft.inputs} onChange={(event) => updateDraft("inputs", event.target.value)} spellCheck={false} /></label>
-                <label>Execution JSON<textarea className="json-input" rows={10} value={draft.execution} onChange={(event) => updateDraft("execution", event.target.value)} spellCheck={false} /></label>
-                <label className="wide">Output JSON<textarea className="json-input" rows={8} value={draft.output} onChange={(event) => updateDraft("output", event.target.value)} spellCheck={false} /></label>
+                <label>
+                  Key
+                  <input
+                    value={draft.key}
+                    readOnly={Boolean(selectedKey)}
+                    onChange={(event) => updateDraft("key", event.target.value)}
+                  />
+                </label>
+                <label>
+                  Label
+                  <input
+                    value={draft.label}
+                    onChange={(event) =>
+                      updateDraft("label", event.target.value)
+                    }
+                  />
+                </label>
+                <label>
+                  Provider
+                  <select
+                    value={draft.provider}
+                    onChange={(event) =>
+                      updateDraft("provider", event.target.value)
+                    }
+                  >
+                    <option>OPENAI</option>
+                    <option>RUNNINGHUB</option>
+                  </select>
+                </label>
+                <label>
+                  Operation
+                  <select
+                    value={draft.operation}
+                    onChange={(event) =>
+                      updateDraft("operation", event.target.value)
+                    }
+                  >
+                    <option>IMAGE_GENERATION</option>
+                    <option>VIDEO_GENERATION</option>
+                    <option>UPSCALE</option>
+                  </select>
+                </label>
+                <label>
+                  Tool
+                  <input
+                    value={draft.tool}
+                    onChange={(event) =>
+                      updateDraft("tool", event.target.value)
+                    }
+                  />
+                </label>
+                <label>
+                  Group
+                  <input
+                    value={draft.group}
+                    onChange={(event) =>
+                      updateDraft("group", event.target.value)
+                    }
+                  />
+                </label>
+                <label className="wide">
+                  Description
+                  <textarea
+                    rows={3}
+                    value={draft.description}
+                    onChange={(event) =>
+                      updateDraft("description", event.target.value)
+                    }
+                  />
+                </label>
+                <label>
+                  Inputs JSON
+                  <textarea
+                    className="json-input"
+                    rows={10}
+                    value={draft.inputs}
+                    onChange={(event) =>
+                      updateDraft("inputs", event.target.value)
+                    }
+                    spellCheck={false}
+                  />
+                </label>
+                <label>
+                  Execution JSON
+                  <textarea
+                    className="json-input"
+                    rows={10}
+                    value={draft.execution}
+                    onChange={(event) =>
+                      updateDraft("execution", event.target.value)
+                    }
+                    spellCheck={false}
+                  />
+                </label>
+                <label className="wide">
+                  Output JSON
+                  <textarea
+                    className="json-input"
+                    rows={8}
+                    value={draft.output}
+                    onChange={(event) =>
+                      updateDraft("output", event.target.value)
+                    }
+                    spellCheck={false}
+                  />
+                </label>
               </div>
               <div className="editor-footer">
-                <div>{message && <p className="success">{message}</p>}{error && <p className="error">{error}</p>}</div>
+                <div>
+                  {message && <p className="success">{message}</p>}
+                  {error && <p className="error">{error}</p>}
+                </div>
                 <div className="editor-actions">
-                  {selectedKey && <button className="danger-button" onClick={() => void deleteDefinition()} disabled={busy}><Trash2 size={15} /> Delete</button>}
-                  <button className="primary" onClick={() => void saveDefinition()} disabled={busy}><Save size={15} /> {busy ? "Saving..." : "Save definition"}</button>
+                  {selectedKey && (
+                    <button
+                      className="danger-button"
+                      onClick={() => void deleteDefinition()}
+                      disabled={busy}
+                    >
+                      <Trash2 size={15} /> Delete
+                    </button>
+                  )}
+                  <button
+                    className="primary"
+                    onClick={() => void saveDefinition()}
+                    disabled={busy}
+                  >
+                    <Save size={15} /> {busy ? "Saving..." : "Save definition"}
+                  </button>
                 </div>
               </div>
             </>
           ) : (
-            <div className="empty-editor"><FileCog size={34} /><h2>Select a definition</h2><p className="muted">Choose a definition from the list or create a new one to get started.</p><button className="primary" onClick={() => { setSelectedKey(""); setDraft(emptyDraft()); }}><Plus size={15} /> Create definition</button></div>
+            <div className="empty-editor">
+              <FileCog size={34} />
+              <h2>Select a definition</h2>
+              <p className="muted">
+                Choose a definition from the list or create a new one to get
+                started.
+              </p>
+              <button
+                className="primary"
+                onClick={() => {
+                  setSelectedKey("");
+                  setDraft(emptyDraft());
+                }}
+              >
+                <Plus size={15} /> Create definition
+              </button>
+            </div>
           )}
         </section>
       </div>
@@ -377,7 +684,13 @@ function GenerationDefinitionsPage() {
   );
 }
 
-function AuthenticatedApp({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
+function AuthenticatedApp({
+  admin,
+  onLogout,
+}: {
+  admin: Admin;
+  onLogout: () => void;
+}) {
   const [path, setPath] = useState(window.location.pathname);
   const [definitions, setDefinitions] = useState<GenerationDefinition[]>([]);
   const [definitionsError, setDefinitionsError] = useState("");
@@ -394,13 +707,21 @@ function AuthenticatedApp({ admin, onLogout }: { admin: Admin; onLogout: () => v
       .then(setDefinitions)
       .catch((requestError) => {
         setDefinitions([]);
-        setDefinitionsError(requestError instanceof Error ? requestError.message : "Unable to load definitions");
+        setDefinitionsError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Unable to load definitions",
+        );
       });
   }, [path]);
 
   return (
     <PageFrame admin={admin} onLogout={onLogout} path={path}>
-      {path.startsWith("/generation-definitions") ? <GenerationDefinitionsPage /> : <HomePage definitions={definitions} loadError={definitionsError} />}
+      {path.startsWith("/generation-definitions") ? (
+        <GenerationDefinitionsPage />
+      ) : (
+        <HomePage definitions={definitions} loadError={definitionsError} />
+      )}
     </PageFrame>
   );
 }
@@ -410,17 +731,31 @@ export default function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    request<Admin>("/api/admin/auth/me").then(setAdmin).catch(() => setAdmin(null)).finally(() => setLoading(false));
+    request<Admin>("/api/admin/auth/me")
+      .then(setAdmin)
+      .catch(() => setAdmin(null))
+      .finally(() => setLoading(false));
   }, []);
 
   async function logout() {
-    await request<void>("/api/admin/auth/logout", { method: "POST" }).catch(() => undefined);
+    await request<void>("/api/admin/auth/logout", { method: "POST" }).catch(
+      () => undefined,
+    );
     setAdmin(null);
     goTo("/");
   }
 
-  if (loading) return <main className="auth-shell"><p className="muted">Loading Framepost...</p></main>;
-  return admin ? <AuthenticatedApp admin={admin} onLogout={() => void logout()} /> : <Login onLogin={setAdmin} />;
+  if (loading)
+    return (
+      <main className="auth-shell">
+        <p className="muted">Loading Framepost...</p>
+      </main>
+    );
+  return admin ? (
+    <AuthenticatedApp admin={admin} onLogout={() => void logout()} />
+  ) : (
+    <Login onLogin={setAdmin} />
+  );
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
