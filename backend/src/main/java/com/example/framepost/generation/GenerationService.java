@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -18,6 +19,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.auth.User;
+import com.example.framepost.cost.CostCatalogService;
+import com.example.framepost.cost.CostCatalogService.CatalogPrice;
 import com.example.framepost.generation.ContentGenerationStore.Cursor;
 import com.example.framepost.generation.ContentGenerationStore.Hydrated;
 import com.example.framepost.image.ImageGenerationService;
@@ -46,6 +49,7 @@ public class GenerationService {
     private final RunningHubGenerationService runningHubService;
     private final LibraryFileResolver libraryFiles;
     private final GenerationDefinitionService definitionService;
+    private final CostCatalogService costCatalog;
     private ProductionService productions;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -56,7 +60,8 @@ public class GenerationService {
             ImageGenerationService imageService,
             RunningHubGenerationService runningHubService,
             LibraryFileResolver libraryFiles,
-            GenerationDefinitionService definitionService
+            GenerationDefinitionService definitionService,
+            CostCatalogService costCatalog
     ) {
         this.libraryFiles = libraryFiles;
         this.store = store;
@@ -65,6 +70,7 @@ public class GenerationService {
         this.imageService = imageService;
         this.runningHubService = runningHubService;
         this.definitionService = definitionService;
+        this.costCatalog = costCatalog;
     }
 
     public GenerationService(
@@ -75,7 +81,7 @@ public class GenerationService {
             RunningHubGenerationService runningHubService,
             LibraryFileResolver libraryFiles
     ) {
-        this(store, pageService, storage, imageService, runningHubService, libraryFiles, null);
+        this(store, pageService, storage, imageService, runningHubService, libraryFiles, null, null);
     }
 
     public void setProductionService(ProductionService productions) {
@@ -133,6 +139,15 @@ public class GenerationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "workflowKey is required");
         }
         String tier = instanceType == null || instanceType.isBlank() ? "default" : instanceType;
+        if (costCatalog != null) {
+            Map<String, String> priced = new LinkedHashMap<>(inputs == null ? Map.of() : inputs);
+            priced.put("instanceType", tier);
+            Optional<BigDecimal> unit = costCatalog.unitPrice(workflowKey, priced);
+            if (unit.isPresent()) {
+                return new GenerationEstimate(workflowKey, tier, unit.get(), unit.get(), unit.get(), 0, "CATALOG",
+                        "Cost catalogue price for this exact configuration.");
+            }
+        }
         List<ContentGeneration> candidates = store.queryGenerationsForEstimate(user.id(), pageId, workflowKey).stream()
                 .filter(generation -> generation.providerMetadata() != null)
                 .filter(generation -> tier.equals(defaultTier(generation.providerMetadata().instanceType())))
@@ -157,6 +172,20 @@ public class GenerationService {
         }
         return new GenerationEstimate(workflowKey, tier, null, null, null, 0, "UNAVAILABLE",
                 "No completed comparable generations have a recorded USD cost.");
+    }
+
+    /** Estimate from the admin cost catalogue for workflows such as GPT image, which have no run history. */
+    public GenerationEstimate estimateCatalog(String catalogKey, Map<String, String> params) {
+        CatalogPrice price = costCatalog.estimate(catalogKey, params);
+        if (price.unitUsd() == null) {
+            return new GenerationEstimate(catalogKey, null, null, null, null, 0, "CATALOG_UNPRICED",
+                    "No price is set in the cost catalogue for this configuration.");
+        }
+        String message = price.count() > 1
+                ? "Cost catalogue price for " + price.count() + " images."
+                : "Cost catalogue price for this exact configuration.";
+        return new GenerationEstimate(catalogKey, null, price.totalUsd(), price.totalUsd(), price.totalUsd(),
+                0, "CATALOG", message);
     }
 
     private static GenerationEstimate estimate(

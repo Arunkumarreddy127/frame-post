@@ -67,6 +67,17 @@ export function getGenerationEstimate(
   );
 }
 
+/** Admin cost-catalogue estimate for workflows without run history (for example GPT image). */
+export function getCostEstimate(
+  catalogKey: string,
+  params: Record<string, string>,
+) {
+  return request<GenerationEstimate>(
+    "/api/generations/cost-estimate" +
+      query({ catalogKey, ...params }),
+  );
+}
+
 export function listGenerations(
   filters: GenerationFilters,
   { before, limit }: PageOptions = {},

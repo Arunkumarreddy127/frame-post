@@ -85,6 +85,16 @@ public class GenerationController {
                 currentUser(request), pageId, workflowKey, instanceType, inputs);
     }
 
+    @GetMapping("/generations/cost-estimate")
+    public GenerationService.GenerationEstimate costEstimate(
+            @RequestParam String catalogKey,
+            @RequestParam Map<String, String> params,
+            HttpServletRequest request
+    ) {
+        currentUser(request);
+        return service.estimateCatalog(catalogKey, params);
+    }
+
     /**
      * Newest-first page of generations. {@code before} is the {@code nextCursor} of the previous page;
      * {@code globalOnly} limits the unscoped route to generations outside any page.

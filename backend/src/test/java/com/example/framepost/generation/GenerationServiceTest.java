@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.auth.User;
+import com.example.framepost.cost.CostCatalogEntry;
+import com.example.framepost.cost.CostCatalogEntryRepository;
+import com.example.framepost.cost.CostCatalogService;
 import com.example.framepost.generation.ContentGenerationStore.Hydrated;
 import com.example.framepost.image.ImageGenerationService;
 import com.example.framepost.page.PageService;
@@ -192,6 +196,28 @@ class GenerationServiceTest {
         assertThat(estimate.estimatedUsd()).isEqualByComparingTo("0.1585");
         assertThat(estimate.sampleCount()).isEqualTo(2);
         assertThat(estimate.basis()).isEqualTo("EXACT_HISTORICAL_AVERAGE");
+    }
+
+    @Test
+    void prefersCatalogueOverRunningHubHistory() {
+        CostCatalogEntryRepository catalogRepository = mock(CostCatalogEntryRepository.class);
+        CostCatalogService catalog = new CostCatalogService(catalogRepository);
+        GenerationService priced = new GenerationService(store, pages, storage,
+                mock(ImageGenerationService.class), mock(RunningHubGenerationService.class),
+                mock(LibraryFileResolver.class), null, catalog);
+        String key = "minimax-h3-ff-image-to-video";
+        String combination = "instanceType=default|duration=10|longestSide=1920|aspectRatio=9:16";
+        when(catalogRepository.findByCatalogKeyAndDimensionsKey(key, combination)).thenReturn(Optional.of(
+                new CostCatalogEntry(null, key, combination, Map.of(), new BigDecimal("0.2000"), "admin", Instant.now())));
+        when(store.queryGenerationsForEstimate("owner", "page-1", key)).thenReturn(List.of(
+                runningHubGeneration("first", "0.160")));
+
+        GenerationService.GenerationEstimate estimate = priced.estimateRunningHub(
+                owner, "page-1", key, "default",
+                Map.of("duration", "10", "longestSide", "1920", "aspectRatio", "9:16"));
+
+        assertThat(estimate.estimatedUsd()).isEqualByComparingTo("0.2000");
+        assertThat(estimate.basis()).isEqualTo("CATALOG");
     }
 
     private static ContentGeneration runningHubGeneration(String id, String amount) {

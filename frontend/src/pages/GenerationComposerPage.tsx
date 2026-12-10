@@ -44,6 +44,7 @@ import {
   createImageGeneration,
   downloadFile,
   getCatalog,
+  getCostEstimate,
   getGenerationEstimate,
   startWorkflowGeneration,
 } from "../generationApi";
@@ -422,7 +423,13 @@ export function GenerationComposerPage({
   }, [selectedProvider]);
 
   useEffect(() => {
-    if (!activePageId || !selectedProvider || selectedProvider.id === "gpt-image") {
+    if (!selectedProvider) {
+      setEstimate(null);
+      setEstimateLoading(false);
+      return;
+    }
+    const isGpt = selectedProvider.id === "gpt-image";
+    if (!isGpt && !activePageId) {
       setEstimate(null);
       setEstimateLoading(false);
       return;
@@ -430,12 +437,22 @@ export function GenerationComposerPage({
     let cancelled = false;
     setEstimateLoading(true);
     setEstimateError("");
-    getGenerationEstimate(
-      activePageId,
-      selectedProvider.id,
-      instanceType,
-      JSON.parse(estimateInputsKey) as Record<string, string>,
-    )
+    const hasAttachment = attachments.length > 0 || libraryItems.length > 0;
+    const pending = isGpt
+      ? getCostEstimate("gpt-image", {
+          model,
+          size,
+          quality,
+          count: String(count),
+          hasAttachment: String(hasAttachment),
+        })
+      : getGenerationEstimate(
+          activePageId as string,
+          selectedProvider.id,
+          instanceType,
+          JSON.parse(estimateInputsKey) as Record<string, string>,
+        );
+    pending
       .then((result) => {
         if (!cancelled) setEstimate(result);
       })
@@ -451,7 +468,18 @@ export function GenerationComposerPage({
     return () => {
       cancelled = true;
     };
-  }, [activePageId, selectedProvider, instanceType, estimateInputsKey]);
+  }, [
+    activePageId,
+    selectedProvider,
+    instanceType,
+    estimateInputsKey,
+    model,
+    size,
+    quality,
+    count,
+    attachments.length,
+    libraryItems.length,
+  ]);
 
   useEffect(() => {
     if (!fullView) return;
@@ -1084,25 +1112,27 @@ export function GenerationComposerPage({
               <p className="status">No inputs required for this workflow</p>
             )}
             <div className="image-gen-prompt-actions">
-              {selectedProvider?.id !== "gpt-image" && (
-                <div className="generation-estimate" role="status" aria-live="polite">
-                  {estimateLoading && <span>Calculating estimated cost…</span>}
-                  {!estimateLoading && estimate && estimate.estimatedUsd !== null && (
-                    <>
-                      <strong>Estimated cost: ${estimate.estimatedUsd.toFixed(4)} USD</strong>
+              <div className="generation-estimate" role="status" aria-live="polite">
+                {estimateLoading && <span>Calculating estimated cost…</span>}
+                {!estimateLoading && estimate && estimate.estimatedUsd !== null && (
+                  <>
+                    <strong>Estimated cost: ${estimate.estimatedUsd.toFixed(4)} USD</strong>
+                    {estimate.basis === "CATALOG" ? (
+                      <span>{estimate.message}</span>
+                    ) : (
                       <span>
                         {estimate.sampleCount} comparable generation{estimate.sampleCount === 1 ? "" : "s"}
                         {" · "}
                         {estimate.basis === "EXACT_HISTORICAL_AVERAGE" ? "exact settings" : "workflow and tier"}
                       </span>
-                    </>
-                  )}
-                  {!estimateLoading && estimate && estimate.estimatedUsd === null && !estimateError && (
-                    <span>No comparable USD pricing is available yet.</span>
-                  )}
-                  {estimateError && <span>{estimateError}</span>}
-                </div>
-              )}
+                    )}
+                  </>
+                )}
+                {!estimateLoading && estimate && estimate.estimatedUsd === null && !estimateError && (
+                  <span>{estimate.message || "No comparable USD pricing is available yet."}</span>
+                )}
+                {estimateError && <span>{estimateError}</span>}
+              </div>
               <button type="submit" className="primary-button" aria-label="Generate"
                 disabled={generating || !activePageId} title="Generate (Ctrl/⌘ + Enter)">
                 <ArrowUp size={16} aria-hidden="true" />

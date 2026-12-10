@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Coins,
   FileCog,
   Home,
   LogOut,
@@ -13,9 +14,9 @@ import {
   Trash2,
   WandSparkles,
 } from "lucide-react";
+import { request } from "./api";
+import { CostCatalogPage } from "./CostCatalogPage";
 import "./styles.css";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
 type Admin = { username: string };
 type GenerationDefinition = {
@@ -41,21 +42,6 @@ type DefinitionDraft = Omit<
   execution: string;
   output: string;
 };
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    credentials: "include",
-    ...init,
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(
-      body?.detail ?? body?.message ?? body?.error ?? "Request failed",
-    );
-  }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
-}
 
 function goTo(path: string) {
   window.history.pushState({}, "", path);
@@ -173,6 +159,12 @@ function AdminSidebar({ path }: { path: string }) {
           onClick={() => goTo("/generation-definitions")}
         >
           <FileCog size={15} /> Generation definitions
+        </button>
+        <button
+          className={`sidebar-link${path.startsWith("/cost-catalog") ? " active" : ""}`}
+          onClick={() => goTo("/cost-catalog")}
+        >
+          <Coins size={15} /> Cost catalogue
         </button>
       </nav>
     </aside>
@@ -719,6 +711,8 @@ function AuthenticatedApp({
     <PageFrame admin={admin} onLogout={onLogout} path={path}>
       {path.startsWith("/generation-definitions") ? (
         <GenerationDefinitionsPage />
+      ) : path.startsWith("/cost-catalog") ? (
+        <CostCatalogPage />
       ) : (
         <HomePage definitions={definitions} loadError={definitionsError} />
       )}

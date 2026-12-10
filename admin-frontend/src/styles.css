@@ -270,3 +270,29 @@ textarea { resize: vertical; line-height: 1.45; }
     padding: 0.85rem;
   }
 }
+
+.cost-page { display: grid; gap: 1rem; }
+.cost-heading { margin-bottom: .25rem; }
+.cost-catalog-tabs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cost-catalog-tab { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .8rem; border: 1px solid #d0d7de; border-radius: .35rem; background: #fff; color: #1f2328; font-size: .8rem; font-weight: 600; }
+.cost-catalog-tab small { color: #57606a; font-weight: 500; }
+.cost-catalog-tab:hover, .cost-catalog-tab.active { border-color: #1f6feb; color: #1f6feb; }
+.cost-panel { min-width: 0; padding: 1.25rem; border: 1px solid #d8dee4; border-radius: .5rem; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 4%); }
+.cost-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.cost-toolbar label { min-width: 9rem; }
+.cost-toolbar .toggle-label { min-width: 0; align-self: center; }
+.cost-note, .cost-summary { margin: .9rem 0 .5rem; font-size: .78rem; }
+.cost-summary { color: #57606a; }
+.cost-table-wrap { max-height: 60vh; overflow: auto; border: 1px solid #d8dee4; border-radius: .35rem; }
+.cost-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.cost-table th, .cost-table td { padding: .45rem .6rem; border-bottom: 1px solid #eaeef2; text-align: left; white-space: nowrap; }
+.cost-table thead th { position: sticky; top: 0; z-index: 2; background: #f6f8fa; color: #57606a; font-weight: 600; }
+.cost-table th.cost-group { text-align: center; border-left: 1px solid #d8dee4; }
+.cost-table td { padding: .3rem .35rem; text-align: center; }
+.cost-table .cost-row-label { position: sticky; z-index: 1; min-width: 6.5rem; background: #fff; text-align: left; color: #1f2328; font-weight: 600; }
+.cost-table thead .cost-row-header { z-index: 3; }
+.cost-table tr.dirty td, .cost-table td.dirty { background: #fff8c5; }
+.cost-table td input { width: 6rem; padding: .3rem .45rem; text-align: right; }
+.cost-table td input.invalid { border-color: #cf222e; }
+.cost-table td:has(input:focus) { box-shadow: inset 0 0 0 2px #1f6feb; }
+.editor-footer > div:first-child { display: grid; gap: .3rem; }
