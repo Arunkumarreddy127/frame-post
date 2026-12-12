@@ -208,7 +208,7 @@ class GenerationServiceTest {
         String key = "minimax-h3-ff-image-to-video";
         String combination = "instanceType=default|duration=10|longestSide=1920|aspectRatio=9:16";
         when(catalogRepository.findByCatalogKeyAndDimensionsKey(key, combination)).thenReturn(Optional.of(
-                new CostCatalogEntry(null, key, combination, Map.of(), new BigDecimal("0.2000"), "admin", Instant.now())));
+                new CostCatalogEntry(null, key, combination, Map.of(), new BigDecimal("0.2000"), "admin", Instant.now(), CostCatalogEntry.PriceAccuracy.ACCURATE)));
         when(store.queryGenerationsForEstimate("owner", "page-1", key)).thenReturn(List.of(
                 runningHubGeneration("first", "0.160")));
 

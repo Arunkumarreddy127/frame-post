@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Coins, Save, Undo2 } from "lucide-react";
+import { Coins, Save, Undo2, CheckCircle2, AlertCircle } from "lucide-react";
 import { errorMessage, request } from "./api";
 
 type CostDimension = { name: string; label: string; values: string[] };
@@ -15,12 +15,15 @@ type CostCatalog = {
   pricedCount: number;
 };
 
+type PriceAccuracy = "ACCURATE" | "ESTIMATE";
+
 type CostEntry = {
   dimensions: Record<string, string>;
   dimensionsKey: string;
   amountUsd: string;
   updatedBy: string | null;
   updatedAt: string | null;
+  priceAccuracy: PriceAccuracy;
 };
 
 type CostRow = {
@@ -29,13 +32,18 @@ type CostRow = {
   entry: CostEntry | undefined;
 };
 
+type CostDraft = {
+  amount: string;
+  accuracy: PriceAccuracy;
+};
+
 const AMOUNT_PATTERN = /^\d+(\.\d{1,6})?$/;
 
 /** Dimensions shown as column groups; the rest are row labels. Keeps the grid to a few dozen rows. */
 const COLUMN_DIMENSIONS: Record<string, string[]> = {
   "gpt-image": ["hasAttachment"],
-  "minimax-h3-ff-image-to-video": ["instanceType", "aspectRatio"],
-  "minimax-h3-single-image-reference": ["instanceType", "aspectRatio"],
+  "minimax-h3-ff-image-to-video": ["aspectRatio", "instanceType"],
+  "minimax-h3-single-image-reference": ["aspectRatio", "instanceType"],
 };
 
 function columnDimensionNames(catalog: CostCatalog) {
@@ -45,6 +53,7 @@ function columnDimensionNames(catalog: CostCatalog) {
 /** Display labels for raw stored values; the stored value is still sent to the API. */
 const VALUE_LABELS: Record<string, Record<string, string>> = {
   hasAttachment: { false: "No reference image", true: "With reference image" },
+  instanceType: { default: "Default", plus: "Plus", ultra: "Ultra" },
 };
 
 function valueLabel(dimensionName: string, value: string) {
@@ -74,7 +83,7 @@ export function CostCatalogPage() {
   const [catalogs, setCatalogs] = useState<CostCatalog[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
   const [entries, setEntries] = useState<CostEntry[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, CostDraft>>({});
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [onlyUnpriced, setOnlyUnpriced] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -132,19 +141,25 @@ export function CostCatalogPage() {
     });
   }, [catalog, savedByKey]);
 
-  const amountOf = (row: CostRow) => drafts[row.key] ?? row.entry?.amountUsd ?? "";
-  const isDirty = (row: CostRow) =>
-    row.key in drafts && drafts[row.key].trim() !== (row.entry?.amountUsd ?? "");
+  const amountOf = (row: CostRow) => drafts[row.key]?.amount ?? row.entry?.amountUsd ?? "";
+  const accuracyOf = (row: CostRow) => drafts[row.key]?.accuracy ?? row.entry?.priceAccuracy ?? "ESTIMATE";
+  const isDirty = (row: CostRow) => {
+    const draft = drafts[row.key];
+    if (!draft) return false;
+    return draft.amount.trim() !== (row.entry?.amountUsd ?? "") || draft.accuracy !== (row.entry?.priceAccuracy ?? "ESTIMATE");
+  }
 
   const dirtyRows = rows.filter(isDirty);
   const invalidRows = dirtyRows.filter((row) => {
-    const value = drafts[row.key].trim();
+    const value = amountOf(row).trim();
     return value !== "" && !AMOUNT_PATTERN.test(value);
   });
 
   const columnNames = catalog ? columnDimensionNames(catalog) : [];
   const rowDimensions = (catalog?.dimensions ?? []).filter((d) => !columnNames.includes(d.name));
-  const columnDimensions = (catalog?.dimensions ?? []).filter((d) => columnNames.includes(d.name));
+  const columnDimensions = columnNames
+    .map((name) => catalog?.dimensions.find((dimension) => dimension.name === name))
+    .filter((dimension): dimension is CostDimension => Boolean(dimension));
   const matchesFilters = (dimensions: CostDimension[], values: Record<string, string>) =>
     dimensions.every((dimension) => !filters[dimension.name] || values[dimension.name] === filters[dimension.name]);
 
@@ -184,7 +199,19 @@ export function CostCatalogPage() {
   }
 
   function updateAmount(row: CostRow, value: string) {
-    setDrafts((current) => ({ ...current, [row.key]: value }));
+    setDrafts((current) => ({
+      ...current,
+      [row.key]: { amount: value, accuracy: current[row.key]?.accuracy ?? accuracyOf(row) },
+    }));
+    setMessage("");
+    setError("");
+  }
+
+  function updateAccuracy(row: CostRow, accuracy: PriceAccuracy) {
+    setDrafts((current) => ({
+      ...current,
+      [row.key]: { amount: amountOf(row), accuracy },
+    }));
     setMessage("");
     setError("");
   }
@@ -193,7 +220,8 @@ export function CostCatalogPage() {
     if (!catalog || dirtyRows.length === 0 || invalidRows.length > 0) return;
     const payload = dirtyRows.map((row) => ({
       dimensions: row.dimensions,
-      amountUsd: drafts[row.key].trim(),
+      amountUsd: amountOf(row).trim(),
+      priceAccuracy: accuracyOf(row),
     }));
     setBusy(true);
     setMessage("");
@@ -234,8 +262,7 @@ export function CostCatalogPage() {
         <p className="eyebrow">COST CATALOGUE</p>
         <h1 className="app-page-title">Generation pricing</h1>
         <p className="app-page-description">
-          Set the USD price for each combination. Combinations without a price show as TBD, and
-          estimates are not shown for them.
+          Set the USD price for each combination. Mark prices as <strong>✓ Accurate</strong> (verified) or <strong>~ Estimate</strong> (pending verification).
         </p>
       </div>
 
@@ -259,24 +286,26 @@ export function CostCatalogPage() {
 
       <section className="cost-panel">
         <div className="cost-toolbar">
-          {catalog.dimensions.map((dimension) => (
-            <label key={dimension.name}>
-              {dimension.label}
-              <select
-                value={filters[dimension.name] ?? ""}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, [dimension.name]: event.target.value }))
-                }
-              >
-                <option value="">All</option>
-                {dimension.values.map((value) => (
-                  <option key={value} value={value}>
-                    {valueLabel(dimension.name, value)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
+          <div className="cost-column-filters">
+            {columnDimensions.map((dimension) => (
+              <label key={dimension.name}>
+                {dimension.label}
+                <select
+                  value={filters[dimension.name] ?? ""}
+                  onChange={(event) =>
+                    setFilters((current) => ({ ...current, [dimension.name]: event.target.value }))
+                  }
+                >
+                  <option value="">All</option>
+                  {dimension.values.map((value) => (
+                    <option key={value} value={value}>
+                      {valueLabel(dimension.name, value)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
           <label className="toggle-label">
             <input
               type="checkbox"
@@ -314,7 +343,21 @@ export function CostCatalogPage() {
                             className="cost-row-label cost-row-header"
                             style={{ left: `${index * 6.5}rem` }}
                           >
-                            {rowDimension.label}
+                            <span>{rowDimension.label}</span>
+                            <select
+                              value={filters[rowDimension.name] ?? ""}
+                              aria-label={`Filter ${rowDimension.label}`}
+                              onChange={(event) =>
+                                setFilters((current) => ({ ...current, [rowDimension.name]: event.target.value }))
+                              }
+                            >
+                              <option value="">All</option>
+                              {rowDimension.values.map((value) => (
+                                <option key={value} value={value}>
+                                  {valueLabel(rowDimension.name, value)}
+                                </option>
+                              ))}
+                            </select>
                           </th>
                         ))}
                       {headerGroups(level).map((group) => (
@@ -322,9 +365,9 @@ export function CostCatalogPage() {
                           key={group.key}
                           scope="colgroup"
                           colSpan={group.span}
-                          className={level === 0 ? "cost-group" : undefined}
+                          className={`cost-group cost-group-level-${level}`}
                         >
-                          {group.label}
+                          <span>{group.label}</span>
                         </th>
                       ))}
                     </tr>
@@ -348,21 +391,47 @@ export function CostCatalogPage() {
                   {line.cells.map((cell, index) => {
                     if (!cell) return <td key={index} />;
                     const value = amountOf(cell);
+                    const accuracy = accuracyOf(cell);
                     const dirty = isDirty(cell);
                     const invalid = dirty && value.trim() !== "" && !AMOUNT_PATTERN.test(value.trim());
                     const title = cell.entry
                       ? `Updated by ${cell.entry.updatedBy ?? "unknown"} · ${formatTimestamp(cell.entry.updatedAt)}`
                       : "Not priced (TBD)";
+
+                    const isEmpty = value.trim() === "";
+                    const borderClass = isEmpty ? "empty" : (accuracy === "ACCURATE" ? "accurate" : "estimate");
+
                     return (
-                      <td key={cell.key} className={dirty ? "dirty" : undefined} title={title}>
-                        <input
-                          inputMode="decimal"
-                          className={invalid ? "invalid" : undefined}
-                          placeholder="TBD"
-                          aria-label={`Price for ${cell.key}`}
-                          value={value}
-                          onChange={(event) => updateAmount(cell, event.target.value)}
-                        />
+                      <td
+                        key={cell.key}
+                        className={`${dirty ? "dirty " : ""}price-cell ${borderClass}`}
+                        title={title}
+                      >
+                        <div className="price-input-group">
+                          <input
+                            inputMode="decimal"
+                            className={invalid ? "invalid" : undefined}
+                            placeholder="TBD"
+                            aria-label={`Price for ${cell.key}`}
+                            value={value}
+                            onChange={(event) => updateAmount(cell, event.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className={`accuracy-toggle ${isEmpty ? "accuracy-toggle-empty" : `accuracy-toggle-${accuracy.toLowerCase()}`}`}
+                            onClick={() => updateAccuracy(cell, accuracy === "ACCURATE" ? "ESTIMATE" : "ACCURATE")}
+                            disabled={isEmpty}
+                            aria-label={`Toggle accuracy for ${cell.key}: currently ${accuracy}`}
+                            title={isEmpty ? "Enter a price first" : `Click to toggle between Accurate and Estimate`}
+                          >
+                            <span className="toggle-icon">
+                              {accuracy === "ACCURATE" ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                            </span>
+                            <span className="toggle-label">
+                              {accuracy === "ACCURATE" ? "✓ Accurate" : "~ Estimate"}
+                            </span>
+                          </button>
+                        </div>
                       </td>
                     );
                   })}

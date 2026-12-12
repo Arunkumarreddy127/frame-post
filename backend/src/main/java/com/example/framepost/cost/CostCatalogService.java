@@ -48,16 +48,18 @@ public class CostCatalogService {
             String dimensionsKey,
             String amountUsd,
             String updatedBy,
-            Instant updatedAt
+            Instant updatedAt,
+            CostCatalogEntry.PriceAccuracy priceAccuracy
     ) {
         static EntryView from(CostCatalogEntry entry) {
             return new EntryView(entry.dimensions(), entry.dimensionsKey(),
-                    entry.amountUsd().toPlainString(), entry.updatedBy(), entry.updatedAt());
+                    entry.amountUsd().toPlainString(), entry.updatedBy(), entry.updatedAt(),
+                    entry.priceAccuracy());
         }
     }
 
     /** A blank or null {@code amountUsd} clears the price, leaving the combination TBD. */
-    public record EntryUpdate(Map<String, String> dimensions, String amountUsd) {
+    public record EntryUpdate(Map<String, String> dimensions, String amountUsd, CostCatalogEntry.PriceAccuracy priceAccuracy) {
     }
 
     public record SaveRequest(List<EntryUpdate> entries) {
@@ -69,7 +71,8 @@ public class CostCatalogService {
             Map<String, String> dimensions,
             BigDecimal unitUsd,
             int count,
-            BigDecimal totalUsd
+            BigDecimal totalUsd,
+            CostCatalogEntry.PriceAccuracy priceAccuracy
     ) {
     }
 
@@ -113,13 +116,14 @@ public class CostCatalogService {
             }
             BigDecimal amount = parseAmount(update.amountUsd());
             CostCatalogEntry current = existing.get(key);
+            CostCatalogEntry.PriceAccuracy accuracy = update.priceAccuracy() == null ? CostCatalogEntry.PriceAccuracy.ESTIMATE : update.priceAccuracy();
             if (amount == null) {
                 if (current != null) {
                     toDelete.add(current);
                 }
-            } else if (current == null || current.amountUsd().compareTo(amount) != 0) {
+            } else if (current == null || current.amountUsd().compareTo(amount) != 0 || current.priceAccuracy() != accuracy) {
                 toSave.add(new CostCatalogEntry(
-                        current == null ? null : current.id(), catalogKey, key, resolved, amount, adminUsername, now));
+                        current == null ? null : current.id(), catalogKey, key, resolved, amount, adminUsername, now, accuracy));
             }
         }
         repository.deleteAll(toDelete);
@@ -132,11 +136,11 @@ public class CostCatalogService {
         CostCatalogDefinition definition = definition(catalogKey);
         Map<String, String> resolved = resolveOrBadRequest(definition, params);
         int count = count(definition, params);
-        BigDecimal unit = repository.findByCatalogKeyAndDimensionsKey(catalogKey, dimensionsKey(resolved))
-                .map(CostCatalogEntry::amountUsd)
-                .orElse(null);
+        Optional<CostCatalogEntry> entry = repository.findByCatalogKeyAndDimensionsKey(catalogKey, dimensionsKey(resolved));
+        BigDecimal unit = entry.map(CostCatalogEntry::amountUsd).orElse(null);
+        CostCatalogEntry.PriceAccuracy accuracy = entry.map(CostCatalogEntry::priceAccuracy).orElse(CostCatalogEntry.PriceAccuracy.ESTIMATE);
         return new CatalogPrice(catalogKey, resolved, unit,
-                count, unit == null ? null : unit.multiply(BigDecimal.valueOf(count)));
+                count, unit == null ? null : unit.multiply(BigDecimal.valueOf(count)), accuracy);
     }
 
     /** Unit price for a workflow, or empty when the catalogue has no price for these inputs. */

@@ -70,8 +70,8 @@ class CostCatalogServiceTest {
     void invalidBatchWritesNothing() {
         when(repository.findByCatalogKey(GPT_KEY)).thenReturn(List.of());
         SaveRequest request = new SaveRequest(List.of(
-                new EntryUpdate(GPT_PARAMS, "0.04"),
-                new EntryUpdate(withParam(GPT_PARAMS, "size", "1024x1024"), "-1")));
+                new EntryUpdate(GPT_PARAMS, "0.04", CostCatalogEntry.PriceAccuracy.ACCURATE),
+                new EntryUpdate(withParam(GPT_PARAMS, "size", "1024x1024"), "-1", CostCatalogEntry.PriceAccuracy.ESTIMATE)));
 
         assertThatThrownBy(() -> service.save(GPT_KEY, request, "admin"))
                 .isInstanceOf(ResponseStatusException.class)
@@ -88,8 +88,8 @@ class CostCatalogServiceTest {
                 "model=gpt-image-2.5-flare|size=1024x1024|quality=low|hasAttachment=false", "0.05");
         when(repository.findByCatalogKey(GPT_KEY)).thenReturn(List.of(priced, other));
         SaveRequest request = new SaveRequest(List.of(
-                new EntryUpdate(GPT_PARAMS, ""),
-                new EntryUpdate(withParam(GPT_PARAMS, "size", "1024x1024"), "0.0500")));
+                new EntryUpdate(GPT_PARAMS, "", CostCatalogEntry.PriceAccuracy.ESTIMATE),
+                new EntryUpdate(withParam(GPT_PARAMS, "size", "1024x1024"), "0.0500", CostCatalogEntry.PriceAccuracy.ESTIMATE)));
 
         service.save(GPT_KEY, request, "admin");
 
@@ -105,6 +105,6 @@ class CostCatalogServiceTest {
 
     private static CostCatalogEntry entry(String catalogKey, String dimensionsKey, String amount) {
         return new CostCatalogEntry(null, catalogKey, dimensionsKey, Map.of(),
-                new BigDecimal(amount), "admin", Instant.now());
+                new BigDecimal(amount), "admin", Instant.now(), CostCatalogEntry.PriceAccuracy.ESTIMATE);
     }
 }
