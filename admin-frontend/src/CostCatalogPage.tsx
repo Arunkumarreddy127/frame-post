@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Coins, Save, Undo2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Coins, Save, Undo2, CheckCircle2, AlertCircle, ChevronRight, ArrowLeft } from "lucide-react";
 import { errorMessage, request } from "./api";
 
 type CostDimension = { name: string; label: string; values: string[] };
@@ -81,7 +81,7 @@ function formatTimestamp(value: string | null) {
 
 export function CostCatalogPage() {
   const [catalogs, setCatalogs] = useState<CostCatalog[]>([]);
-  const [selectedKey, setSelectedKey] = useState("");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [entries, setEntries] = useState<CostEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, CostDraft>>({});
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -122,11 +122,6 @@ export function CostCatalogPage() {
       setError(errorMessage(caught, "Unable to load prices")),
     );
   }, [selectedKey]);
-
-  // Pick the first catalogue once the list arrives.
-  useEffect(() => {
-    if (!selectedKey && catalogs.length > 0) setSelectedKey(catalogs[0].key);
-  }, [catalogs, selectedKey]);
 
   const savedByKey = useMemo(
     () => new Map(entries.map((entry) => [entry.dimensionsKey, entry])),
@@ -192,12 +187,6 @@ export function CostCatalogPage() {
     return groups;
   }
 
-  function selectCatalog(key: string) {
-    if (key === selectedKey) return;
-    if (dirtyRows.length > 0 && !window.confirm("Discard unsaved price changes?")) return;
-    setSelectedKey(key);
-  }
-
   function updateAmount(row: CostRow, value: string) {
     setDrafts((current) => ({
       ...current,
@@ -248,10 +237,52 @@ export function CostCatalogPage() {
 
   if (loading) return <p className="muted">Loading cost catalogues…</p>;
 
-  if (!catalog) {
+  if (!selectedKey || !catalog) {
+    if (error) {
+      return (
+        <section className="cost-page">
+          <p className="error">{error}</p>
+        </section>
+      );
+    }
+
     return (
       <section className="cost-page">
-        <p className="error">{error || "No cost catalogues are configured."}</p>
+        <div className="cost-heading">
+          <p className="eyebrow">COST CATALOGUE</p>
+          <h1 className="app-page-title">Generation pricing</h1>
+          <p className="app-page-description">
+            Select a workflow to manage pricing for all parameter combinations.
+          </p>
+        </div>
+
+        <div className="cost-list">
+          {catalogs.length === 0 ? (
+            <p className="muted">No cost catalogues are configured.</p>
+          ) : (
+            catalogs.map((item) => (
+              <button
+                key={item.key}
+                className="cost-list-item"
+                onClick={() => setSelectedKey(item.key)}
+              >
+                <div className="cost-list-item-header">
+                  <Coins size={18} />
+                  <div className="cost-list-item-info">
+                    <strong>{item.label}</strong>
+                    <small className="muted">{item.provider} • {item.generationType}</small>
+                  </div>
+                </div>
+                <div className="cost-list-item-meta">
+                  <span className="cost-list-progress">
+                    {item.pricedCount} of {item.combinationCount} priced
+                  </span>
+                  <ChevronRight size={16} className="cost-list-arrow" />
+                </div>
+              </button>
+            ))
+          )}
+        </div>
       </section>
     );
   }
@@ -259,31 +290,15 @@ export function CostCatalogPage() {
   return (
     <section className="cost-page">
       <div className="cost-heading">
+        <button className="cost-back-button" onClick={() => setSelectedKey(null)}>
+          <ArrowLeft size={18} /> All workflows
+        </button>
         <p className="eyebrow">COST CATALOGUE</p>
-        <h1 className="app-page-title">Generation pricing</h1>
+        <h1 className="app-page-title">{catalog.label}</h1>
         <p className="app-page-description">
           Set the USD price for each combination. Mark prices as <strong>✓ Accurate</strong> (verified) or <strong>~ Estimate</strong> (pending verification).
         </p>
       </div>
-
-      <div className="cost-catalog-tabs" role="tablist" aria-label="Cost catalogues">
-        {catalogs.map((item) => (
-          <button
-            key={item.key}
-            role="tab"
-            aria-selected={item.key === catalog.key}
-            className={`cost-catalog-tab${item.key === catalog.key ? " active" : ""}`}
-            onClick={() => selectCatalog(item.key)}
-          >
-            <Coins size={15} />
-            <span>{item.label}</span>
-            <small>
-              {item.pricedCount}/{item.combinationCount} priced
-            </small>
-          </button>
-        ))}
-      </div>
-
       <section className="cost-panel">
         <div className="cost-toolbar">
           <div className="cost-column-filters">
