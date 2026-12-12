@@ -77,6 +77,13 @@ const INSTANCE_TYPES: { value: InstanceType; label: string; description: string 
   { value: "ultra", label: "Ultra (84GB)", description: "Higher tier option" },
 ];
 
+const ESTIMATE_BASIS_LABELS: Record<string, string> = {
+  EXACT_HISTORICAL_AVERAGE: "exact settings",
+  SAME_DURATION_RESOLUTION_HISTORICAL_MEDIAN: "same duration and resolution",
+  SAME_RESOLUTION_HISTORICAL_MEDIAN: "same resolution",
+  SAME_DURATION_HISTORICAL_MEDIAN: "same duration",
+};
+
 const MAX_ATTACHMENTS = 4;
 const MAX_PROMPT_LENGTH = 32000;
 const MINIMAX_H3_REFERENCE_INPUTS = [
@@ -1123,7 +1130,7 @@ export function GenerationComposerPage({
                       <span>
                         {estimate.sampleCount} comparable generation{estimate.sampleCount === 1 ? "" : "s"}
                         {" · "}
-                        {estimate.basis === "EXACT_HISTORICAL_AVERAGE" ? "exact settings" : "workflow and tier"}
+                        {ESTIMATE_BASIS_LABELS[estimate.basis] ?? "workflow and tier"}
                       </span>
                     )}
                   </>

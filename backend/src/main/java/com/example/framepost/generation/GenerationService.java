@@ -162,6 +162,17 @@ public class GenerationService {
             return estimate(workflowKey, tier, exact, "EXACT_HISTORICAL_AVERAGE",
                     "Based on exact comparable generations.");
         }
+        // Relax the match one step at a time; aspect ratio affects cost least, so it is dropped first.
+        for (RelaxedMatch match : RELAXED_MATCHES) {
+            List<BigDecimal> matched = candidates.stream()
+                    .filter(generation -> match.matches(generation.inputs(), inputs))
+                    .map(GenerationService::amount)
+                    .filter(Objects::nonNull)
+                    .toList();
+            if (!matched.isEmpty()) {
+                return estimate(workflowKey, tier, matched, match.basis(), match.message());
+            }
+        }
         List<BigDecimal> tierAverage = candidates.stream()
                 .map(GenerationService::amount)
                 .filter(Objects::nonNull)
@@ -191,11 +202,41 @@ public class GenerationService {
     private static GenerationEstimate estimate(
             String workflowKey, String tier, List<BigDecimal> values, String basis, String message
     ) {
-        BigDecimal total = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal average = total.divide(BigDecimal.valueOf(values.size()), 6, RoundingMode.HALF_UP);
+        BigDecimal average = median(values);
         return new GenerationEstimate(workflowKey, tier, average, values.stream().min(BigDecimal::compareTo).orElseThrow(),
                 values.stream().max(BigDecimal::compareTo).orElseThrow(), values.size(), basis, message);
     }
+
+    /** The median resists outliers and stale prices better than the mean. */
+    private static BigDecimal median(List<BigDecimal> values) {
+        List<BigDecimal> sorted = values.stream().sorted().toList();
+        int middle = sorted.size() / 2;
+        if (sorted.size() % 2 == 1) {
+            return sorted.get(middle).setScale(6, RoundingMode.HALF_UP);
+        }
+        return sorted.get(middle - 1).add(sorted.get(middle))
+                .divide(BigDecimal.valueOf(2), 6, RoundingMode.HALF_UP);
+    }
+
+    private record RelaxedMatch(List<String> fields, String basis, String message) {
+        boolean matches(Map<String, String> generationInputs, Map<String, String> requested) {
+            return fields.stream().allMatch(field -> Objects.equals(
+                    value(generationInputs, field), value(requested, field)));
+        }
+
+        private static String value(Map<String, String> inputs, String field) {
+            String value = inputs == null ? null : inputs.get(field);
+            return value == null || value.isBlank() ? null : value;
+        }
+    }
+
+    private static final List<RelaxedMatch> RELAXED_MATCHES = List.of(
+            new RelaxedMatch(List.of("duration", "longestSide"), "SAME_DURATION_RESOLUTION_HISTORICAL_MEDIAN",
+                    "No exact match; based on the same duration and resolution."),
+            new RelaxedMatch(List.of("longestSide"), "SAME_RESOLUTION_HISTORICAL_MEDIAN",
+                    "No exact match; based on the same resolution."),
+            new RelaxedMatch(List.of("duration"), "SAME_DURATION_HISTORICAL_MEDIAN",
+                    "No exact match; based on the same duration."));
 
     private static BigDecimal amount(ContentGeneration generation) {
         if (generation.providerMetadata() == null || generation.providerMetadata().usage() == null) {

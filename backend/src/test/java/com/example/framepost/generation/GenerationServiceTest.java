@@ -199,6 +199,24 @@ class GenerationServiceTest {
     }
 
     @Test
+    void relaxesMatchAndUsesMedianWhenNoExactHistory() {
+        ContentGeneration low = runningHubGeneration("low", "0.100", "9:16");
+        ContentGeneration mid = runningHubGeneration("mid", "0.110", "1:1");
+        ContentGeneration outlier = runningHubGeneration("outlier", "0.900", "16:9");
+        ContentGeneration otherDuration = runningHubGeneration("other", "0.010", "2:3", "3");
+        when(store.queryGenerationsForEstimate("owner", "page-1", "minimax-h3-ff-image-to-video"))
+                .thenReturn(List.of(low, mid, outlier, otherDuration));
+
+        GenerationService.GenerationEstimate estimate = service.estimateRunningHub(
+                owner, "page-1", "minimax-h3-ff-image-to-video", "default",
+                Map.of("duration", "10", "longestSide", "1920", "aspectRatio", "keep"));
+
+        assertThat(estimate.basis()).isEqualTo("SAME_DURATION_RESOLUTION_HISTORICAL_MEDIAN");
+        assertThat(estimate.estimatedUsd()).isEqualByComparingTo("0.110");
+        assertThat(estimate.sampleCount()).isEqualTo(3);
+    }
+
+    @Test
     void prefersCatalogueOverRunningHubHistory() {
         CostCatalogEntryRepository catalogRepository = mock(CostCatalogEntryRepository.class);
         CostCatalogService catalog = new CostCatalogService(catalogRepository);
@@ -221,10 +239,20 @@ class GenerationServiceTest {
     }
 
     private static ContentGeneration runningHubGeneration(String id, String amount) {
+        return runningHubGeneration(id, amount, "9:16");
+    }
+
+    private static ContentGeneration runningHubGeneration(String id, String amount, String aspectRatio) {
+        return runningHubGeneration(id, amount, aspectRatio, "10");
+    }
+
+    private static ContentGeneration runningHubGeneration(
+            String id, String amount, String aspectRatio, String duration
+    ) {
         return new ContentGeneration(
                 id, "owner", "page-1", 2, ContentGeneration.Provider.RUNNINGHUB,
                 ContentGeneration.MediaType.VIDEO, "minimax-h3-ff-image-to-video",
-                Map.of("duration", "10", "longestSide", "1920", "aspectRatio", "9:16"),
+                Map.of("duration", duration, "longestSide", "1920", "aspectRatio", aspectRatio),
                 List.of(), List.of(),
                 new ContentGeneration.ProviderMetadata("task-" + id, "default",
                         new RunningHubUsage(amount, null, "641", null, Instant.now())),
