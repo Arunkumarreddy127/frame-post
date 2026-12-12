@@ -54,6 +54,7 @@ const COLUMN_DIMENSIONS: Record<string, string[]> = {
   "minimax-h3-single-image-reference": ["aspectRatio", "instanceType"],
   "qwen-image-2-1": ["aspectRatio", "instanceType"],
   "seedvr2-video-upscale": ["instanceType"],
+  "minimax-h3-best-action-turbo-ref2v": ["aspectRatio", "instanceType"],
 };
 
 function columnDimensionNames(catalog: CostCatalog) {
