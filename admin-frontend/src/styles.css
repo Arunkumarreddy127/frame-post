@@ -280,8 +280,18 @@ textarea { resize: vertical; line-height: 1.45; }
 .cost-panel { min-width: 0; padding: 1.25rem; border: 1px solid #d8dee4; border-radius: .5rem; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 4%); }
 .cost-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
 .cost-toolbar label { min-width: 9rem; }
-.cost-toolbar .toggle-label { min-width: 0; align-self: center; }
-.cost-column-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.cost-toolbar .toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  align-self: center;
+}
+.cost-toolbar .toggle-label input {
+  width: auto;
+  margin: 0;
+}
+.cost-column-filters { display: contents; }
 .cost-column-filters label { display: grid; min-width: 9rem; gap: .4rem; }
 .cost-column-filters select { min-width: 9rem; }
 .cost-note, .cost-summary { margin: .9rem 0 .5rem; font-size: .78rem; }
