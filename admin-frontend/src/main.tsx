@@ -2,7 +2,6 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
-  CheckCircle2,
   ChevronRight,
   Coins,
   FileCog,
@@ -196,16 +195,36 @@ function PageFrame({
   );
 }
 
-function HomePage({
-  definitions,
-  loadError,
-}: {
-  definitions: GenerationDefinition[];
-  loadError: string;
-}) {
-  const enabledCount = definitions.filter(
-    (definition) => definition.enabled,
-  ).length;
+type CostCatalogSummary = {
+  key: string;
+  combinationCount: number;
+  pricedCount: number;
+};
+
+function HomePage() {
+  const [catalogs, setCatalogs] = useState<CostCatalogSummary[]>([]);
+  const [catalogError, setCatalogError] = useState("");
+
+  useEffect(() => {
+    request<CostCatalogSummary[]>("/api/admin/cost-catalog/catalogs")
+      .then(setCatalogs)
+      .catch((requestError) =>
+        setCatalogError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Unable to load cost catalogues",
+        ),
+      );
+  }, []);
+
+  const totalCombinations = catalogs.reduce(
+    (sum, catalog) => sum + catalog.combinationCount,
+    0,
+  );
+  const totalPriced = catalogs.reduce(
+    (sum, catalog) => sum + catalog.pricedCount,
+    0,
+  );
   return (
     <section className="home-page">
       <div className="home-page-intro">
@@ -231,25 +250,22 @@ function HomePage({
             Open definitions <ArrowRight size={15} />
           </span>
         </button>
-        <div className="home-shortcut home-stat-card">
+        <button
+          className="home-shortcut"
+          onClick={() => goTo("/cost-catalog")}
+        >
           <span className="home-shortcut-icon">
-            <CheckCircle2 size={20} />
+            <Coins size={20} />
           </span>
-          <strong>
-            {loadError
-              ? "Unable to load definitions"
-              : `${enabledCount} active definition${enabledCount === 1 ? "" : "s"}`}
-          </strong>
+          <strong>Cost catalogue</strong>
           <span>
-            {loadError ||
-              "Currently enabled for the Framepost creation experience."}
+            {catalogError ||
+              `${totalPriced} of ${totalCombinations} price${totalCombinations === 1 ? "" : "s"} set across ${catalogs.length} catalogue${catalogs.length === 1 ? "" : "s"}.`}
           </span>
-          <span className="shortcut-meta">
-            {loadError
-              ? "Check your admin session and backend"
-              : `${definitions.length} total definition${definitions.length === 1 ? "" : "s"}`}
+          <span className="shortcut-action">
+            Open cost catalogue <ArrowRight size={15} />
           </span>
-        </div>
+        </button>
       </div>
     </section>
   );
@@ -263,28 +279,12 @@ function AuthenticatedApp({
   onLogout: () => void;
 }) {
   const [path, setPath] = useState(window.location.pathname);
-  const [definitions, setDefinitions] = useState<GenerationDefinition[]>([]);
-  const [definitionsError, setDefinitionsError] = useState("");
 
   useEffect(() => {
     const onPopState = () => setPath(window.location.pathname);
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-
-  useEffect(() => {
-    setDefinitionsError("");
-    request<GenerationDefinition[]>("/api/admin/generation-definitions")
-      .then(setDefinitions)
-      .catch((requestError) => {
-        setDefinitions([]);
-        setDefinitionsError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Unable to load definitions",
-        );
-      });
-  }, [path]);
 
   return (
     <PageFrame admin={admin} onLogout={onLogout} path={path}>
@@ -293,7 +293,7 @@ function AuthenticatedApp({
       ) : path.startsWith("/cost-catalog") ? (
         <CostCatalogPage />
       ) : (
-        <HomePage definitions={definitions} loadError={definitionsError} />
+        <HomePage />
       )}
     </PageFrame>
   );
