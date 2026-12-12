@@ -42,7 +42,7 @@ class AspectRatioDimensionsTransformTest {
 
     @Test
     void rejectsUnsupportedRatioAndNonPositiveSide() {
-        assertThrows(IllegalArgumentException.class, () -> apply("1344", "4:3", null));
+        assertThrows(IllegalArgumentException.class, () -> apply("1344", "5:7", null));
         assertThrows(IllegalArgumentException.class, () -> apply("0", "9:16", null));
     }
 

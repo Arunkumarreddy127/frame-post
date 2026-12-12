@@ -1,15 +1,4 @@
 {
-  "13": {
-    "inputs": {
-      "aspect_ratio": "9:16 (Portrait Widescreen)",
-      "megapixels": 1,
-      "multiple": 8
-    },
-    "class_type": "ResolutionSelector",
-    "_meta": {
-      "title": "分辨率选择器"
-    }
-  },
   "461": {
     "inputs": {
       "filename_prefix": "Qwen_image_2.1",
@@ -59,14 +48,8 @@
   },
   "459_456": {
     "inputs": {
-      "width": [
-        "13",
-        0
-      ],
-      "height": [
-        "13",
-        1
-      ],
+      "width": 1024,
+      "height": 1024,
       "batch_size": 1
     },
     "class_type": "EmptyLatentImage",

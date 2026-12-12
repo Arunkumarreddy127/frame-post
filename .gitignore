@@ -22,3 +22,6 @@ logs/
 .idea/
 .vscode/
 .DS_Store
+
+# Local converter instructions
+resources/generation_definition.txt

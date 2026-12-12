@@ -24,7 +24,8 @@ public class AspectRatioDimensionsTransform implements InputTransform {
     static final String KEEP = "keep";
 
     private static final Map<String, Double> RATIOS = Map.of(
-            "1:1", 1.0, "16:9", 16.0 / 9.0, "9:16", 9.0 / 16.0, "2:3", 2.0 / 3.0);
+            "1:1", 1.0, "16:9", 16.0 / 9.0, "9:16", 9.0 / 16.0, "2:3", 2.0 / 3.0, "3:2", 3.0 / 2.0,
+            "4:3", 4.0 / 3.0, "3:4", 3.0 / 4.0, "21:9", 21.0 / 9.0);
 
     @Override
     public String type() {
@@ -34,6 +35,11 @@ public class AspectRatioDimensionsTransform implements InputTransform {
     @Override
     public Set<String> roles() {
         return Set.of(ROLE_LONGEST_SIDE, ROLE_ASPECT_RATIO, ROLE_IMAGE);
+    }
+
+    @Override
+    public Set<String> requiredRoles() {
+        return Set.of(ROLE_LONGEST_SIDE, ROLE_ASPECT_RATIO);
     }
 
     @Override

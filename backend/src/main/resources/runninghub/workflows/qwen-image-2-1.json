@@ -11,92 +11,109 @@
             "type": "textarea",
             "label": "Prompt",
             "required": true,
-            "maxLength": 7000
+            "accept": null,
+            "maxBytes": null,
+            "maxLength": 7000,
+            "options": null,
+            "default": null,
+            "min": null,
+            "max": null
         },
         {
             "name": "negativePrompt",
             "type": "textarea",
             "label": "Negative prompt",
             "required": false,
-            "maxLength": 7000
+            "accept": null,
+            "maxBytes": null,
+            "maxLength": 7000,
+            "options": null,
+            "default": null,
+            "min": null,
+            "max": null
         },
         {
             "name": "aspectRatio",
             "type": "select",
             "label": "Aspect ratio",
-            "default": "9:16 (Portrait Widescreen)",
+            "required": false,
+            "accept": null,
+            "maxBytes": null,
+            "maxLength": null,
             "options": [
-                "1:1 (Square)",
-                "3:2 (Landscape)",
-                "2:3 (Portrait)",
-                "4:3 (Landscape)",
-                "3:4 (Portrait)",
-                "16:9 (Widescreen)",
-                "9:16 (Portrait Widescreen)",
-                "21:9 (Ultrawide)"
-            ]
+                "1:1",
+                "16:9",
+                "9:16"
+            ],
+            "default": null,
+            "min": null,
+            "max": null
         },
         {
-            "name": "megapixels",
-            "type": "number",
-            "label": "Megapixels",
-            "required": true,
-            "default": "1",
-            "min": 0.25,
-            "max": 4
-        },
-        {
-            "name": "steps",
-            "type": "number",
-            "label": "Steps",
-            "required": true,
-            "default": "25",
-            "min": 1,
-            "max": 100
-        },
-        {
-            "name": "cfg",
-            "type": "number",
-            "label": "CFG",
-            "required": true,
-            "default": "1",
-            "min": 0,
-            "max": 20
+            "name": "longestSide",
+            "type": "select",
+            "label": "Longest side (px)",
+            "required": false,
+            "accept": null,
+            "maxBytes": null,
+            "maxLength": null,
+            "options": [
+                "864",
+                "1024",
+                "1344",
+                "1536",
+                "1920",
+                "2560"
+            ],
+            "default": null,
+            "min": null,
+            "max": null
         }
     ],
     "nodeMappings": [
         {
-            "input": "aspectRatio",
-            "nodeId": "13",
-            "fieldName": "aspect_ratio"
-        },
-        {
-            "input": "megapixels",
-            "nodeId": "13",
-            "fieldName": "megapixels"
-        },
-        {
             "input": "prompt",
-            "nodeId": "459:452",
+            "nodeId": "459_452",
             "fieldName": "prompt"
         },
         {
             "input": "negativePrompt",
-            "nodeId": "459:452",
+            "nodeId": "459_452",
             "fieldName": "negative_prompt"
         },
         {
             "input": "steps",
-            "nodeId": "459:458",
+            "nodeId": "459_458",
             "fieldName": "steps"
         },
         {
             "input": "cfg",
-            "nodeId": "459:458",
+            "nodeId": "459_458",
             "fieldName": "cfg"
         }
     ],
-    "transforms": [],
+    "transforms": [
+        {
+            "type": "aspectRatioDimensions",
+            "inputs": {
+                "longestSide": "longestSide",
+                "aspectRatio": "aspectRatio"
+            },
+            "params": {
+                "step": "8"
+            },
+            "targets": {
+                "width": {
+                    "nodeId": "459_456",
+                    "fieldName": "width"
+                },
+                "height": {
+                    "nodeId": "459_456",
+                    "fieldName": "height"
+                }
+            }
+        }
+    ],
     "output": {
         "type": "image",
         "contentType": "image/png",

@@ -14,6 +14,11 @@ public interface InputTransform {
     /** Role names this transform reads from its definition's {@code inputs} map. */
     Set<String> roles();
 
+    /** Roles a definition must supply; defaults to all roles. */
+    default Set<String> requiredRoles() {
+        return roles();
+    }
+
     /** Output names this transform produces; each may be targeted by a node field. */
     Set<String> outputs();
 

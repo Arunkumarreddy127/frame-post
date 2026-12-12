@@ -186,8 +186,10 @@ public class WorkflowRegistry {
             InputTransform implementation = transformsByType.get(transform.type());
             require(implementation != null, where, "unknown transform " + transform.type());
             Map<String, String> roles = transform.inputs() == null ? Map.of() : transform.inputs();
-            require(roles.keySet().equals(implementation.roles()), where,
-                    "transform " + transform.type() + " needs roles " + implementation.roles());
+            require(roles.keySet().containsAll(implementation.requiredRoles())
+                            && implementation.roles().containsAll(roles.keySet()), where,
+                    "transform " + transform.type() + " needs roles " + implementation.requiredRoles()
+                            + " and allows only " + implementation.roles());
             for (String inputName : roles.values()) {
                 require(inputs.containsKey(inputName), where, "transform refers to unknown input " + inputName);
                 used.add(inputName);
