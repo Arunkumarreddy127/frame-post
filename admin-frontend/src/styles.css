@@ -557,3 +557,143 @@ textarea { resize: vertical; line-height: 1.45; }
 .cost-back-button svg {
   flex-shrink: 0;
 }
+
+.definitions-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.definitions-heading {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  justify-items: start;
+}
+
+.definitions-heading > div {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.definitions-heading .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 1rem;
+  margin: 0;
+  align-self: start;
+  margin-top: 1.75rem;
+}
+
+.definitions-list {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.definition-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem;
+  border: 1px solid #d8dee4;
+  border-radius: 0.5rem;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+}
+
+.definition-list-item:hover {
+  border-color: #1f6feb;
+  box-shadow: 0 3px 8px rgb(31 107 235 / 12%);
+  transform: translateY(-1px);
+}
+
+.definition-list-item:active {
+  transform: translateY(0);
+}
+
+.definition-list-item-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.definition-list-item-header svg {
+  color: #1f6feb;
+  flex-shrink: 0;
+}
+
+.definition-list-item-info {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.definition-list-item-info strong {
+  color: #1f2328;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.definition-list-item-info small {
+  color: #57606a;
+  font-size: 0.875rem;
+}
+
+.definition-list-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-left: 1rem;
+  flex-shrink: 0;
+}
+
+.definition-list-arrow {
+  color: #b6bcc3;
+  transition: color 0.2s ease;
+}
+
+.definition-list-item:hover .definition-list-arrow {
+  color: #1f6feb;
+}
+
+.definitions-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #1f2328;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.definitions-back-button:hover {
+  border-color: #1f6feb;
+  color: #1f6feb;
+  background: #f6f8fa;
+}
+
+.definitions-back-button svg {
+  flex-shrink: 0;
+}
+
+.definition-panel {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #d8dee4;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+}
+
