@@ -12,6 +12,7 @@ public final class CostCatalogRegistry {
     private static final List<String> MINIMAX_DURATIONS = List.of("3", "4", "5", "6", "7", "8", "10", "12", "15");
     private static final List<String> MINIMAX_LONGEST_SIDES = List.of("864", "1024", "1344", "1536", "1920", "2560");
     private static final List<String> MINIMAX_ASPECT_RATIOS = List.of("keep", "1:1", "16:9", "9:16", "2:3");
+    private static final List<String> SEEDVR2_RESOLUTIONS = List.of("1080", "1440", "2160");
 
     private static final List<CostCatalogDefinition> DEFINITIONS = List.of(
             new CostCatalogDefinition(
@@ -30,6 +31,12 @@ public final class CostCatalogRegistry {
                             new Dimension("instanceType", "GPU tier", MINIMAX_TIERS),
                             new Dimension("longestSide", "Longest side (px)", MINIMAX_LONGEST_SIDES),
                             new Dimension("aspectRatio", "Aspect ratio", List.of("1:1", "16:9", "9:16"))),
+                    false),
+            new CostCatalogDefinition(
+                    "seedvr2-video-upscale", "SeedVR2 - Video Upscale", "RUNNINGHUB", "VIDEO",
+                    List.of(
+                            new Dimension("instanceType", "GPU tier", MINIMAX_TIERS),
+                            new Dimension("resolution", "Target resolution (px)", SEEDVR2_RESOLUTIONS)),
                     false));
 
     private CostCatalogRegistry() {

@@ -67,6 +67,18 @@ class CostCatalogServiceTest {
     }
 
     @Test
+    void seedVr2CatalogueUsesSupportedComputeTiersAndResolutions() {
+        CostCatalogDefinition definition = CostCatalogRegistry.find("seedvr2-video-upscale").orElseThrow();
+
+        assertThat(definition.provider()).isEqualTo("RUNNINGHUB");
+        assertThat(definition.generationType()).isEqualTo("VIDEO");
+        assertThat(definition.combinationCount()).isEqualTo(9);
+        assertThat(CostCatalogService.resolve(definition,
+                Map.of("instanceType", "default", "resolution", "2160")))
+                .containsEntry("resolution", "2160");
+    }
+
+    @Test
     void invalidBatchWritesNothing() {
         when(repository.findByCatalogKey(GPT_KEY)).thenReturn(List.of());
         SaveRequest request = new SaveRequest(List.of(
