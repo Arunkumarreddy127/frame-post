@@ -23,7 +23,14 @@ public final class CostCatalogRegistry {
                             new Dimension("hasAttachment", "Reference image", List.of("false", "true"))),
                     true),
             videoCatalog("minimax-h3-ff-image-to-video", "Minimax H3 - FF Image to Video"),
-            videoCatalog("minimax-h3-single-image-reference", "Minimax H3 - Single Image Reference"));
+            videoCatalog("minimax-h3-single-image-reference", "Minimax H3 - Single Image Reference"),
+            new CostCatalogDefinition(
+                    "qwen-image-2-1", "Qwen Image 2.1", "RUNNINGHUB", "IMAGE",
+                    List.of(
+                            new Dimension("instanceType", "GPU tier", MINIMAX_TIERS),
+                            new Dimension("longestSide", "Longest side (px)", MINIMAX_LONGEST_SIDES),
+                            new Dimension("aspectRatio", "Aspect ratio", List.of("1:1", "16:9", "9:16"))),
+                    false));
 
     private CostCatalogRegistry() {
     }

@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Coins, Save, Undo2, CheckCircle2, AlertCircle, ChevronRight, ArrowLeft } from "lucide-react";
+import {
+  Coins,
+  Save,
+  Undo2,
+  CheckCircle2,
+  AlertCircle,
+  ChevronRight,
+  ArrowLeft,
+} from "lucide-react";
 import { errorMessage, request } from "./api";
 
 type CostDimension = { name: string; label: string; values: string[] };
@@ -44,10 +52,14 @@ const COLUMN_DIMENSIONS: Record<string, string[]> = {
   "gpt-image": ["hasAttachment"],
   "minimax-h3-ff-image-to-video": ["aspectRatio", "instanceType"],
   "minimax-h3-single-image-reference": ["aspectRatio", "instanceType"],
+  "qwen-image-2-1": ["aspectRatio", "instanceType"],
 };
 
 function columnDimensionNames(catalog: CostCatalog) {
-  return COLUMN_DIMENSIONS[catalog.key] ?? catalog.dimensions.slice(-2).map((dimension) => dimension.name);
+  return (
+    COLUMN_DIMENSIONS[catalog.key] ??
+    catalog.dimensions.slice(-2).map((dimension) => dimension.name)
+  );
 }
 
 /** Display labels for raw stored values; the stored value is still sent to the API. */
@@ -62,7 +74,9 @@ function valueLabel(dimensionName: string, value: string) {
 
 /** Same `name=value|…` key the backend stores, built in definition order. */
 function keyOf(dimensions: CostDimension[], values: Record<string, string>) {
-  return dimensions.map((dimension) => `${dimension.name}=${values[dimension.name]}`).join("|");
+  return dimensions
+    .map((dimension) => `${dimension.name}=${values[dimension.name]}`)
+    .join("|");
 }
 
 function combinationsOf(dimensions: CostDimension[]): Record<string, string>[] {
@@ -94,7 +108,9 @@ export function CostCatalogPage() {
   const catalog = catalogs.find((item) => item.key === selectedKey);
 
   async function reloadCatalogs() {
-    setCatalogs(await request<CostCatalog[]>("/api/admin/cost-catalog/catalogs"));
+    setCatalogs(
+      await request<CostCatalog[]>("/api/admin/cost-catalog/catalogs"),
+    );
   }
 
   async function loadEntries(key: string) {
@@ -107,7 +123,9 @@ export function CostCatalogPage() {
 
   useEffect(() => {
     reloadCatalogs()
-      .catch((caught: unknown) => setError(errorMessage(caught, "Unable to load cost catalogues")))
+      .catch((caught: unknown) =>
+        setError(errorMessage(caught, "Unable to load cost catalogues")),
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -136,13 +154,18 @@ export function CostCatalogPage() {
     });
   }, [catalog, savedByKey]);
 
-  const amountOf = (row: CostRow) => drafts[row.key]?.amount ?? row.entry?.amountUsd ?? "";
-  const accuracyOf = (row: CostRow) => drafts[row.key]?.accuracy ?? row.entry?.priceAccuracy ?? "ESTIMATE";
+  const amountOf = (row: CostRow) =>
+    drafts[row.key]?.amount ?? row.entry?.amountUsd ?? "";
+  const accuracyOf = (row: CostRow) =>
+    drafts[row.key]?.accuracy ?? row.entry?.priceAccuracy ?? "ESTIMATE";
   const isDirty = (row: CostRow) => {
     const draft = drafts[row.key];
     if (!draft) return false;
-    return draft.amount.trim() !== (row.entry?.amountUsd ?? "") || draft.accuracy !== (row.entry?.priceAccuracy ?? "ESTIMATE");
-  }
+    return (
+      draft.amount.trim() !== (row.entry?.amountUsd ?? "") ||
+      draft.accuracy !== (row.entry?.priceAccuracy ?? "ESTIMATE")
+    );
+  };
 
   const dirtyRows = rows.filter(isDirty);
   const invalidRows = dirtyRows.filter((row) => {
@@ -151,12 +174,23 @@ export function CostCatalogPage() {
   });
 
   const columnNames = catalog ? columnDimensionNames(catalog) : [];
-  const rowDimensions = (catalog?.dimensions ?? []).filter((d) => !columnNames.includes(d.name));
+  const rowDimensions = (catalog?.dimensions ?? []).filter(
+    (d) => !columnNames.includes(d.name),
+  );
   const columnDimensions = columnNames
-    .map((name) => catalog?.dimensions.find((dimension) => dimension.name === name))
+    .map((name) =>
+      catalog?.dimensions.find((dimension) => dimension.name === name),
+    )
     .filter((dimension): dimension is CostDimension => Boolean(dimension));
-  const matchesFilters = (dimensions: CostDimension[], values: Record<string, string>) =>
-    dimensions.every((dimension) => !filters[dimension.name] || values[dimension.name] === filters[dimension.name]);
+  const matchesFilters = (
+    dimensions: CostDimension[],
+    values: Record<string, string>,
+  ) =>
+    dimensions.every(
+      (dimension) =>
+        !filters[dimension.name] ||
+        values[dimension.name] === filters[dimension.name],
+    );
 
   const rowByKey = new Map(rows.map((row) => [row.key, row]));
   const cellFor = (values: Record<string, string>) =>
@@ -172,17 +206,32 @@ export function CostCatalogPage() {
       values,
       cells: visibleColumns.map((column) => cellFor({ ...values, ...column })),
     }))
-    .filter((line) => !onlyUnpriced || line.cells.some((cell) => cell && amountOf(cell) === ""));
+    .filter(
+      (line) =>
+        !onlyUnpriced ||
+        line.cells.some((cell) => cell && amountOf(cell) === ""),
+    );
   const visibleCellCount = gridLines.length * visibleColumns.length;
 
   /** Column-group headers for one level; consecutive columns sharing a prefix are merged. */
   function headerGroups(level: number) {
     const groups: { key: string; label: string; span: number }[] = [];
     visibleColumns.forEach((column) => {
-      const key = columnDimensions.slice(0, level + 1).map((d) => column[d.name]).join("|");
+      const key = columnDimensions
+        .slice(0, level + 1)
+        .map((d) => column[d.name])
+        .join("|");
       const last = groups[groups.length - 1];
       if (last && last.key === key) last.span += 1;
-      else groups.push({ key, label: valueLabel(columnDimensions[level].name, column[columnDimensions[level].name]), span: 1 });
+      else
+        groups.push({
+          key,
+          label: valueLabel(
+            columnDimensions[level].name,
+            column[columnDimensions[level].name],
+          ),
+          span: 1,
+        });
     });
     return groups;
   }
@@ -190,7 +239,10 @@ export function CostCatalogPage() {
   function updateAmount(row: CostRow, value: string) {
     setDrafts((current) => ({
       ...current,
-      [row.key]: { amount: value, accuracy: current[row.key]?.accuracy ?? accuracyOf(row) },
+      [row.key]: {
+        amount: value,
+        accuracy: current[row.key]?.accuracy ?? accuracyOf(row),
+      },
     }));
     setMessage("");
     setError("");
@@ -226,7 +278,9 @@ export function CostCatalogPage() {
       );
       setEntries(saved);
       setDrafts({});
-      setMessage(`Saved ${payload.length} price change${payload.length === 1 ? "" : "s"}.`);
+      setMessage(
+        `Saved ${payload.length} price change${payload.length === 1 ? "" : "s"}.`,
+      );
       await reloadCatalogs();
     } catch (caught: unknown) {
       setError(errorMessage(caught, "Unable to save prices"));
@@ -270,7 +324,9 @@ export function CostCatalogPage() {
                   <Coins size={18} />
                   <div className="cost-list-item-info">
                     <strong>{item.label}</strong>
-                    <small className="muted">{item.provider} • {item.generationType}</small>
+                    <small className="muted">
+                      {item.provider} • {item.generationType}
+                    </small>
                   </div>
                 </div>
                 <div className="cost-list-item-meta">
@@ -290,13 +346,18 @@ export function CostCatalogPage() {
   return (
     <section className="cost-page">
       <div className="cost-heading">
-        <button className="cost-back-button" onClick={() => setSelectedKey(null)}>
+        <button
+          className="cost-back-button"
+          onClick={() => setSelectedKey(null)}
+        >
           <ArrowLeft size={18} /> All workflows
         </button>
         <p className="eyebrow">COST CATALOGUE</p>
         <h1 className="app-page-title">{catalog.label}</h1>
         <p className="app-page-description">
-          Set the USD price for each combination. Mark prices as <strong>✓ Accurate</strong> (verified) or <strong>~ Estimate</strong> (pending verification).
+          Set the USD price for each combination. Mark prices as{" "}
+          <strong>✓ Accurate</strong> (verified) or <strong>~ Estimate</strong>{" "}
+          (pending verification).
         </p>
       </div>
       <section className="cost-panel">
@@ -308,7 +369,10 @@ export function CostCatalogPage() {
                 <select
                   value={filters[dimension.name] ?? ""}
                   onChange={(event) =>
-                    setFilters((current) => ({ ...current, [dimension.name]: event.target.value }))
+                    setFilters((current) => ({
+                      ...current,
+                      [dimension.name]: event.target.value,
+                    }))
                   }
                 >
                   <option value="">All</option>
@@ -333,13 +397,15 @@ export function CostCatalogPage() {
 
         {catalog.countMultiplier && (
           <p className="muted cost-note">
-            Prices are per image. Estimates are multiplied by the image count (1–4).
+            Prices are per image. Estimates are multiplied by the image count
+            (1–4).
           </p>
         )}
 
         <p className="cost-summary" role="status">
-          {gridLines.length} rows × {visibleColumns.length} columns ({visibleCellCount} prices shown) ·{" "}
-          {catalog.pricedCount} of {catalog.combinationCount} priced · {dirtyRows.length} unsaved
+          {gridLines.length} rows × {visibleColumns.length} columns (
+          {visibleCellCount} prices shown) · {catalog.pricedCount} of{" "}
+          {catalog.combinationCount} priced · {dirtyRows.length} unsaved
         </p>
 
         <div className="cost-table-wrap">
@@ -363,7 +429,10 @@ export function CostCatalogPage() {
                               value={filters[rowDimension.name] ?? ""}
                               aria-label={`Filter ${rowDimension.label}`}
                               onChange={(event) =>
-                                setFilters((current) => ({ ...current, [rowDimension.name]: event.target.value }))
+                                setFilters((current) => ({
+                                  ...current,
+                                  [rowDimension.name]: event.target.value,
+                                }))
                               }
                             >
                               <option value="">All</option>
@@ -408,13 +477,20 @@ export function CostCatalogPage() {
                     const value = amountOf(cell);
                     const accuracy = accuracyOf(cell);
                     const dirty = isDirty(cell);
-                    const invalid = dirty && value.trim() !== "" && !AMOUNT_PATTERN.test(value.trim());
+                    const invalid =
+                      dirty &&
+                      value.trim() !== "" &&
+                      !AMOUNT_PATTERN.test(value.trim());
                     const title = cell.entry
                       ? `Updated by ${cell.entry.updatedBy ?? "unknown"} · ${formatTimestamp(cell.entry.updatedAt)}`
                       : "Not priced (TBD)";
 
                     const isEmpty = value.trim() === "";
-                    const borderClass = isEmpty ? "empty" : (accuracy === "ACCURATE" ? "accurate" : "estimate");
+                    const borderClass = isEmpty
+                      ? "empty"
+                      : accuracy === "ACCURATE"
+                        ? "accurate"
+                        : "estimate";
 
                     return (
                       <td
@@ -429,21 +505,40 @@ export function CostCatalogPage() {
                             placeholder="TBD"
                             aria-label={`Price for ${cell.key}`}
                             value={value}
-                            onChange={(event) => updateAmount(cell, event.target.value)}
+                            onChange={(event) =>
+                              updateAmount(cell, event.target.value)
+                            }
                           />
                           <button
                             type="button"
                             className={`accuracy-toggle ${isEmpty ? "accuracy-toggle-empty" : `accuracy-toggle-${accuracy.toLowerCase()}`}`}
-                            onClick={() => updateAccuracy(cell, accuracy === "ACCURATE" ? "ESTIMATE" : "ACCURATE")}
+                            onClick={() =>
+                              updateAccuracy(
+                                cell,
+                                accuracy === "ACCURATE"
+                                  ? "ESTIMATE"
+                                  : "ACCURATE",
+                              )
+                            }
                             disabled={isEmpty}
                             aria-label={`Toggle accuracy for ${cell.key}: currently ${accuracy}`}
-                            title={isEmpty ? "Enter a price first" : `Click to toggle between Accurate and Estimate`}
+                            title={
+                              isEmpty
+                                ? "Enter a price first"
+                                : `Click to toggle between Accurate and Estimate`
+                            }
                           >
                             <span className="toggle-icon">
-                              {accuracy === "ACCURATE" ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
+                              {accuracy === "ACCURATE" ? (
+                                <CheckCircle2 size={14} />
+                              ) : (
+                                <AlertCircle size={14} />
+                              )}
                             </span>
                             <span className="toggle-label">
-                              {accuracy === "ACCURATE" ? "✓ Accurate" : "~ Estimate"}
+                              {accuracy === "ACCURATE"
+                                ? "✓ Accurate"
+                                : "~ Estimate"}
                             </span>
                           </button>
                         </div>
@@ -460,7 +555,8 @@ export function CostCatalogPage() {
           <div>
             {invalidRows.length > 0 && (
               <p className="error">
-                Enter a non-negative amount with up to 6 decimal places (or leave blank to clear).
+                Enter a non-negative amount with up to 6 decimal places (or
+                leave blank to clear).
               </p>
             )}
             {message && <p className="success">{message}</p>}
@@ -477,10 +573,14 @@ export function CostCatalogPage() {
             <button
               className="primary"
               onClick={() => void save()}
-              disabled={dirtyRows.length === 0 || invalidRows.length > 0 || busy}
+              disabled={
+                dirtyRows.length === 0 || invalidRows.length > 0 || busy
+              }
             >
               <Save size={15} />
-              {busy ? "Saving..." : `Save ${dirtyRows.length} change${dirtyRows.length === 1 ? "" : "s"}`}
+              {busy
+                ? "Saving..."
+                : `Save ${dirtyRows.length} change${dirtyRows.length === 1 ? "" : "s"}`}
             </button>
           </div>
         </div>
