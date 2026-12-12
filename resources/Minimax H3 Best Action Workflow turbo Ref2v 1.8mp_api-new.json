@@ -160,19 +160,6 @@
       "ver": "0.30.1"
     }
   },
-  "252": {
-    "inputs": {
-      "aspect_ratio": "16:9 (Widescreen)",
-      "megapixels": 1.8,
-      "multiple": 32
-    },
-    "class_type": "ResolutionSelector",
-    "_meta": {
-      "title": "Resolution (final MP; low-res stage = MP x 0.6²) · Prompt Mastery",
-      "cnr_id": "comfy-core",
-      "ver": "0.30.1"
-    }
-  },
   "253": {
     "inputs": {
       "samples": [
@@ -243,18 +230,18 @@
     },
     "class_type": "BasicScheduler",
     "_meta": {
-      "title": "Scheduler: 12 steps (8 low + 4 high) · Prompt Mastery",
+      "title": "Scheduler: 12 steps (8 low + 4 high) \u00b7 Prompt Mastery",
       "cnr_id": "comfy-core",
       "ver": "0.41.0"
     }
   },
   "263": {
     "inputs": {
-      "text": "subject_definitions:\n<Picture 1>: Background reference for the sunlit mid-level city side street. Retain its street layout, shopfronts, building shapes, perspective, and color atmosphere. It is an environment reference, not a required first frame.\n<Picture 2>: Character reference for the girl. Retain her face, hairstyle, outfit, body proportions, and shoulder bag consistently. If the sheet contains multiple views, use them as views of the same girl, not separate characters.\n<Picture 3>: Character reference for the ginger cat. Retain its orange coat, tabby markings, face, body proportions, and tail consistently. If the sheet contains multiple views, use them as views of the same cat.\n\nsummary: A 4-second, 16:9 cinematic anime-film shot at 24 fps. On the referenced warm, sunlit city side street, the ginger cat playfully dashes past and the girl notices and begins chasing it. One continuous wide shot, with natural, readable motion and a gentle camera follow.\n\nretention_analysis: Preserve the environment and perspective from <Picture 1>, and preserve the girl’s and cat’s distinct designs from <Picture 2> and <Picture 3>. Keep the girl and cat separate and recognizable; do not merge, duplicate, omit, or swap them. The background remains stable, with coherent scale, lighting, and contact shadows.\n\ndetailed_description: [Shot 1] One continuous 4-second wide shot on the street shown in <Picture 1>. The ginger cat from <Picture 3> darts from left to right across the foreground, tail raised, then briefly glances back while continuing to move. The girl from <Picture 2>, farther back near the shopfronts, notices the cat, smiles, and starts running after it. Her hair, clothes, and shoulder bag respond naturally to her movement. Gently track right with the cat and subtly pan to include the girl, keeping both readable in the frame. Warm afternoon light, soft shadows, detailed anime-film backgrounds, expressive but believable acting. End with the girl still in playful pursuit; she does not catch the cat.\n\noverall_soundscape: Soft city street ambience, light footsteps and cat pawsteps, with the girl giving a brief playful laugh. No dialogue.\n\nnon_diegetic_music: Gentle, playful cinematic instrumental music kept subtle beneath the scene.\n"
+      "text": "subject_definitions:\n<Picture 1>: Background reference for the sunlit mid-level city side street. Retain its street layout, shopfronts, building shapes, perspective, and color atmosphere. It is an environment reference, not a required first frame.\n<Picture 2>: Character reference for the girl. Retain her face, hairstyle, outfit, body proportions, and shoulder bag consistently. If the sheet contains multiple views, use them as views of the same girl, not separate characters.\n<Picture 3>: Character reference for the ginger cat. Retain its orange coat, tabby markings, face, body proportions, and tail consistently. If the sheet contains multiple views, use them as views of the same cat.\n\nsummary: A 4-second, 16:9 cinematic anime-film shot at 24 fps. On the referenced warm, sunlit city side street, the ginger cat playfully dashes past and the girl notices and begins chasing it. One continuous wide shot, with natural, readable motion and a gentle camera follow.\n\nretention_analysis: Preserve the environment and perspective from <Picture 1>, and preserve the girl\u2019s and cat\u2019s distinct designs from <Picture 2> and <Picture 3>. Keep the girl and cat separate and recognizable; do not merge, duplicate, omit, or swap them. The background remains stable, with coherent scale, lighting, and contact shadows.\n\ndetailed_description: [Shot 1] One continuous 4-second wide shot on the street shown in <Picture 1>. The ginger cat from <Picture 3> darts from left to right across the foreground, tail raised, then briefly glances back while continuing to move. The girl from <Picture 2>, farther back near the shopfronts, notices the cat, smiles, and starts running after it. Her hair, clothes, and shoulder bag respond naturally to her movement. Gently track right with the cat and subtly pan to include the girl, keeping both readable in the frame. Warm afternoon light, soft shadows, detailed anime-film backgrounds, expressive but believable acting. End with the girl still in playful pursuit; she does not catch the cat.\n\noverall_soundscape: Soft city street ambience, light footsteps and cat pawsteps, with the girl giving a brief playful laugh. No dialogue.\n\nnon_diegetic_music: Gentle, playful cinematic instrumental music kept subtle beneath the scene.\n"
     },
     "class_type": "Text",
     "_meta": {
-      "title": "PROMPT · Prompt Mastery workflow",
+      "title": "PROMPT \u00b7 Prompt Mastery workflow",
       "aux_id": "TFL-TFL/ComfyUI_Text_Translation",
       "ver": "495f9773dd3651a366ebac664fc4b0f301e9b1b3"
     }
@@ -265,14 +252,8 @@
         "263",
         0
       ],
-      "width": [
-        "252",
-        0
-      ],
-      "height": [
-        "252",
-        1
-      ],
+      "width": 1024,
+      "height": 1024,
       "length": [
         "250",
         1
@@ -437,7 +418,7 @@
     },
     "class_type": "LoraLoaderModelOnly",
     "_meta": {
-      "title": "Speed slider 4 · Prompt Mastery",
+      "title": "Speed slider 4 \u00b7 Prompt Mastery",
       "cnr_id": "comfy-core",
       "ver": "0.41.0"
     }
@@ -485,7 +466,7 @@
     },
     "class_type": "SelfLiftH3Sampler",
     "_meta": {
-      "title": "SelfLift sampler: 8 low-res + 4 high-res · Prompt Mastery settings",
+      "title": "SelfLift sampler: 8 low-res + 4 high-res \u00b7 Prompt Mastery settings",
       "cnr_id": "comfyui-workflow-encrypt",
       "ver": "1.0.0"
     }
@@ -503,7 +484,7 @@
     },
     "class_type": "H3SigmaRefiner",
     "_meta": {
-      "title": "H3 Sigma Refiner (+1 finishing step) · Prompt Mastery",
+      "title": "H3 Sigma Refiner (+1 finishing step) \u00b7 Prompt Mastery",
       "aux_id": "yichengup/ComfyUI-YCNodes-MiniMax-H3",
       "ver": "efbe83f69ffa97a251a575ce42edc7bf8005da0c"
     }
@@ -546,7 +527,7 @@
     },
     "class_type": "SaveVideo",
     "_meta": {
-      "title": "Save MP4 · Prompt Mastery",
+      "title": "Save MP4 \u00b7 Prompt Mastery",
       "cnr_id": "comfy-core",
       "ver": "0.41.0"
     }

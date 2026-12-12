@@ -10,15 +10,19 @@
       "name": "prompt",
       "type": "textarea",
       "label": "Prompt",
-      "required": true,
+      "required": false,
       "maxLength": 7000
     },
     {
       "name": "environmentReference",
       "type": "image",
       "label": "Reference image 1",
-      "required": true,
-      "accept": ["image/png", "image/jpeg", "image/webp"],
+      "required": false,
+      "accept": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
       "maxBytes": 20971520
     },
     {
@@ -26,7 +30,11 @@
       "type": "image",
       "label": "Reference image 2",
       "required": false,
-      "accept": ["image/png", "image/jpeg", "image/webp"],
+      "accept": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
       "maxBytes": 20971520
     },
     {
@@ -34,7 +42,11 @@
       "type": "image",
       "label": "Reference image 3",
       "required": false,
-      "accept": ["image/png", "image/jpeg", "image/webp"],
+      "accept": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
       "maxBytes": 20971520
     },
     {
@@ -42,7 +54,11 @@
       "type": "image",
       "label": "Reference image 4",
       "required": false,
-      "accept": ["image/png", "image/jpeg", "image/webp"],
+      "accept": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
       "maxBytes": 20971520
     },
     {
@@ -50,7 +66,11 @@
       "type": "image",
       "label": "Reference image 5",
       "required": false,
-      "accept": ["image/png", "image/jpeg", "image/webp"],
+      "accept": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
       "maxBytes": 20971520
     },
     {
@@ -58,7 +78,11 @@
       "type": "image",
       "label": "Reference image 6",
       "required": false,
-      "accept": ["image/png", "image/jpeg", "image/webp"],
+      "accept": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
       "maxBytes": 20971520
     },
     {
@@ -66,32 +90,51 @@
       "type": "select",
       "label": "Duration (seconds)",
       "default": "4",
-      "options": ["3", "4", "5", "6", "7", "8", "10", "12", "15"]
+      "options": [
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "10",
+        "12",
+        "15"
+      ]
+    },
+    {
+      "name": "longestSide",
+      "type": "select",
+      "label": "Longest side (px)",
+      "default": "1024",
+      "options": [
+        "512",
+        "768",
+        "1024",
+        "1216",
+        "1344",
+        "1536",
+        "1920",
+        "2048",
+        "2560"
+      ]
     },
     {
       "name": "aspectRatio",
       "type": "select",
       "label": "Aspect ratio",
-      "default": "16:9 (Widescreen)",
+      "default": "16:9",
       "options": [
-        "1:1 (Square)",
-        "3:2 (Landscape)",
-        "2:3 (Portrait)",
-        "4:3 (Landscape)",
-        "3:4 (Portrait)",
-        "16:9 (Widescreen)",
-        "9:16 (Portrait Widescreen)",
-        "21:9 (Ultrawide)"
+        "keep",
+        "1:1",
+        "3:2",
+        "2:3",
+        "4:3",
+        "3:4",
+        "16:9",
+        "9:16",
+        "21:9"
       ]
-    },
-    {
-      "name": "megapixels",
-      "type": "number",
-      "label": "Megapixels",
-      "required": true,
-      "default": "1.8",
-      "min": 0.25,
-      "max": 4
     },
     {
       "name": "seed",
@@ -148,25 +191,38 @@
       "fieldName": "value"
     },
     {
-      "input": "aspectRatio",
-      "nodeId": "252",
-      "fieldName": "aspect_ratio"
-    },
-    {
-      "input": "megapixels",
-      "nodeId": "252",
-      "fieldName": "megapixels"
-    },
-    {
       "input": "seed",
       "nodeId": "397",
       "fieldName": "seed"
     }
   ],
-  "transforms": [],
+  "transforms": [
+    {
+      "type": "aspectRatioDimensions",
+      "inputs": {
+        "longestSide": "longestSide",
+        "aspectRatio": "aspectRatio"
+      },
+      "params": {
+        "step": "32"
+      },
+      "targets": {
+        "width": {
+          "nodeId": "252",
+          "fieldName": "width"
+        },
+        "height": {
+          "nodeId": "252",
+          "fieldName": "height"
+        }
+      }
+    }
+  ],
   "output": {
     "type": "video",
     "contentType": "video/mp4",
-    "extensions": ["mp4"]
+    "extensions": [
+      "mp4"
+    ]
   }
 }
