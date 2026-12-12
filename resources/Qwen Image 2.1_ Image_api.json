@@ -16,8 +16,9 @@
       "format": "png",
       "format.bit_depth": "8-bit",
       "format.input_color_space": "sRGB",
+      "format.channels": "auto",
       "images": [
-        "459:457",
+        "459_457",
         0
       ]
     },
@@ -26,7 +27,7 @@
       "title": "保存图像（高级）"
     }
   },
-  "459:451": {
+  "459_451": {
     "inputs": {
       "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
       "weight_dtype": "default"
@@ -36,7 +37,7 @@
       "title": "UNET加载器"
     }
   },
-  "459:453": {
+  "459_453": {
     "inputs": {
       "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
       "type": "qwen_image",
@@ -47,7 +48,7 @@
       "title": "CLIP加载器"
     }
   },
-  "459:454": {
+  "459_454": {
     "inputs": {
       "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
     },
@@ -56,22 +57,7 @@
       "title": "VAE加载器"
     }
   },
-  "459:452": {
-    "inputs": {
-      "prompt": "A sweeping high aerial panorama over Berlin at night, viewed obliquely from above the city with a wide cinematic lens, in a vertical 9:16 composition. Keep the foreground open and unobstructed: a broad view across rooftops and city streets, with no nearby tower or megastructure framing the scene. In the middle ground, dense historic Berlin blocks surround the warmly illuminated Brandenburg Gate, the primary focal point, while colossal futuristic megastructures rise among them: immense supported towers, layered terraces, and skybridges that dwarf the surrounding buildings without hiding the Gate. The Fernsehturm stands farther back as a secondary landmark. The Spree River and its bridges curve through the city, while converging avenues, rail lines, and illuminated skybridges guide the eye toward the landmarks. In the distant background, several colossal air vehicles cruise above the skyline, clearly enormous against the city but secondary to the architecture. Cool violet-blue shadows balance amber windows and streetlights; reflections shimmer on the river and glass facades. Night haze softens distant districts while preserving clear architectural silhouettes and a patch of open sky. Realistic cinematic science-fiction concept art, intricate lived-in city detail, strong layered depth, immense scale, balanced composition, recognizable Berlin identity.",
-      "negative_prompt": "",
-      "resolution": 1024,
-      "clip": [
-        "459:453",
-        0
-      ]
-    },
-    "class_type": "TextEncodeQwenImage21",
-    "_meta": {
-      "title": "文本编码 Qwen Image 2.1"
-    }
-  },
-  "459:456": {
+  "459_456": {
     "inputs": {
       "width": [
         "13",
@@ -88,28 +74,43 @@
       "title": "空Latent"
     }
   },
-  "459:458": {
+  "459_452": {
     "inputs": {
-      "seed": 113336092892260,
+      "prompt": "A quiet Japanese neighborhood street at the end of a warm summer afternoon, designed as a cinematic anime background plate for a video. Wide 16:9 landscape composition at eye level, looking down a gently curving residential lane; keep the center of the street and lower foreground open, with no characters. Low houses, a small corner shop, a red vending machine, utility poles and overhead wires create a believable sense of place, while leafy trees cast soft shadows across the pavement. In the distance, the street leads toward hazy green hills beneath a pale blue sky. Golden natural light, subtle heat haze, delicate atmospheric depth, rich environmental detail, beautifully painted backgrounds, refined anime film art direction, soft edges and natural colors. No readable signs or lettering.\n",
+      "negative_prompt": "",
+      "resolution": 1024,
+      "clip": [
+        "459_453",
+        0
+      ]
+    },
+    "class_type": "TextEncodeQwenImage21",
+    "_meta": {
+      "title": "文本编码 Qwen Image 2.1"
+    }
+  },
+  "459_458": {
+    "inputs": {
+      "seed": 909704270258961,
       "steps": 25,
       "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "simple",
       "denoise": 1,
       "model": [
-        "459:451",
+        "459_451",
         0
       ],
       "positive": [
-        "459:452",
+        "459_452",
         0
       ],
       "negative": [
-        "459:452",
+        "459_452",
         1
       ],
       "latent_image": [
-        "459:456",
+        "459_456",
         0
       ]
     },
@@ -118,14 +119,14 @@
       "title": "K采样器"
     }
   },
-  "459:457": {
+  "459_457": {
     "inputs": {
       "samples": [
-        "459:458",
+        "459_458",
         0
       ],
       "vae": [
-        "459:454",
+        "459_454",
         0
       ]
     },
