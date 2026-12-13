@@ -317,6 +317,45 @@ a:hover {
   grid-template-columns: 11.5rem minmax(0, 1fr) clamp(22rem, 26vw, 27rem);
 }
 
+.app-body.no-sidebar {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-body.no-sidebar.has-chat {
+  grid-template-columns: minmax(0, 1fr) clamp(22rem, 26vw, 27rem);
+}
+
+.header-nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.header-nav-link {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.35rem;
+  color: #57606a;
+  font-size: 0.87rem;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.header-nav-link:hover {
+  background: #eaecf0;
+  color: #1f2328;
+}
+
+.header-nav-link.active {
+  background: rgb(31 111 235 / 8%);
+  color: #1f6feb;
+  font-weight: 600;
+}
+
 .app-main {
   min-width: 0;
   /* padding-bottom: 3rem; */
@@ -3828,6 +3867,10 @@ h2 {
 
   .app-body.has-chat {
     grid-template-columns: 11.5rem minmax(0, 1fr);
+  }
+
+  .app-body.no-sidebar.has-chat {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .app-chat {

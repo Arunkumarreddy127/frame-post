@@ -30,7 +30,10 @@ export function WorkspaceTabs() {
   const isPageFilesPage =
     useMatch({ path: "/pages/:pageId/files", end: true }) !== null;
   const isFilesPage = isGlobalFilesPage || isPageFilesPage;
-  const currentPageTabs = pageTabs.filter((tab) => tab.pageId === pageId);
+  // Global navigation lives in the header; only page-scoped tabs are shown.
+  const currentPageTabs = pageId
+    ? pageTabs.filter((tab) => tab.pageId === pageId)
+    : [];
   const entries = [
     ...currentPageTabs.map((tab) => ({
       token: `page:${tab.key}`,

@@ -1,6 +1,15 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { MessageSquare } from "lucide-react";
 import { UserInfo } from "./UserInfo";
+
+const navigation = [
+  { label: "Home", to: "/home" },
+  { label: "Files", to: "/files" },
+  { label: "Create", to: "/create" },
+  { label: "Library", to: "/library" },
+  { label: "Pages", to: "/pages" },
+  { label: "Productions", to: "/productions" },
+];
 
 type HeaderProps = {
   username: string;
@@ -22,6 +31,20 @@ export function Header({
       <div className="app-header-inner">
         <LinkBrand />
         <div className="app-header-main">
+          <nav className="header-nav" aria-label="Main navigation">
+            {navigation.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end
+                className={({ isActive }) =>
+                  isActive ? "header-nav-link active" : "header-nav-link"
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
           <div className="app-header-right">
             <UserInfo username={username} onLogout={onLogout} />
             {chatPanel && (

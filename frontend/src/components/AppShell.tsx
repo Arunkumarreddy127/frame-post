@@ -7,7 +7,6 @@ import {
 import { ChatPanel } from "./ChatPanel";
 import { Header } from "./Header";
 import { PageSidebar } from "./PageSidebar";
-import { Sidebar } from "./Sidebar";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { useFilesWorkspaceContext } from "./files/FilesWorkspaceProvider";
 import type { User } from "../types";
@@ -107,7 +106,7 @@ function RenderedAppShell({
         onLogout={onLogout}
       />
       <div
-        className={`app-body${showChat ? " has-chat" : ""}`}
+        className={`app-body${showChat ? " has-chat" : ""}${sidebar === "page" ? "" : " no-sidebar"}`}
       >
         {sidebar === "page" ? (
           <PageSidebar
@@ -117,9 +116,7 @@ function RenderedAppShell({
             pageNameLoading={pageNameLoading}
             filesExplorer={filesExplorer}
           />
-        ) : (
-          <Sidebar backTo={backTo} filesExplorer={filesExplorer} />
-        )}
+        ) : null}
         <main className="app-main">
           <div className="app-main-surface">
             <WorkspaceTabs />
