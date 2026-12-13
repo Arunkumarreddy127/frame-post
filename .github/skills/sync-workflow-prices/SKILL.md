@@ -42,13 +42,13 @@ Each page carries one line directly under the intro text of `## Pricing combinat
    python3 .github/skills/sync-workflow-prices/fetch_prices.py \
      --workflow-key <workflowKey> [--since <marker>] --group-by <dim1>,<dim2>
    ```
-   `--group-by` takes input names matching the table's priced dimensions. `groups[]` gives `count`, `average`, `min`, `max`, `instanceType` (generation tier) per combination; top-level `latestCreatedAt` is the new marker. Price = `providerMetadata.usage.consumeMoney` (USD); generations without it are counted in `unpricedSkipped` and ignored.
+   `--group-by` takes input names matching the table's priced dimensions. `groups[]` gives `count`, `average`, `min`, `max`, `prices` (every individual price), `instanceType` (generation tier) per combination; top-level `latestCreatedAt` is the new marker. Price = `providerMetadata.usage.consumeMoney` (USD); generations without it are counted in `unpricedSkipped` and ignored.
 3. **Merge** into table cells:
-   - Cell format: `$<avg> (<tier>)`, e.g. `$0.0091 (default)`; match any existing cell style on the page.
-   - First run: replace `TBD`. Incremental run: an existing price cannot be re-weighted unless its sample count is recorded, so include `n=<count>` in cells (e.g. `$0.0091 (default, n=9)`) and combine by weighted average on later runs; if an existing cell has no `n`, ask the user before overwriting it.
+   - Cell format: `$<avg> ($<p1>, $<p2>, ...) (<tier>, n=<count>)`, where the bracketed list is every individual price (`groups[].prices`, ascending, 3 decimals unless more are needed), e.g. `$0.108 ($0.106, $0.110) (default, n=2)`. With a single sample omit the list: `$0.018 (default, n=1)`.
+   - First run: replace `TBD`. Incremental run: parse the existing cell's price list (or `n` and average), append the new prices, and recompute the average; if an existing cell has no `n` or list, ask the user before overwriting it.
    - Cells with no data stay `TBD`; don't touch combinations absent from the data.
    - Observed inputs that map to no table cell (e.g. retired `megapixels`) are not forced in; mention them in the report.
-   - Multiple tiers for one combination: list each, e.g. `$0.0091 (default, n=9); $0.020 (plus, n=2)`.
+   - Multiple tiers for one combination: list each, e.g. `$0.108 ($0.106, $0.110) (default, n=2); $0.1525 ($0.149, $0.156) (plus, n=2)`.
 4. **Update Confluence**: call `getContentFormatGuide` (via `executeRead`) once, then `updateConfluenceContent` with the `snapshotToken`, changing only the table cells and the marker line (`dryRun` first if unsure). On `snapshot_stale`, re-read and reapply.
 5. **Report** briefly: workflowKey, marker used, generations scanned/priced/skipped, cells changed, new marker.
 
@@ -56,7 +56,7 @@ Each page carries one line directly under the intro text of `## Pricing combinat
 
 Run after Part 1 succeeds, or when the user asks to push Confluence prices into the catalogue. Only for workflowKeys in `CostCatalogRegistry.java` (currently `minimax-h3-ff-image-to-video`, `minimax-h3-best-action-turbo-ref2v`, `qwen-image-2-1`, `seedvr2-video-upscale`); otherwise stop and say there is no catalogue.
 
-1. Re-read the page's pricing table(s) (`getConfluenceContent`, html). Convert every populated cell (`$0.016 (default, n=1)`) into an entry: `amountUsd` = the number; cells that are `TBD`/empty are skipped; a cell listing several tiers yields one entry per tier.
+1. Re-read the page's pricing table(s) (`getConfluenceContent`, html). Convert every populated cell (`$0.016 (default, n=1)` or `$0.108 ($0.106, $0.110) (default, n=2)`) into an entry: `amountUsd` = the leading average (ignore the bracketed list); cells that are `TBD`/empty are skipped; a cell listing several tiers yields one entry per tier.
 2. Dimensions: take the catalogue's dimension names **in definition order** from `CostCatalogRegistry.java` (e.g. qwen: `instanceType`, `longestSide`, `aspectRatio`). Map row/column headers and the tier in the cell to those names; every value must be one of the registry's allowed values, otherwise skip it and report. Pages with several tables (e.g. per duration) must contribute the table's fixed dimension too.
 3. `priceAccuracy` is `ESTIMATE` (observed average); never set `ACCURATE`.
 4. Write `{"catalogKey": "<workflowKey>", "entries": [...]}` to a temp file outside the repo and **dry run first**:

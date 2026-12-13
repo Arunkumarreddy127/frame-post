@@ -110,6 +110,7 @@ def main():
                 "average": round(statistics.mean(i["consumeMoney"] for i in items), 6),
                 "min": min(i["consumeMoney"] for i in items),
                 "max": max(i["consumeMoney"] for i in items),
+                "prices": sorted(i["consumeMoney"] for i in items),
                 "latestCreatedAt": max(i["createdAt"] for i in items),
                 "generationIds": [i["id"] for i in items],
             }
