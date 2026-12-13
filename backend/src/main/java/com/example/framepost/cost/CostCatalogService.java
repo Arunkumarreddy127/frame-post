@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -233,5 +234,93 @@ public class CostCatalogService {
 
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    /**
+     * Progressive matching for Running Hub workflows. Returns priced catalogue entries matching the given
+     * inputs, falling back through increasingly relaxed criteria. Returns empty if no matches found.
+     * Uses same relaxation strategy as historical generation matching (duration + resolution → resolution → duration).
+     */
+    public List<CostCatalogEntry> estimateByProgressiveMatch(String catalogKey, Map<String, String> inputs) {
+        List<CostCatalogEntry> allEntries = repository.findByCatalogKey(catalogKey);
+        if (allEntries.isEmpty()) {
+            return List.of();
+        }
+
+        // Level 1: Exact match - all dimensions in entry must match request
+        List<CostCatalogEntry> exact = allEntries.stream()
+                .filter(entry -> entry.dimensions() != null && entry.dimensions().size() > 0 &&
+                        allDimensionsMatch(entry.dimensions(), inputs))
+                .toList();
+        if (!exact.isEmpty()) {
+            return List.of(exact.getFirst());
+        }
+
+        // Level 2: Duration + Resolution match
+        List<CostCatalogEntry> durationResolution = allEntries.stream()
+                .filter(entry -> hasDimensions(entry.dimensions(), List.of("duration", "longestSide")) &&
+                        dimensionMatches(entry.dimensions(), inputs, "duration") &&
+                        dimensionMatches(entry.dimensions(), inputs, "longestSide"))
+                .toList();
+        if (!durationResolution.isEmpty()) {
+            return List.of(durationResolution.getFirst());
+        }
+
+        // Level 3: Resolution only
+        List<CostCatalogEntry> resolutionOnly = allEntries.stream()
+                .filter(entry -> hasDimensions(entry.dimensions(), List.of("longestSide")) &&
+                        dimensionMatches(entry.dimensions(), inputs, "longestSide"))
+                .toList();
+        if (!resolutionOnly.isEmpty()) {
+            return List.of(resolutionOnly.getFirst());
+        }
+
+        // Level 4: Duration only
+        List<CostCatalogEntry> durationOnly = allEntries.stream()
+                .filter(entry -> hasDimensions(entry.dimensions(), List.of("duration")) &&
+                        dimensionMatches(entry.dimensions(), inputs, "duration"))
+                .toList();
+        if (!durationOnly.isEmpty()) {
+            return List.of(durationOnly.getFirst());
+        }
+
+        // Level 5: Any priced entry on this workflow
+        List<CostCatalogEntry> anyPriced = allEntries.stream()
+                .filter(entry -> entry.amountUsd() != null)
+                .toList();
+        if (!anyPriced.isEmpty()) {
+            return List.of(anyPriced.getFirst());
+        }
+
+        return List.of();
+    }
+
+    private static boolean allDimensionsMatch(Map<String, String> entryDimensions,
+            Map<String, String> requestInputs) {
+        for (String key : entryDimensions.keySet()) {
+            if (!dimensionMatches(entryDimensions, requestInputs, key)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasDimensions(Map<String, String> dimensions, List<String> requiredFields) {
+        for (String field : requiredFields) {
+            String value = dimensions == null ? null : dimensions.get(field);
+            if (value == null || value.isBlank()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean dimensionMatches(Map<String, String> entryDimensions,
+            Map<String, String> requestInputs, String dimension) {
+        String entryValue = entryDimensions == null ? null : entryDimensions.get(dimension);
+        String requestValue = requestInputs == null ? null : requestInputs.get(dimension);
+        String entryNormalized = entryValue == null || entryValue.isBlank() ? null : entryValue;
+        String requestNormalized = requestValue == null || requestValue.isBlank() ? null : requestValue;
+        return Objects.equals(entryNormalized, requestNormalized);
     }
 }

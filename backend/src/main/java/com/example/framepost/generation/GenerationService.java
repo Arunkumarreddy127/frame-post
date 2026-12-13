@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.auth.User;
+import com.example.framepost.cost.CostCatalogEntry;
 import com.example.framepost.cost.CostCatalogService;
 import com.example.framepost.cost.CostCatalogService.CatalogPrice;
 import com.example.framepost.generation.ContentGenerationStore.Cursor;
@@ -139,50 +140,93 @@ public class GenerationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "workflowKey is required");
         }
         String tier = instanceType == null || instanceType.isBlank() ? "default" : instanceType;
+
+        // Use cost_catalog_entries for all estimates
         if (costCatalog != null) {
-            Map<String, String> priced = new LinkedHashMap<>(inputs == null ? Map.of() : inputs);
-            priced.put("instanceType", tier);
-            Optional<BigDecimal> unit = costCatalog.unitPrice(workflowKey, priced);
-            if (unit.isPresent()) {
-                return new GenerationEstimate(workflowKey, tier, unit.get(), unit.get(), unit.get(), 0, "CATALOG",
-                        "Cost catalogue price for this exact configuration.");
+            GenerationEstimate catalogEstimate = estimateFromCatalog(workflowKey, tier, inputs);
+            if (catalogEstimate != null) {
+                return catalogEstimate;
             }
         }
-        List<ContentGeneration> candidates = store.queryGenerationsForEstimate(user.id(), pageId, workflowKey).stream()
-                .filter(generation -> generation.providerMetadata() != null)
-                .filter(generation -> tier.equals(defaultTier(generation.providerMetadata().instanceType())))
-                .filter(generation -> amount(generation) != null)
-                .toList();
-        List<BigDecimal> exact = candidates.stream()
-                .filter(generation -> comparableInputs(generation.inputs()).equals(comparableInputs(inputs)))
-                .map(GenerationService::amount)
-                .filter(Objects::nonNull)
-                .toList();
-        if (!exact.isEmpty()) {
-            return estimate(workflowKey, tier, exact, "EXACT_HISTORICAL_AVERAGE",
-                    "Based on exact comparable generations.");
-        }
-        // Relax the match one step at a time; aspect ratio affects cost least, so it is dropped first.
-        for (RelaxedMatch match : RELAXED_MATCHES) {
-            List<BigDecimal> matched = candidates.stream()
-                    .filter(generation -> match.matches(generation.inputs(), inputs))
-                    .map(GenerationService::amount)
-                    .filter(Objects::nonNull)
-                    .toList();
-            if (!matched.isEmpty()) {
-                return estimate(workflowKey, tier, matched, match.basis(), match.message());
-            }
-        }
-        List<BigDecimal> tierAverage = candidates.stream()
-                .map(GenerationService::amount)
-                .filter(Objects::nonNull)
-                .toList();
-        if (!tierAverage.isEmpty()) {
-            return estimate(workflowKey, tier, tierAverage, "WORKFLOW_TIER_HISTORICAL_AVERAGE",
-                    "No exact match; based on this workflow and compute tier.");
-        }
+
+        // No catalogue price available
         return new GenerationEstimate(workflowKey, tier, null, null, null, 0, "UNAVAILABLE",
-                "No completed comparable generations have a recorded USD cost.");
+                "No pricing configured in the cost catalogue for this workflow.");
+    }
+
+    /**
+     * Progressive matching on cost catalogue entries for a workflow. Returns null if no prices found,
+     * allowing fallback to historical data. Tries: exact → duration+resolution → resolution → duration → any.
+     */
+    private GenerationEstimate estimateFromCatalog(String workflowKey, String tier, Map<String, String> inputs) {
+        Map<String, String> inputsWithTier = new LinkedHashMap<>(inputs == null ? Map.of() : inputs);
+        inputsWithTier.put("instanceType", tier);
+
+        List<CostCatalogEntry> matched = costCatalog.estimateByProgressiveMatch(workflowKey, inputsWithTier);
+        if (matched.isEmpty()) {
+            return null; // No catalogue prices; fall back to historical
+        }
+
+        // Calculate median from matched catalogue prices
+        List<BigDecimal> amounts = matched.stream()
+                .map(CostCatalogEntry::amountUsd)
+                .filter(Objects::nonNull)
+                .toList();
+        if (amounts.isEmpty()) {
+            return null; // All entries unpriced; fall back to historical
+        }
+
+        // Determine basis based on what matched
+        String basis;
+        String message;
+        if (matched.size() == 1 && matched.getFirst().amountUsd() != null) {
+            CostCatalogEntry single = matched.getFirst();
+            if (comparableInputs(single.dimensions()).equals(comparableInputs(inputs))) {
+                basis = "CATALOG";
+                message = "Cost catalogue price for this exact configuration.";
+            } else {
+                basis = determineCatalogBasis(single.dimensions(), inputs);
+                message = determineCatalogMessage(basis);
+            }
+        } else {
+            basis = determineCatalogBasis(matched.getFirst().dimensions(), inputs);
+            message = determineCatalogMessage(basis);
+        }
+
+        // Calculate median, min, max
+        BigDecimal median = median(amounts);
+        BigDecimal min = amounts.stream().min(BigDecimal::compareTo).orElseThrow();
+        BigDecimal max = amounts.stream().max(BigDecimal::compareTo).orElseThrow();
+
+        return new GenerationEstimate(workflowKey, tier, median, min, max, matched.size(), basis, message);
+    }
+
+    private static String determineCatalogBasis(Map<String, String> entryDimensions, Map<String, String> inputs) {
+        if (comparableInputs(entryDimensions).equals(comparableInputs(inputs))) {
+            return "CATALOG";
+        } else if (hasDimension(entryDimensions, "duration") && hasDimension(entryDimensions, "longestSide")) {
+            return "CATALOG_SAME_DURATION_RESOLUTION";
+        } else if (hasDimension(entryDimensions, "longestSide")) {
+            return "CATALOG_SAME_RESOLUTION";
+        } else if (hasDimension(entryDimensions, "duration")) {
+            return "CATALOG_SAME_DURATION";
+        }
+        return "CATALOG";
+    }
+
+    private static String determineCatalogMessage(String basis) {
+        return switch (basis) {
+            case "CATALOG" -> "Cost catalogue price for this exact configuration.";
+            case "CATALOG_SAME_DURATION_RESOLUTION" -> "No exact match; based on the same duration and resolution (from catalogue).";
+            case "CATALOG_SAME_RESOLUTION" -> "No exact match; based on the same resolution (from catalogue).";
+            case "CATALOG_SAME_DURATION" -> "No exact match; based on the same duration (from catalogue).";
+            default -> "Cost catalogue price.";
+        };
+    }
+
+    private static boolean hasDimension(Map<String, String> dimensions, String key) {
+        String value = dimensions.get(key);
+        return value != null && !value.isBlank();
     }
 
     /** Estimate from the admin cost catalogue for workflows such as GPT image, which have no run history. */
@@ -199,15 +243,6 @@ public class GenerationService {
                 0, "CATALOG", message);
     }
 
-    private static GenerationEstimate estimate(
-            String workflowKey, String tier, List<BigDecimal> values, String basis, String message
-    ) {
-        BigDecimal average = median(values);
-        return new GenerationEstimate(workflowKey, tier, average, values.stream().min(BigDecimal::compareTo).orElseThrow(),
-                values.stream().max(BigDecimal::compareTo).orElseThrow(), values.size(), basis, message);
-    }
-
-    /** The median resists outliers and stale prices better than the mean. */
     private static BigDecimal median(List<BigDecimal> values) {
         List<BigDecimal> sorted = values.stream().sorted().toList();
         int middle = sorted.size() / 2;
@@ -216,45 +251,6 @@ public class GenerationService {
         }
         return sorted.get(middle - 1).add(sorted.get(middle))
                 .divide(BigDecimal.valueOf(2), 6, RoundingMode.HALF_UP);
-    }
-
-    private record RelaxedMatch(List<String> fields, String basis, String message) {
-        boolean matches(Map<String, String> generationInputs, Map<String, String> requested) {
-            return fields.stream().allMatch(field -> Objects.equals(
-                    value(generationInputs, field), value(requested, field)));
-        }
-
-        private static String value(Map<String, String> inputs, String field) {
-            String value = inputs == null ? null : inputs.get(field);
-            return value == null || value.isBlank() ? null : value;
-        }
-    }
-
-    private static final List<RelaxedMatch> RELAXED_MATCHES = List.of(
-            new RelaxedMatch(List.of("duration", "longestSide"), "SAME_DURATION_RESOLUTION_HISTORICAL_MEDIAN",
-                    "No exact match; based on the same duration and resolution."),
-            new RelaxedMatch(List.of("longestSide"), "SAME_RESOLUTION_HISTORICAL_MEDIAN",
-                    "No exact match; based on the same resolution."),
-            new RelaxedMatch(List.of("duration"), "SAME_DURATION_HISTORICAL_MEDIAN",
-                    "No exact match; based on the same duration."));
-
-    private static BigDecimal amount(ContentGeneration generation) {
-        if (generation.providerMetadata() == null || generation.providerMetadata().usage() == null) {
-            return null;
-        }
-        String raw = generation.providerMetadata().usage().consumeMoney();
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return new BigDecimal(raw);
-        } catch (NumberFormatException exception) {
-            return null;
-        }
-    }
-
-    private static String defaultTier(String tier) {
-        return tier == null || tier.isBlank() ? "default" : tier;
     }
 
     private static Map<String, String> comparableInputs(Map<String, String> inputs) {

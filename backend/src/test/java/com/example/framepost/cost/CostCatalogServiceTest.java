@@ -109,6 +109,66 @@ class CostCatalogServiceTest {
         verify(repository).saveAll(List.of());
     }
 
+    @Test
+    void progressiveMatchReturnsExactMatchFirst() {
+        String videoKey = "video-gen";
+        Map<String, String> exactParams = Map.of("duration", "60", "longestSide", "1920", "instanceType", "default");
+        CostCatalogEntry exact = entryWithDimensions(videoKey, "duration=60|longestSide=1920|instanceType=default", 
+                Map.of("duration", "60", "longestSide", "1920", "instanceType", "default"), "2.50");
+        CostCatalogEntry resolution = entryWithDimensions(videoKey, "longestSide=1920|instanceType=default", 
+                Map.of("longestSide", "1920", "instanceType", "default"), "2.00");
+        
+        when(repository.findByCatalogKey(videoKey)).thenReturn(List.of(exact, resolution));
+
+        List<CostCatalogEntry> matched = service.estimateByProgressiveMatch(videoKey, exactParams);
+
+        assertThat(matched).containsExactly(exact);
+    }
+
+    @Test
+    void progressiveMatchFallsBackToDurationResolution() {
+        String videoKey = "video-gen";
+        Map<String, String> requestParams = Map.of("duration", "60", "longestSide", "1920", "instanceType", "default", "prompt", "test");
+        CostCatalogEntry durationResolution = entryWithDimensions(videoKey, "duration=60|longestSide=1920|instanceType=default", 
+                Map.of("duration", "60", "longestSide", "1920", "instanceType", "default"), "2.50");
+        CostCatalogEntry resolution = entryWithDimensions(videoKey, "longestSide=1920|instanceType=default", 
+                Map.of("longestSide", "1920", "instanceType", "default"), "2.00");
+        
+        when(repository.findByCatalogKey(videoKey)).thenReturn(List.of(durationResolution, resolution));
+
+        List<CostCatalogEntry> matched = service.estimateByProgressiveMatch(videoKey, requestParams);
+
+        assertThat(matched).containsExactly(durationResolution);
+    }
+
+    @Test
+    void progressiveMatchFallsBackToResolutionOnly() {
+        String videoKey = "video-gen";
+        Map<String, String> requestParams = Map.of("duration", "30", "longestSide", "1920", "instanceType", "default");
+        CostCatalogEntry resolution = entryWithDimensions(videoKey, "longestSide=1920|instanceType=default", 
+                Map.of("longestSide", "1920", "instanceType", "default"), "2.00");
+        CostCatalogEntry other = entryWithDimensions(videoKey, "duration=60|instanceType=default", 
+                Map.of("duration", "60", "instanceType", "default"), "2.50");
+        
+        when(repository.findByCatalogKey(videoKey)).thenReturn(List.of(resolution, other));
+
+        List<CostCatalogEntry> matched = service.estimateByProgressiveMatch(videoKey, requestParams);
+
+        assertThat(matched).containsExactly(resolution);
+    }
+
+    @Test
+    void progressiveMatchReturnsEmptyWhenNoPricesFound() {
+        String videoKey = "video-gen";
+        Map<String, String> requestParams = Map.of("duration", "90", "longestSide", "2560", "instanceType", "default");
+        
+        when(repository.findByCatalogKey(videoKey)).thenReturn(List.of());
+
+        List<CostCatalogEntry> matched = service.estimateByProgressiveMatch(videoKey, requestParams);
+
+        assertThat(matched).isEmpty();
+    }
+
     private static Map<String, String> withParam(Map<String, String> params, String name, String value) {
         var copy = new java.util.HashMap<>(params);
         copy.put(name, value);
@@ -117,6 +177,12 @@ class CostCatalogServiceTest {
 
     private static CostCatalogEntry entry(String catalogKey, String dimensionsKey, String amount) {
         return new CostCatalogEntry(null, catalogKey, dimensionsKey, Map.of(),
+                new BigDecimal(amount), "admin", Instant.now(), CostCatalogEntry.PriceAccuracy.ESTIMATE);
+    }
+
+    private static CostCatalogEntry entryWithDimensions(String catalogKey, String dimensionsKey, 
+            Map<String, String> dimensions, String amount) {
+        return new CostCatalogEntry(null, catalogKey, dimensionsKey, dimensions,
                 new BigDecimal(amount), "admin", Instant.now(), CostCatalogEntry.PriceAccuracy.ESTIMATE);
     }
 }

@@ -182,41 +182,6 @@ class GenerationServiceTest {
     }
 
     @Test
-    void estimatesExactRunningHubHistoryInUsd() {
-        ContentGeneration first = runningHubGeneration("first", "0.160");
-        ContentGeneration second = runningHubGeneration("second", "0.157");
-        when(store.queryGenerationsForEstimate("owner", "page-1", "minimax-h3-ff-image-to-video"))
-                .thenReturn(List.of(first, second));
-
-        GenerationService.GenerationEstimate estimate = service.estimateRunningHub(
-                owner, "page-1", "minimax-h3-ff-image-to-video", "default",
-                Map.of("workflowKey", "minimax-h3-ff-image-to-video", "instanceType", "default",
-                        "duration", "10", "longestSide", "1920", "aspectRatio", "9:16"));
-
-        assertThat(estimate.estimatedUsd()).isEqualByComparingTo("0.1585");
-        assertThat(estimate.sampleCount()).isEqualTo(2);
-        assertThat(estimate.basis()).isEqualTo("EXACT_HISTORICAL_AVERAGE");
-    }
-
-    @Test
-    void relaxesMatchAndUsesMedianWhenNoExactHistory() {
-        ContentGeneration low = runningHubGeneration("low", "0.100", "9:16");
-        ContentGeneration mid = runningHubGeneration("mid", "0.110", "1:1");
-        ContentGeneration outlier = runningHubGeneration("outlier", "0.900", "16:9");
-        ContentGeneration otherDuration = runningHubGeneration("other", "0.010", "2:3", "3");
-        when(store.queryGenerationsForEstimate("owner", "page-1", "minimax-h3-ff-image-to-video"))
-                .thenReturn(List.of(low, mid, outlier, otherDuration));
-
-        GenerationService.GenerationEstimate estimate = service.estimateRunningHub(
-                owner, "page-1", "minimax-h3-ff-image-to-video", "default",
-                Map.of("duration", "10", "longestSide", "1920", "aspectRatio", "keep"));
-
-        assertThat(estimate.basis()).isEqualTo("SAME_DURATION_RESOLUTION_HISTORICAL_MEDIAN");
-        assertThat(estimate.estimatedUsd()).isEqualByComparingTo("0.110");
-        assertThat(estimate.sampleCount()).isEqualTo(3);
-    }
-
-    @Test
     void prefersCatalogueOverRunningHubHistory() {
         CostCatalogEntryRepository catalogRepository = mock(CostCatalogEntryRepository.class);
         CostCatalogService catalog = new CostCatalogService(catalogRepository);
@@ -225,10 +190,10 @@ class GenerationServiceTest {
                 mock(LibraryFileResolver.class), null, catalog);
         String key = "minimax-h3-ff-image-to-video";
         String combination = "instanceType=default|duration=10|longestSide=1920|aspectRatio=9:16";
-        when(catalogRepository.findByCatalogKeyAndDimensionsKey(key, combination)).thenReturn(Optional.of(
-                new CostCatalogEntry(null, key, combination, Map.of(), new BigDecimal("0.2000"), "admin", Instant.now(), CostCatalogEntry.PriceAccuracy.ACCURATE)));
-        when(store.queryGenerationsForEstimate("owner", "page-1", key)).thenReturn(List.of(
-                runningHubGeneration("first", "0.160")));
+        Map<String, String> dimensions = Map.of("instanceType", "default", "duration", "10", "longestSide", "1920", "aspectRatio", "9:16");
+        CostCatalogEntry entry = new CostCatalogEntry(null, key, combination, dimensions, new BigDecimal("0.2000"), "admin", Instant.now(), CostCatalogEntry.PriceAccuracy.ACCURATE);
+        
+        when(catalogRepository.findByCatalogKey(key)).thenReturn(List.of(entry));
 
         GenerationService.GenerationEstimate estimate = priced.estimateRunningHub(
                 owner, "page-1", key, "default",
