@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CreditCard, LogOut, ReceiptText, UserRound } from "lucide-react";
+import { getCreditBalance } from "../billingApi";
+import type { CreditBalance } from "../types";
 
 type UserInfoProps = {
   username: string;
@@ -34,7 +36,30 @@ export function UserInfo({
   onLogout,
 }: UserInfoProps) {
   const [open, setOpen] = useState(false);
+  const [balance, setBalance] = useState<CreditBalance | null>(null);
+  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [balanceError, setBalanceError] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setBalanceLoading(true);
+    setBalanceError("");
+    getCreditBalance()
+      .then((result) => {
+        if (!cancelled) setBalance(result);
+      })
+      .catch((caught: Error) => {
+        if (!cancelled) setBalanceError(caught.message);
+      })
+      .finally(() => {
+        if (!cancelled) setBalanceLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,6 +96,16 @@ export function UserInfo({
           <div className="user-menu-header">
             <strong>{username}</strong>
             {email && <span>{email}</span>}
+            <span aria-live="polite">
+              Credit balance:{" "}
+              {balanceLoading
+                ? "Loading…"
+                : balanceError
+                  ? `Unavailable: ${balanceError}`
+                  : balance
+                    ? `${balance.credits} credits`
+                    : "Unavailable"}
+            </span>
           </div>
           <Link
             className="user-menu-item"
