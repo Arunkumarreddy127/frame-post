@@ -45,7 +45,7 @@ class OpenAiImageClientTest {
             var request = new OpenAiImageClient.ImageRequest("m", "a cat", 1, "auto", null, "png", "auto", "auto");
             var input = new OpenAiImageClient.InputImage("image-1.png", "image/png", new byte[] {7, 8, 9});
 
-            List<byte[]> images = client.generate(request, List.of(input));
+            List<byte[]> images = client.generate(request, List.of(input)).images();
 
             assertEquals("/v1/images/edits", path.get());
             assertTrue(contentType.get().startsWith("multipart/form-data; boundary="));

@@ -12,6 +12,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import com.example.framepost.image.ImageGeneration;
 import com.example.framepost.image.ImageGenerationStatus;
+import com.example.framepost.image.ImageUsage;
 import com.example.framepost.runninghub.RunningHubGeneration;
 import com.example.framepost.runninghub.RunningHubGenerationStatus;
 import com.example.framepost.runninghub.RunningHubUsage;
@@ -26,9 +27,15 @@ public record ContentGeneration(
     public enum Provider { OPENAI, RUNNINGHUB }
     public enum MediaType { IMAGE, VIDEO }
     public enum Status { PROCESSING, COMPLETED, FAILED }
-    public record ProviderMetadata(String runningHubTaskId, String instanceType, RunningHubUsage usage) {
+    public record ProviderMetadata(
+            String runningHubTaskId, String instanceType, RunningHubUsage usage, ImageUsage openAiImageUsage
+    ) {
         public ProviderMetadata(String runningHubTaskId, String instanceType) {
-            this(runningHubTaskId, instanceType, null);
+            this(runningHubTaskId, instanceType, null, null);
+        }
+
+        public ProviderMetadata(String runningHubTaskId, String instanceType, RunningHubUsage usage) {
+            this(runningHubTaskId, instanceType, usage, null);
         }
     }
 
@@ -62,7 +69,8 @@ public record ContentGeneration(
         values.put("moderation", source.moderation());
         values.put("partialImages", source.partialImages());
         return new ContentGeneration(source.id(), source.userId(), source.pageId(), 2, Provider.OPENAI,
-                MediaType.IMAGE, null, values, inputIds, outputIds, null, Status.valueOf(source.status().name()),
+                MediaType.IMAGE, null, values, inputIds, outputIds,
+                source.usage() == null ? null : new ProviderMetadata(null, null, null, source.usage()), Status.valueOf(source.status().name()),
                 source.error(), source.createdAt(), source.parentGenerationId(), source.parentResultKey());
     }
 
@@ -85,7 +93,7 @@ public record ContentGeneration(
                 inputs.get("partialImages"), orderedInputs.stream().map(ContentInput::key).toList(),
                 orderedOutputs.stream().map(file -> new ImageGeneration.ImageResult(file.key())).toList(),
                 ImageGenerationStatus.valueOf(status.name()), error, createdAt, parentGenerationId, parentResultKey,
-                metadata);
+                metadata, providerMetadata == null ? null : providerMetadata.openAiImageUsage());
     }
 
     public static ContentGeneration fromRunningHub(RunningHubGeneration source, String outputType) {

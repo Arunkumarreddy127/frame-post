@@ -49,7 +49,7 @@ public class OpenAiImageClient {
         this.baseUrl = baseUrl;
     }
 
-    public List<byte[]> generate(ImageRequest request, List<InputImage> inputs) {
+    public ImageOutput generate(ImageRequest request, List<InputImage> inputs) {
         if (openAi.apiKey() == null || openAi.apiKey().isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
         }
@@ -90,7 +90,8 @@ public class OpenAiImageClient {
             }
             log.info("OpenAI image request completed: model={}, images={}, durationMs={}",
                     request.model(), images.size(), elapsedMillis(startNanos));
-            return images;
+            return new ImageOutput(images,
+                    ImageCostCalculator.fromResponse(request.model(), body.path("usage"), image.pricing()));
         } catch (IOException exception) {
             log.error("OpenAI image request failed: model={}, durationMs={}",
                     request.model(), elapsedMillis(startNanos), exception);
@@ -168,6 +169,9 @@ public class OpenAiImageClient {
             String background,
             String moderation
     ) {
+    }
+
+    public record ImageOutput(List<byte[]> images, ImageUsage usage) {
     }
 
     public record InputImage(String filename, String contentType, byte[] bytes) {

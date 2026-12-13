@@ -36,7 +36,7 @@ class ImageGenerationServiceTest {
 
     @Test
     void storesResultsInR2AndRecordsMetadata() {
-        when(client.generate(any(), any())).thenReturn(List.of(new byte[] {1}, new byte[] {2}));
+        when(client.generate(any(), any())).thenReturn(new OpenAiImageClient.ImageOutput(List.of(new byte[] {1}, new byte[] {2}), null));
         doNothing().when(storage).store(any(), any(), anyLong(), eq("image/png"));
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
 
@@ -53,7 +53,7 @@ class ImageGenerationServiceTest {
 
     @Test
     void sendsAttachmentsToOpenAiAsInputImages() {
-        when(client.generate(any(), any())).thenReturn(List.of(new byte[] {1}));
+        when(client.generate(any(), any())).thenReturn(new OpenAiImageClient.ImageOutput(List.of(new byte[] {1}), null));
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
         var attachment = new org.springframework.mock.web.MockMultipartFile(
                 "attachments", "ref.png", "image/png", new byte[] {9, 9});
@@ -69,7 +69,7 @@ class ImageGenerationServiceTest {
 
     @Test
     void usesLibraryFilesByReferenceWithoutStoringThem() {
-        when(client.generate(any(), any())).thenReturn(List.of(new byte[] {1}));
+        when(client.generate(any(), any())).thenReturn(new OpenAiImageClient.ImageOutput(List.of(new byte[] {1}), null));
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
         String key = "outputs/name-user-1/old/output-1.png";
         var file = new com.example.framepost.generation.LibraryFile(key, "output-1.png", "image/png",
@@ -93,7 +93,7 @@ class ImageGenerationServiceTest {
                 "png", "auto", "auto", "none", List.of(), List.of(new ImageGeneration.ImageResult("k/1.png")),
                 ImageGenerationStatus.COMPLETED, null, Instant.now(), null, null);
         when(repository.findByIdAndUserIdAndPageId("p1", "user-1", null)).thenReturn(java.util.Optional.of(parent));
-        when(client.generate(any(), any())).thenReturn(List.of(new byte[] {1}));
+        when(client.generate(any(), any())).thenReturn(new OpenAiImageClient.ImageOutput(List.of(new byte[] {1}), null));
         when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
 
         var response = service.generate(user, null, "new", "gpt-image-2.5-flare", "auto", "auto", 1, null,

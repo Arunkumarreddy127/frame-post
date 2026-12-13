@@ -190,12 +190,15 @@ public class ImageGenerationService {
         List<ImageResult> results = new ArrayList<>();
         Map<String, MediaMetadata> metadata = new LinkedHashMap<>();
         Instant now = Instant.now();
+        ImageUsage usage = null;
         try {
-            List<byte[]> generated = client.generate(new ImageRequest(
+            var output = client.generate(new ImageRequest(
                     model, cleanPrompt, count, size, "auto".equals(quality) ? null : quality,
                     setting(definition, "outputFormat", OUTPUT_FORMAT),
                     setting(definition, "background", BACKGROUND),
                     setting(definition, "moderation", MODERATION)), inputs);
+            List<byte[]> generated = output.images();
+            usage = output.usage();
             for (int index = 0; index < files.size(); index++) {
                 InputImage input = inputs.get(index);
                 String name = StorageKeys.fileName(files.get(index).getOriginalFilename(),
@@ -222,7 +225,7 @@ public class ImageGenerationService {
             log.warn("OpenAI image generation failed for model {}", model, exception);
             repository.save(record(id, user, pageId, cleanPrompt, model, size, quality, count,
                     inputKeys, List.of(), ImageGenerationStatus.FAILED, exception.getMessage(), now,
-                    parentGenerationId, parentResultKey, Map.of()));
+                    parentGenerationId, parentResultKey, Map.of(), null));
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, exception.getMessage());
         } catch (RuntimeException exception) {
             storedKeys.forEach(this::deleteQuietly);
@@ -232,12 +235,12 @@ public class ImageGenerationService {
             log.error("Storing generated images failed for generation {}", id, exception);
             repository.save(record(id, user, pageId, cleanPrompt, model, size, quality, count,
                     List.of(), List.of(), ImageGenerationStatus.FAILED, "Unable to store the generated images", now,
-                    parentGenerationId, parentResultKey, Map.of()));
+                    parentGenerationId, parentResultKey, Map.of(), null));
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unable to store the generated images");
         }
         ImageGeneration saved = repository.save(record(id, user, pageId, cleanPrompt, model, size, quality, count,
                 inputKeys, results, ImageGenerationStatus.COMPLETED, null, now,
-                parentGenerationId, parentResultKey, metadata));
+                parentGenerationId, parentResultKey, metadata, usage));
         return ImageGenerationResponse.from(saved, storage::publicUrl);
     }
 
@@ -292,11 +295,12 @@ public class ImageGenerationService {
             String id, User user, String pageId, String prompt, String model, String size, String quality,
             int count, List<String> inputKeys, List<ImageResult> results,
             ImageGenerationStatus status, String error, Instant createdAt,
-            String parentGenerationId, String parentResultKey, Map<String, MediaMetadata> metadata
+            String parentGenerationId, String parentResultKey, Map<String, MediaMetadata> metadata,
+            ImageUsage usage
     ) {
         return new ImageGeneration(id, user.id(), pageId, prompt, model, size, quality, count,
                 OUTPUT_FORMAT, BACKGROUND, MODERATION, PARTIAL_IMAGES, inputKeys, results, status, error, createdAt,
-                parentGenerationId, parentResultKey, metadata);
+                parentGenerationId, parentResultKey, metadata, usage);
     }
 
     private List<InputImage> readAttachments(List<MultipartFile> files) {

@@ -77,6 +77,17 @@ framepost:
   image:
     allowed-models: ${OPENAI_IMAGE_ALLOWED_MODELS:gpt-image-2.5-sunburst,gpt-image-2.5-flare}
     request-timeout-seconds: ${OPENAI_IMAGE_REQUEST_TIMEOUT_SECONDS:300}
+    pricing:
+      "[gpt-image-2.5-sunburst]":
+        text-input-usd-per-million: ${OPENAI_IMAGE_SUNBURST_TEXT_INPUT_USD_PER_MILLION:5.00}
+        image-input-usd-per-million: ${OPENAI_IMAGE_SUNBURST_IMAGE_INPUT_USD_PER_MILLION:8.00}
+        cached-input-usd-per-million: ${OPENAI_IMAGE_SUNBURST_CACHED_INPUT_USD_PER_MILLION:1.25}
+        output-usd-per-million: ${OPENAI_IMAGE_SUNBURST_OUTPUT_USD_PER_MILLION:30.00}
+      "[gpt-image-2.5-flare]":
+        text-input-usd-per-million: ${OPENAI_IMAGE_FLARE_TEXT_INPUT_USD_PER_MILLION:5.00}
+        image-input-usd-per-million: ${OPENAI_IMAGE_FLARE_IMAGE_INPUT_USD_PER_MILLION:8.00}
+        cached-input-usd-per-million: ${OPENAI_IMAGE_FLARE_CACHED_INPUT_USD_PER_MILLION:1.25}
+        output-usd-per-million: ${OPENAI_IMAGE_FLARE_OUTPUT_USD_PER_MILLION:30.00}
   runninghub:
     api-key: ${RUNNINGHUB_API_KEY:}
     base-url: ${RUNNINGHUB_BASE_URL:https://www.runninghub.ai}
