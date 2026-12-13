@@ -1,24 +1,100 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { LogOut, UserRound } from "lucide-react";
+
 type UserInfoProps = {
   username: string;
+  email?: string | null;
+  profileImageUrl?: string | null;
   onLogout: () => Promise<void>;
 };
 
-export function UserInfo({ username, onLogout }: UserInfoProps) {
+export function UserAvatar({
+  username,
+  profileImageUrl,
+  className = "user-avatar",
+}: {
+  username: string;
+  profileImageUrl?: string | null;
+  className?: string;
+}) {
+  return profileImageUrl ? (
+    <img className={className} src={profileImageUrl} alt="" />
+  ) : (
+    <span className={className} aria-hidden="true">
+      {username.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+export function UserInfo({
+  username,
+  email,
+  profileImageUrl,
+  onLogout,
+}: UserInfoProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   return (
-    <div className="user-info">
-      <div>
-        <span className="user-avatar" aria-hidden="true">
-          {username.charAt(0).toUpperCase()}
-        </span>
-        <strong>{username}</strong>
-      </div>
+    <div className="user-info" ref={containerRef}>
       <button
-        className="user-logout"
         type="button"
-        onClick={() => void onLogout()}
+        className="user-menu-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
       >
-        Log out
+        <UserAvatar username={username} profileImageUrl={profileImageUrl} />
+        <strong>{username}</strong>
       </button>
+      {open && (
+        <div className="user-menu" role="menu">
+          <div className="user-menu-header">
+            <strong>{username}</strong>
+            {email && <span>{email}</span>}
+          </div>
+          <Link
+            className="user-menu-item"
+            role="menuitem"
+            to="/profile"
+            onClick={() => setOpen(false)}
+          >
+            <UserRound size={16} aria-hidden="true" />
+            Profile
+          </Link>
+          <button
+            className="user-menu-item"
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              void onLogout();
+            }}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            Log out
+          </button>
+        </div>
+      )}
     </div>
   );
 }

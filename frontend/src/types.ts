@@ -2,6 +2,8 @@ export type User = {
   username: string;
   email?: string | null;
   authProvider?: "password" | "google";
+  profileImageUrl?: string | null;
+  loginName?: string | null;
 };
 
 export type Page = {

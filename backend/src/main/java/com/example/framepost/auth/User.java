@@ -14,9 +14,26 @@ public record User(
         Instant createdAt,
         @Indexed(unique = true, sparse = true) String googleSubject,
         String email,
-        String displayName
+        String displayName,
+        String profileImageKey
 ) {
     public User(String id, String username, String passwordHash, Instant createdAt) {
-        this(id, username, passwordHash, createdAt, null, null, null);
+        this(id, username, passwordHash, createdAt, null, null, null, null);
+    }
+
+    public User(
+            String id,
+            String username,
+            String passwordHash,
+            Instant createdAt,
+            String googleSubject,
+            String email,
+            String displayName
+    ) {
+        this(id, username, passwordHash, createdAt, googleSubject, email, displayName, null);
+    }
+
+    public User withProfile(String displayName, String email, String profileImageKey) {
+        return new User(id, username, passwordHash, createdAt, googleSubject, email, displayName, profileImageKey);
     }
 }

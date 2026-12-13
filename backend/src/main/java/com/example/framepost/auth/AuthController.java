@@ -5,7 +5,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,19 +47,35 @@ public class AuthController {
     public UserResponse register(@RequestBody Credentials credentials, HttpServletResponse response) {
         User user = authService.register(credentials.username(), credentials.password());
         writeSessionCookie(response, authService.createSession(user));
-        return UserResponse.from(user);
+        return userResponse(user);
     }
 
     @PostMapping("/login")
     public UserResponse login(@RequestBody Credentials credentials, HttpServletResponse response) {
         User user = authService.authenticate(credentials.username(), credentials.password());
         writeSessionCookie(response, authService.createSession(user));
-        return UserResponse.from(user);
+        return userResponse(user);
     }
 
     @GetMapping("/me")
     public UserResponse me(HttpServletRequest request) {
-        return UserResponse.from(authService.findBySession(readSessionCookie(request)));
+        return userResponse(authService.findBySession(readSessionCookie(request)));
+    }
+
+    @PutMapping(path = "/me", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserResponse updateMe(
+            HttpServletRequest request,
+            @RequestParam String displayName,
+            @RequestParam(required = false) String email,
+            @RequestPart(name = "profileImage", required = false) MultipartFile profileImage,
+            @RequestParam(defaultValue = "false") boolean removeProfileImage
+    ) {
+        User user = authService.findBySession(readSessionCookie(request));
+        return userResponse(authService.updateProfile(user, displayName, email, profileImage, removeProfileImage));
+    }
+
+    private UserResponse userResponse(User user) {
+        return UserResponse.from(user, authService.profileImageUrl(user));
     }
 
     @GetMapping("/google")
@@ -123,15 +143,23 @@ public class AuthController {
     public record Credentials(String username, String password) {
     }
 
-    public record UserResponse(String username, String email, String authProvider) {
-        static UserResponse from(User user) {
+    public record UserResponse(
+            String username,
+            String email,
+            String authProvider,
+            String profileImageUrl,
+            String loginName
+    ) {
+        static UserResponse from(User user, String profileImageUrl) {
             String visibleName = user.displayName() != null && !user.displayName().isBlank()
                     ? user.displayName()
                     : user.username();
             return new UserResponse(
                     visibleName,
                     user.email(),
-                    user.googleSubject() == null ? "password" : "google"
+                    user.googleSubject() == null ? "password" : "google",
+                    profileImageUrl,
+                    user.googleSubject() == null ? user.username() : null
             );
         }
     }

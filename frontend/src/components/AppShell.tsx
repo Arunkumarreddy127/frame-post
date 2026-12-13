@@ -100,6 +100,8 @@ function RenderedAppShell({
     <div className="shell app-shell">
       <Header
         username={user.username}
+        email={user.email}
+        profileImageUrl={user.profileImageUrl}
         chatPanel={chatPanel}
         chatOpen={showChat}
         onToggleChat={() => setChatOpen((current) => !current)}

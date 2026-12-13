@@ -13,6 +13,8 @@ const navigation = [
 
 type HeaderProps = {
   username: string;
+  email?: string | null;
+  profileImageUrl?: string | null;
   chatPanel: boolean;
   chatOpen: boolean;
   onToggleChat: () => void;
@@ -21,6 +23,8 @@ type HeaderProps = {
 
 export function Header({
   username,
+  email,
+  profileImageUrl,
   chatPanel,
   chatOpen,
   onToggleChat,
@@ -46,7 +50,6 @@ export function Header({
             ))}
           </nav>
           <div className="app-header-right">
-            <UserInfo username={username} onLogout={onLogout} />
             {chatPanel && (
               <button
                 type="button"
@@ -60,6 +63,12 @@ export function Header({
                 <span>Chat</span>
               </button>
             )}
+            <UserInfo
+              username={username}
+              email={email}
+              profileImageUrl={profileImageUrl}
+              onLogout={onLogout}
+            />
           </div>
         </div>
       </div>

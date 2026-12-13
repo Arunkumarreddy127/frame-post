@@ -14,6 +14,7 @@ import { GlobalWorkspaceLayout } from "./components/GlobalWorkspaceLayout";
 import { PageWorkspaceLayout } from "./components/PageWorkspaceLayout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { FilesWorkspaceProvider } from "./components/files/FilesWorkspaceProvider";
+import { UserUpdateContext } from "./components/UserContext";
 import { useAuth } from "./hooks/useAuth";
 import type { User } from "./types";
 import "./styles.css";
@@ -71,6 +72,7 @@ function App() {
   }
 
   return (
+    <UserUpdateContext.Provider value={setUser}>
     <BrowserRouter>
       <FilesWorkspaceProvider enabled={user !== null}>
         <Routes>
@@ -118,6 +120,7 @@ function App() {
         </Routes>
       </FilesWorkspaceProvider>
     </BrowserRouter>
+    </UserUpdateContext.Provider>
   );
 }
 
