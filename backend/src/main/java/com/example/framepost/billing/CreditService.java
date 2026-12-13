@@ -157,6 +157,15 @@ public class CreditService {
     ) {
     }
 
+    /** Charges credits for work already done. Takes what the lots hold and records the rest as debt; returns the debt. */
+    public long charge(String userId, long credits) {
+        long got = take(userId, credits).stream().mapToLong(Allocation::credits).sum();
+        if (got < credits) {
+            addDebt(userId, credits - got);
+        }
+        return Math.max(0, credits - got);
+    }
+
     /** Removes credits as an admin correction. Takes what the lots hold and records the rest as debt. */
     public long deduct(String userId, long credits, String note, String actor) {
         List<Allocation> taken = take(userId, credits);

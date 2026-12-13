@@ -206,7 +206,7 @@ class ChatServiceTest {
         Mockito.doAnswer(invocation -> {
             Consumer<String> onDelta = invocation.getArgument(4);
             onDelta.accept("replacement response");
-            return OpenAiCreditCalculator.priceUsage(
+            return OpenAiCostCalculator.priceUsage(
                     "gpt-6-luna", new ChatUsage(11, 7, 18), OpenAiPricingTestFixture.pricing());
         }).when(openAiClient).streamResponse(any(), any(), any(), anyBoolean(), any(), any());
 
@@ -223,7 +223,7 @@ class ChatServiceTest {
                 updated.tokenUsage().inputTokens() == 111
                         && updated.tokenUsage().outputTokens() == 57
                         && updated.tokenUsage().totalTokens() == 168
-                        && updated.tokenUsage().creditsUsed().compareTo(new java.math.BigDecimal("0.00396")) == 0));
+                        && updated.tokenUsage().costUsd().compareTo(new java.math.BigDecimal("0.0035046")) == 0));
         verify(messages).save(org.mockito.ArgumentMatchers.argThat(message ->
                 message.id() != null
                         && message.id().equals(original.id())

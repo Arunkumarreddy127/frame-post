@@ -136,7 +136,7 @@ Decided: unused credits roll over; each lot expires on its own `creditValidityDa
 - Estimate logic moved to `GenerationPricing` and is shared by the estimate endpoints and billing.
 - Backfill: profile `migrate-generation-billing`, optional `--dry-run`; safe to re-run.
 - Jobs (`BillingJobs`): lot expiry and stuck-reservation reconciliation every 10 minutes, subscription renewals hourly.
-- Chat credits (`OPENAI_CREDITS_PER_USD`) are separate and unchanged.
+- Chat replies are charged in app credits and recorded in `chat_billing`.
 
 ## 9. Implementation order
 1. Credit config and conversion service plus tests.

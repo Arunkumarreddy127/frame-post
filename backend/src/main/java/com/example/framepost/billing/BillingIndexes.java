@@ -34,6 +34,9 @@ public class BillingIndexes implements ApplicationRunner {
         mongo.indexOps(GenerationBilling.class)
                 .ensureIndex(new Index().on("creditState", Direction.ASC).on("startedAt", Direction.ASC)
                         .named("billing_state_started"));
+        mongo.indexOps(ChatBilling.class)
+                .ensureIndex(new Index().on("userId", Direction.ASC).on("createdAt", Direction.DESC)
+                        .named("chat_billing_user_created"));
         mongo.indexOps(CreditLot.class)
                 .ensureIndex(new Index().on("userId", Direction.ASC).on("expiresAt", Direction.ASC)
                         .named("lot_user_expires"));

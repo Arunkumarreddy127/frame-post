@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.framepost.billing.ChatBilling;
+import com.example.framepost.billing.ChatBillingService;
 import com.example.framepost.billing.CreditLedgerEntry;
 import com.example.framepost.billing.CreditLot;
 import com.example.framepost.billing.CreditService;
@@ -42,13 +44,15 @@ public class AdminBillingController {
     private final SubscriptionService subscriptions;
     private final CreditService credits;
     private final GenerationBillingService billing;
+    private final ChatBillingService chatBilling;
 
     public AdminBillingController(AdminAuthService auth, SubscriptionService subscriptions, CreditService credits,
-            GenerationBillingService billing) {
+            GenerationBillingService billing, ChatBillingService chatBilling) {
         this.auth = auth;
         this.subscriptions = subscriptions;
         this.credits = credits;
         this.billing = billing;
+        this.chatBilling = chatBilling;
     }
 
     @GetMapping("/subscription-plans")
@@ -193,6 +197,29 @@ public class AdminBillingController {
         return new AdminTaskPage(
                 billing.find(query, pageIndex, pageSize).stream().map(AdminTaskRow::from).toList(),
                 billing.count(query), pageIndex, pageSize, billing.totals(query));
+    }
+
+    public record AdminChatPage(List<ChatBilling> items, long total, int page, int size,
+            ChatBillingService.ChatTotals totals) {
+    }
+
+    @GetMapping("/billing/chat")
+    public AdminChatPage chat(
+            @RequestParam(required = false) String userId,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) ChatBilling.Status status,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request
+    ) {
+        requireAdmin(request);
+        ChatBillingService.ChatQuery query = new ChatBillingService.ChatQuery(userId, model, status, from, to);
+        int pageSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
+        int pageIndex = Math.max(0, page);
+        return new AdminChatPage(chatBilling.find(query, pageIndex, pageSize), chatBilling.count(query), pageIndex,
+                pageSize, chatBilling.totals(query));
     }
 
     private AdminUser requireAdmin(HttpServletRequest request) {

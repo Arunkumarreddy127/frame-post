@@ -74,7 +74,7 @@ class OpenAiClientTest {
             content.get(2).path("text").asText());
         assertFalse(requests.getFirst().contains("input_file"));
         assertFalse(requests.getFirst().contains("file_data"));
-        assertEquals(new ChatUsage(12, 3, 15, 2L, new BigDecimal("0.00025200")), usage);
+        assertEquals(new ChatUsage(12, 3, 15, 2L, new BigDecimal("0.00000252")), usage);
     } finally {
         server.stop(0);
     }
@@ -148,7 +148,7 @@ class OpenAiClientTest {
                     }
             );
 
-            assertEquals(new ChatUsage(30, 7, 37, 0L, new BigDecimal("0.00065000")), usage);
+            assertEquals(new ChatUsage(30, 7, 37, 0L, new BigDecimal("0.00000650")), usage);
             assertEquals("Answer based on the file.", response.toString());
             assertEquals(1, toolCalls.size());
             assertTrue(requests.get(0).contains("\"role\":\"developer\""));

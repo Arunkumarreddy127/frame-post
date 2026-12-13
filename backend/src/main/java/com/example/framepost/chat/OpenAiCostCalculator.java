@@ -3,19 +3,19 @@ package com.example.framepost.chat;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-import com.example.framepost.config.OpenAiProperties.CreditPricing;
+import com.example.framepost.config.OpenAiProperties.OpenAiPricing;
 import com.example.framepost.config.OpenAiProperties.ModelPricing;
 
-public final class OpenAiCreditCalculator {
+public final class OpenAiCostCalculator {
     private static final BigDecimal MILLION = new BigDecimal("1000000");
-    private static final int CREDIT_SCALE = 8;
+    private static final int USD_SCALE = 8;
 
-    private OpenAiCreditCalculator() {
+    private OpenAiCostCalculator() {
     }
 
-    public static BigDecimal estimateCredits(String model, ChatUsage usage, CreditPricing pricing) {
-        if (pricing == null || pricing.creditsPerUsd() == null) {
-            throw new IllegalStateException("OpenAI credit pricing is not configured");
+    public static BigDecimal estimateUsd(String model, ChatUsage usage, OpenAiPricing pricing) {
+        if (pricing == null) {
+            throw new IllegalStateException("OpenAI pricing is not configured");
         }
 
         ModelPricing rates = pricing.models().get(model);
@@ -43,11 +43,10 @@ public final class OpenAiCreditCalculator {
         BigDecimal costUsdPerMillion = inputRate.multiply(BigDecimal.valueOf(regularInputTokens))
                 .add(cachedInputRate.multiply(BigDecimal.valueOf(cachedInputTokens)))
                 .add(outputRate.multiply(BigDecimal.valueOf(usage.outputTokens())));
-        return costUsdPerMillion.multiply(pricing.creditsPerUsd())
-                .divide(MILLION, CREDIT_SCALE, RoundingMode.HALF_UP);
+        return costUsdPerMillion.divide(MILLION, USD_SCALE, RoundingMode.HALF_UP);
     }
 
-    public static ChatUsage priceUsage(String model, ChatUsage usage, CreditPricing pricing) {
-        return usage.withCreditsUsed(estimateCredits(model, usage, pricing));
+    public static ChatUsage priceUsage(String model, ChatUsage usage, OpenAiPricing pricing) {
+        return usage.withCostUsd(estimateUsd(model, usage, pricing));
     }
 }

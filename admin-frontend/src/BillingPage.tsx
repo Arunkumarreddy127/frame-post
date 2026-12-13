@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { errorMessage, request } from "./api";
+import { ChatBillingPanel } from "./ChatBillingPanel";
 
 type BillingTask = {
   id: string;
@@ -329,6 +330,8 @@ export function BillingPage() {
           Next
         </button>
       </div>
+
+      <ChatBillingPanel />
     </section>
   );
 }

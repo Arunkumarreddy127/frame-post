@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 import com.example.framepost.chat.ChatMessage;
 import com.example.framepost.chat.ChatRole;
 import com.example.framepost.chat.ChatUsage;
-import com.example.framepost.chat.OpenAiCreditCalculator;
+import com.example.framepost.chat.OpenAiCostCalculator;
 import com.example.framepost.config.OpenAiProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,6 +59,27 @@ public class AgentLoopClient {
             AgentLoopCallbacks callbacks,
             AgentToolHandler toolHandler
     ) {
+        java.util.concurrent.atomic.AtomicReference<ChatUsage> progress =
+                new java.util.concurrent.atomic.AtomicReference<>(ChatUsage.zero());
+        try {
+            return runAgent(model, developerInstructions, messages, toolRegistry, limits, callbacks, toolHandler,
+                    progress);
+        } catch (RuntimeException failure) {
+            ChatUsage.attachPartial(failure, progress.get());
+            throw failure;
+        }
+    }
+
+    private ChatUsage runAgent(
+            String model,
+            String developerInstructions,
+            List<ChatMessage> messages,
+            ToolRegistry toolRegistry,
+            AgentLoopLimits limits,
+            AgentLoopCallbacks callbacks,
+            AgentToolHandler toolHandler,
+            java.util.concurrent.atomic.AtomicReference<ChatUsage> progress
+    ) {
         if (properties.apiKey() == null || properties.apiKey().isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
         }
@@ -88,8 +109,9 @@ public class AgentLoopClient {
                         toolOutputs,
                         callbacks
                 );
-                usage = usage.plus(OpenAiCreditCalculator.priceUsage(
-                        model, result.usage(), properties.creditPricing()));
+                usage = usage.plus(OpenAiCostCalculator.priceUsage(
+                        model, result.usage(), properties.pricing()));
+                progress.set(usage);
                 
                 if (result.toolCalls().isEmpty()) {
                     log.info("Agent request completed: model={}, steps={}, durationMs={}",

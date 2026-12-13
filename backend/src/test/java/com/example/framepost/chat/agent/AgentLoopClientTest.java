@@ -78,7 +78,7 @@ class AgentLoopClientTest {
             );
             
             // Verify loop executed
-            assertEquals(new ChatUsage(8, 3, 11, 0L, new BigDecimal("0.00023000")), usage);
+            assertEquals(new ChatUsage(8, 3, 11, 0L, new BigDecimal("0.00000230")), usage);
             assertEquals(1, toolCalls.size(), "Should execute one tool call");
             assertEquals("search_docs", toolCalls.get(0).toolName());
             assertEquals(1, deltas.size(), "Should receive content delta");

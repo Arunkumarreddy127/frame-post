@@ -49,8 +49,7 @@ framepost:
     api-key: ${OPENAI_API_KEY:}
     allowed-models: ${OPENAI_ALLOWED_MODELS:gpt-6-luna,gpt-6.2-sol,gpt-6.1-terra}
     request-timeout-seconds: ${OPENAI_REQUEST_TIMEOUT_SECONDS:120}
-    credit-pricing:
-      credits-per-usd: ${OPENAI_CREDITS_PER_USD:100}
+    pricing:
       long-context-token-threshold: ${OPENAI_LONG_CONTEXT_TOKEN_THRESHOLD:272000}
       models:
         "[gpt-6-luna]":

@@ -12,7 +12,7 @@ public record OpenAiProperties(
         String apiKey,
         List<String> allowedModels,
         long requestTimeoutSeconds,
-        CreditPricing creditPricing
+        OpenAiPricing pricing
 ) {
     @ConstructorBinding
     public OpenAiProperties {
@@ -22,12 +22,11 @@ public record OpenAiProperties(
         this(apiKey, allowedModels, requestTimeoutSeconds, null);
     }
 
-    public record CreditPricing(
-            BigDecimal creditsPerUsd,
+    public record OpenAiPricing(
             long longContextTokenThreshold,
             Map<String, ModelPricing> models
     ) {
-        public CreditPricing {
+        public OpenAiPricing {
             models = models == null ? Map.of() : Map.copyOf(models);
         }
     }

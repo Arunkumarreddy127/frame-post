@@ -1228,7 +1228,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
                       {tokenUsage.inputTokens.toLocaleString()} input ·{" "}
                       {tokenUsage.outputTokens.toLocaleString()} output ·{" "}
                       {tokenUsage.totalTokens.toLocaleString()} total ·{" "}
-                      Estimated cost: {tokenUsage.creditsUsed.toFixed(6)} credits
+                      Credits used: {Math.round(tokenUsage.creditsUsed).toLocaleString()}
                     </p>
                   )}
               </>

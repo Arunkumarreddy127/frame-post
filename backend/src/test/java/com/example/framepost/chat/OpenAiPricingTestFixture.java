@@ -3,16 +3,15 @@ package com.example.framepost.chat;
 import java.math.BigDecimal;
 import java.util.Map;
 
-import com.example.framepost.config.OpenAiProperties.CreditPricing;
+import com.example.framepost.config.OpenAiProperties.OpenAiPricing;
 import com.example.framepost.config.OpenAiProperties.ModelPricing;
 
 public final class OpenAiPricingTestFixture {
     private OpenAiPricingTestFixture() {
     }
 
-    public static CreditPricing pricing() {
-        return new CreditPricing(
-                new BigDecimal("100"),
+    public static OpenAiPricing pricing() {
+        return new OpenAiPricing(
                 272_000,
                 Map.of(
                         "gpt-6-luna", rates("0.10", "0.50", "0.01", "0.20", "0.75", "0.02"),

@@ -77,6 +77,26 @@ public class OpenAiClient {
             Consumer<String> onDelta,
             ToolCallHandler onToolCall
     ) {
+        java.util.concurrent.atomic.AtomicReference<ChatUsage> progress =
+                new java.util.concurrent.atomic.AtomicReference<>(ChatUsage.zero());
+        try {
+            return streamResponse(model, developerInstructions, messages, offerInstructionTool, onDelta, onToolCall,
+                    progress);
+        } catch (RuntimeException failure) {
+            ChatUsage.attachPartial(failure, progress.get());
+            throw failure;
+        }
+    }
+
+    private ChatUsage streamResponse(
+            String model,
+            String developerInstructions,
+            List<ChatMessage> messages,
+            boolean offerInstructionTool,
+            Consumer<String> onDelta,
+            ToolCallHandler onToolCall,
+            java.util.concurrent.atomic.AtomicReference<ChatUsage> progress
+    ) {
         if (properties.apiKey() == null || properties.apiKey().isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
         }
@@ -98,8 +118,9 @@ public class OpenAiClient {
                         toolOutputs,
                         onDelta
                 );
-                usage = usage.plus(OpenAiCreditCalculator.priceUsage(
-                        model, result.usage(), properties.creditPricing()));
+                usage = usage.plus(OpenAiCostCalculator.priceUsage(
+                        model, result.usage(), properties.pricing()));
+                progress.set(usage);
                 if (result.toolCalls().isEmpty()) {
                     log.info("OpenAI chat request completed: model={}, continuations={}, durationMs={}",
                             model, continuation + 1, elapsedMillis(startNanos));

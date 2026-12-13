@@ -2,6 +2,7 @@ package com.example.framepost.chat;
 
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,6 +15,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.example.framepost.auth.User;
+import com.example.framepost.billing.ChatBilling;
+import com.example.framepost.billing.ChatBillingService;
 import com.example.framepost.config.OpenAiProperties;
 import com.example.framepost.instruction.InstructionFile;
 import com.example.framepost.instruction.InstructionFileService;
@@ -52,6 +55,7 @@ public class ChatService {
     private static final long MAX_TOTAL_ATTACHMENT_BYTES = 40L * 1024 * 1024;
     private static final Set<String> IMAGE_TYPES = Set.of("image/png", "image/jpeg", "image/webp");
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ChatService.class);
     private final ChatConversationRepository conversations;
     private final ChatMessageRepository messages;
     private final PageService pageService;
@@ -66,6 +70,12 @@ public class ChatService {
     private final AgentResponseService agentResponseService;
     private final InstructionToolHandler instructionToolHandler;
     private final AgentEventRepository agentEvents;
+    private ChatBillingService billing;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBilling(ChatBillingService billing) {
+        this.billing = billing;
+    }
 
     public ChatService(
             ChatConversationRepository conversations,
@@ -211,6 +221,7 @@ public class ChatService {
     ) {
         validateScope(user, pageId);
         ChatConversation conversation = findConversation(user, pageId, conversationId);
+        requireCredits(user.id());
         String content = validateContent(request.content(), uploads, libraryKeys);
         String model = validateModel(request.model());
         Page page = pageId == null ? null : pageService.get(user, pageId);
@@ -252,6 +263,7 @@ public class ChatService {
     ) {
         validateScope(user, pageId);
         ChatConversation conversation = findConversation(user, pageId, conversationId);
+        requireCredits(user.id());
         String model = validateModel(request.model());
         List<ChatMessage> history = messages.findByConversationIdOrderByCreatedAtAsc(conversation.id());
         int messageIndex = messageIndex(history, messageId);
@@ -281,6 +293,7 @@ public class ChatService {
     public SseEmitter retryAssistantResponse(User user, String pageId, String conversationId, String messageId) {
         validateScope(user, pageId);
         ChatConversation conversation = findConversation(user, pageId, conversationId);
+        requireCredits(user.id());
         List<ChatMessage> history = messages.findByConversationIdOrderByCreatedAtAsc(conversation.id());
         int messageIndex = messageIndex(history, messageId);
         ChatMessage failedMessage = history.get(messageIndex);
@@ -529,8 +542,9 @@ public class ChatService {
     ) {
         StringBuilder reply = new StringBuilder();
         List<InstructionFileProposal> proposals = new ArrayList<>();
+        ChatUsage usage = ChatUsage.zero();
         try {
-            ChatUsage usage = openAiClient.streamResponse(
+            usage = openAiClient.streamResponse(
                     model,
                     developerInstructions(page, instructionFiles),
                     context,
@@ -572,6 +586,7 @@ public class ChatService {
             if (retryMessageId != null) {
                 messages.deleteById(retryMessageId);
             }
+            usage = chargeBilling(conversation, model, usage);
             ChatConversation completedConversation = conversations.save(
                     conversation.addUsage(usage, model, Instant.now())
             );
@@ -582,6 +597,7 @@ public class ChatService {
             ));
             emitter.complete();
         } catch (Exception exception) {
+            failBilling(conversation, model, usage, exception);
             if (Thread.currentThread().isInterrupted()) {
                 return;
             }
@@ -632,6 +648,7 @@ public class ChatService {
     ) {
         validateScope(user, pageId);
         ChatConversation conversation = findConversation(user, pageId, conversationId);
+        requireCredits(user.id());
         String content = validateContent(request.content(), uploads, libraryKeys);
         String model = validateModel(request.model());
         Page page = pageId == null ? null : pageService.get(user, pageId);
@@ -703,6 +720,7 @@ public class ChatService {
     ) {
         StringBuilder reply = new StringBuilder();
         List<InstructionFileProposal> proposals = new ArrayList<>();
+        ChatUsage usage = ChatUsage.zero();
         
         try {
             ToolRegistry toolRegistry = new ToolRegistry();
@@ -712,7 +730,7 @@ public class ChatService {
                 toolRegistry.register(InstructionToolFactory.createInstructionTool());
             }
 
-            ChatUsage usage = agentLoopClient.runAgent(
+            usage = agentLoopClient.runAgent(
                     model,
                     developerInstructions(null, instructionFiles),
                     context,
@@ -755,6 +773,7 @@ public class ChatService {
                 messages.deleteById(retryMessageId);
             }
 
+            usage = chargeBilling(conversation, model, usage);
             ChatConversation updated = conversations.save(
                     conversation.addUsage(usage, model, Instant.now())
             );
@@ -766,6 +785,7 @@ public class ChatService {
             ));
             emitter.complete();
         } catch (Exception exception) {
+            failBilling(conversation, model, usage, exception);
             if (Thread.currentThread().isInterrupted()) {
                 return;
             }
@@ -1120,6 +1140,36 @@ public class ChatService {
             emitter.send(SseEmitter.event().name(event).data(data));
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to stream response to the client", exception);
+        }
+    }
+
+    private void requireCredits(String userId) {
+        if (billing != null) {
+            billing.requireCredits(userId);
+        }
+    }
+
+    private ChatUsage chargeBilling(ChatConversation conversation, String model, ChatUsage usage) {
+        if (billing == null) {
+            return usage;
+        }
+        ChatBilling charged = billing.charge(
+                conversation.userId(), conversation.id(), model, usage, usage.costUsd());
+        return usage.withCreditsUsed(BigDecimal.valueOf(charged.credits()));
+    }
+
+    /** Charges whatever OpenAI already used before the reply failed or was cancelled. */
+    private void failBilling(ChatConversation conversation, String model, ChatUsage returned, Exception exception) {
+        if (billing == null) {
+            return;
+        }
+        ChatUsage partial = returned.totalTokens() > 0 ? returned : ChatUsage.partialFrom(exception);
+        try {
+            billing.recordFailure(conversation.userId(), conversation.id(), model, partial, partial.costUsd(),
+                    errorMessage(exception));
+        } catch (RuntimeException billingFailure) {
+            log.warn("Could not record billing for failed chat reply in conversation {}", conversation.id(),
+                    billingFailure);
         }
     }
 
