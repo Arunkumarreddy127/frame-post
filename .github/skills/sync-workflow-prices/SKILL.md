@@ -10,7 +10,7 @@ Populates the **Pricing combination table** of one workflow page (child of
 page id `295162`, site `arunkumarreddy127.atlassian.net`) from observed RunningHub costs.
 
 Input: a `workflowKey` (e.g. `qwen-image-2-1`). If missing, ask the user which one.
-Scope: RunningHub workflows only (OpenAI generations carry no `usage.consumeMoney`). Read-only on MongoDB.
+Scope: RunningHub workflows only (OpenAI generations carry no `usage.consumeMoney`). Part 1 (Steps 1-5) only reads MongoDB; Part 2 (Catalogue step) writes `cost_catalog_entries`.
 
 Workflow pages and keys (verify with `searchConfluence` `ancestor = 295162`; the key is on each page as `Workflow key:`):
 
@@ -34,7 +34,7 @@ Each page carries one line directly under the intro text of `## Pricing combinat
 - Read it first and pass it as `--since`. If absent, this is a full first run (omit `--since`).
 - Write it back in the same edit as the table update. If no new priced generations exist, leave the marker unchanged and report "nothing new".
 
-## Steps
+## Steps (Part 1: Mongo generations -> Confluence)
 
 1. **Read the page**: `getConfluenceContent` (cloudId `arunkumarreddy127.atlassian.net`, `content_format` html, `detail` full). Keep the `snapshotToken`. Note the marker, and the table's dimensions (e.g. longest side × aspect ratio); the paragraph above the table states which inputs are priced (steps/CFG are not).
 2. **Fetch data** (once: `python3 -m pip install pymongo`; reads `MONGODB_URI`/`MONGODB_DATABASE` from env or repo `.env`; never print or commit them):
@@ -52,8 +52,24 @@ Each page carries one line directly under the intro text of `## Pricing combinat
 4. **Update Confluence**: call `getContentFormatGuide` (via `executeRead`) once, then `updateConfluenceContent` with the `snapshotToken`, changing only the table cells and the marker line (`dryRun` first if unsure). On `snapshot_stale`, re-read and reapply.
 5. **Report** briefly: workflowKey, marker used, generations scanned/priced/skipped, cells changed, new marker.
 
+## Part 2: Confluence -> `cost_catalog_entries` (Catalogue step)
+
+Run after Part 1 succeeds, or when the user asks to push Confluence prices into the catalogue. Only for workflowKeys in `CostCatalogRegistry.java` (currently `minimax-h3-ff-image-to-video`, `minimax-h3-best-action-turbo-ref2v`, `qwen-image-2-1`, `seedvr2-video-upscale`); otherwise stop and say there is no catalogue.
+
+1. Re-read the page's pricing table(s) (`getConfluenceContent`, html). Convert every populated cell (`$0.016 (default, n=1)`) into an entry: `amountUsd` = the number; cells that are `TBD`/empty are skipped; a cell listing several tiers yields one entry per tier.
+2. Dimensions: take the catalogue's dimension names **in definition order** from `CostCatalogRegistry.java` (e.g. qwen: `instanceType`, `longestSide`, `aspectRatio`). Map row/column headers and the tier in the cell to those names; every value must be one of the registry's allowed values, otherwise skip it and report. Pages with several tables (e.g. per duration) must contribute the table's fixed dimension too.
+3. `priceAccuracy` is `ESTIMATE` (observed average); never set `ACCURATE`.
+4. Write `{"catalogKey": "<workflowKey>", "entries": [...]}` to a temp file outside the repo and **dry run first**:
+   ```
+   python3 .github/skills/sync-workflow-prices/apply_catalog.py /tmp/<workflowKey>.json
+   ```
+   Show the user the plan (insert/update/skip-accurate/unchanged) and get confirmation, then re-run with `--apply`. Existing `ACCURATE` (admin-entered) prices are skipped unless the user explicitly asks for `--overwrite-accurate`.
+5. Report counts per action. Delete the temp file.
+
+The script mirrors `CostCatalogService.save` (dimensionsKey in definition order, Decimal128 amount, `updatedBy` = `sync-workflow-prices-skill`, ESTIMATE default). It never deletes entries.
+
 ## Rules
 
 - Touch only the Pricing combination table and marker; leave other page content intact.
-- The admin Cost catalogue (`cost_catalog_entries`) is the stored source of truth; the Confluence table is an observed reference. Never write to MongoDB.
+- The admin Cost catalogue (`cost_catalog_entries`) is the stored source of truth. Write to it only via `apply_catalog.py`, only after a confirmed dry run, and never overwrite ACCURATE entries by default. Writes to any other collection are forbidden.
 - Never put credentials or connection strings in Confluence or the repo.
