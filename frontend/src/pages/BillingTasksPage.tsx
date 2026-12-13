@@ -4,13 +4,17 @@ import { AccountLayout } from "../components/AccountLayout";
 import { AppShell } from "../components/AppShell";
 import {
   billingTasksExportUrl,
+  chatBillingExportUrl,
   getBillingTasks,
+  getChatBilling,
   getCreditBalance,
   getCreditLedger,
   type BillingTaskFilters,
+  type ChatBillingFilters,
 } from "../billingApi";
 import type {
   BillingTasksPage as TasksResult,
+  ChatBillingPage,
   CreditBalance,
   CreditLedgerPage,
   ShellRouteProps,
@@ -42,7 +46,7 @@ function endOfDayIso(value: string) {
 }
 
 export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
-  const [tab, setTab] = useState<"tasks" | "ledger">("tasks");
+  const [tab, setTab] = useState<"tasks" | "chat" | "ledger">("tasks");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -50,6 +54,12 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
   const [filters, setFilters] = useState<BillingTaskFilters>({});
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<TasksResult | null>(null);
+  const [chatStatus, setChatStatus] = useState("");
+  const [chatFrom, setChatFrom] = useState("");
+  const [chatTo, setChatTo] = useState("");
+  const [chatFilters, setChatFilters] = useState<ChatBillingFilters>({});
+  const [chatPage, setChatPage] = useState(0);
+  const [chat, setChat] = useState<ChatBillingPage | null>(null);
   const [ledgerPage, setLedgerPage] = useState(0);
   const [ledger, setLedger] = useState<CreditLedgerPage | null>(null);
   const [balance, setBalance] = useState<CreditBalance | null>(null);
@@ -83,6 +93,26 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
   }, [tab, filters, page]);
 
   useEffect(() => {
+    if (tab !== "chat") return;
+    let cancelled = false;
+    setLoading(true);
+    setError("");
+    getChatBilling(chatFilters, chatPage, PAGE_SIZE)
+      .then((data) => {
+        if (!cancelled) setChat(data);
+      })
+      .catch((caught: Error) => {
+        if (!cancelled) setError(caught.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, chatFilters, chatPage]);
+
+  useEffect(() => {
     if (tab !== "ledger") return;
     let cancelled = false;
     setLoading(true);
@@ -113,12 +143,23 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
     });
   }
 
+  function applyChatFilters(event: FormEvent) {
+    event.preventDefault();
+    setChatPage(0);
+    setChatFilters({
+      status: chatStatus || undefined,
+      from: startOfDayIso(chatFrom),
+      to: endOfDayIso(chatTo),
+    });
+  }
+
   const soonestExpiry = balance?.lots
     .filter((lot) => lot.expiresAt && lot.creditsRemaining > 0)
     .map((lot) => lot.expiresAt as string)
     .sort()[0];
 
   const totalPages = result ? Math.max(1, Math.ceil(result.total / result.size)) : 1;
+  const chatPages = chat ? Math.max(1, Math.ceil(chat.total / chat.size)) : 1;
   const ledgerPages = ledger ? Math.max(1, Math.ceil(ledger.total / ledger.size)) : 1;
 
   return (
@@ -165,6 +206,15 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
             onClick={() => setTab("tasks")}
           >
             Tasks
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "chat"}
+            className={tab === "chat" ? "primary-button" : "secondary-button"}
+            onClick={() => setTab("chat")}
+          >
+            Chat
           </button>
           <button
             type="button"
@@ -294,6 +344,116 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
                 className="secondary-button"
                 disabled={loading || page + 1 >= totalPages}
                 onClick={() => setPage((current) => current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </>
+        )}
+
+        {tab === "chat" && (
+          <>
+            <form className="billing-filters" onSubmit={applyChatFilters}>
+              <select
+                value={chatStatus}
+                onChange={(event) => setChatStatus(event.target.value)}
+                aria-label="Status"
+              >
+                <option value="">All statuses</option>
+                <option value="COMPLETED">Completed</option>
+                <option value="FAILED">Failed</option>
+              </select>
+              <input
+                type="date"
+                value={chatFrom}
+                onChange={(event) => setChatFrom(event.target.value)}
+                aria-label="From date"
+              />
+              <input
+                type="date"
+                value={chatTo}
+                onChange={(event) => setChatTo(event.target.value)}
+                aria-label="To date"
+              />
+              <button type="submit" className="primary-button">
+                Apply
+              </button>
+              <a
+                className="secondary-button"
+                href={chatBillingExportUrl(chatFilters)}
+                download
+              >
+                Export CSV
+              </a>
+            </form>
+
+            {chat && (
+              <div className="billing-totals">
+                <span>Replies: <strong>{chat.totals.records}</strong></span>
+                <span>
+                  Input tokens:{" "}
+                  <strong>{chat.totals.inputTokens.toLocaleString()}</strong>
+                </span>
+                <span>
+                  Output tokens:{" "}
+                  <strong>{chat.totals.outputTokens.toLocaleString()}</strong>
+                </span>
+                <span>
+                  Credits: <strong>{chat.totals.credits}</strong>
+                </span>
+              </div>
+            )}
+
+            <div className="billing-table-wrap">
+              <table className="billing-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Conversation</th>
+                    <th>Model</th>
+                    <th>Status</th>
+                    <th>Input tokens</th>
+                    <th>Output tokens</th>
+                    <th>Credits</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {chat?.items.map((row) => (
+                    <tr key={row.id}>
+                      <td>{formatDate(row.createdAt)}</td>
+                      <td title={row.conversationId}>{row.conversationId}</td>
+                      <td>{row.model}</td>
+                      <td title={row.error ?? undefined}>{row.status}</td>
+                      <td>{row.inputTokens.toLocaleString()}</td>
+                      <td>{row.outputTokens.toLocaleString()}</td>
+                      <td>{row.credits}</td>
+                    </tr>
+                  ))}
+                  {chat && chat.items.length === 0 && (
+                    <tr>
+                      <td colSpan={7}>No chat replies found.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="billing-pagination">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={loading || chatPage === 0}
+                onClick={() => setChatPage((current) => current - 1)}
+              >
+                Previous
+              </button>
+              <span className="status">
+                Page {chatPage + 1} of {chatPages}
+              </span>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={loading || chatPage + 1 >= chatPages}
+                onClick={() => setChatPage((current) => current + 1)}
               >
                 Next
               </button>

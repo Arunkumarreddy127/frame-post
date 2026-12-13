@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.auth.AuthService;
 import com.example.framepost.auth.User;
+import com.example.framepost.billing.ChatBillingService.ChatQuery;
 import com.example.framepost.billing.GenerationBillingService.TaskQuery;
 import com.example.framepost.generation.ContentGeneration.Status;
 
@@ -35,13 +36,15 @@ public class BillingController {
     private final AuthService authService;
     private final CreditService credits;
     private final GenerationBillingService billing;
+    private final ChatBillingService chatBilling;
     private final SubscriptionService subscriptions;
 
     public BillingController(AuthService authService, CreditService credits, GenerationBillingService billing,
-            SubscriptionService subscriptions) {
+            ChatBillingService chatBilling, SubscriptionService subscriptions) {
         this.authService = authService;
         this.credits = credits;
         this.billing = billing;
+        this.chatBilling = chatBilling;
         this.subscriptions = subscriptions;
     }
 
@@ -117,6 +120,64 @@ public class BillingController {
                     .append(cell(row.status())).append(',').append(seconds(row.durationMs())).append(',')
                     .append(seconds(row.billableDurationMs())).append(',').append(cell(row.estimatedCredits()))
                     .append(',').append(cell(row.actualCredits())).append('\n');
+        }
+        response.getOutputStream().write(csv.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    public record ChatRow(String id, Instant createdAt, String conversationId, String model, String status,
+            long inputTokens, long outputTokens, long credits, String error) {
+        static ChatRow from(ChatBilling row) {
+            return new ChatRow(row.id(), row.createdAt(), row.conversationId(), row.model(),
+                    row.status() == null ? null : row.status().name(), row.inputTokens(), row.outputTokens(),
+                    row.credits(), row.error());
+        }
+    }
+
+    public record ChatTotals(long records, long inputTokens, long outputTokens, long credits) {
+    }
+
+    public record ChatPage(List<ChatRow> items, long total, int page, int size, ChatTotals totals) {
+    }
+
+    @GetMapping("/billing/chat")
+    public ChatPage chat(
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) ChatBilling.Status status,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            HttpServletRequest request
+    ) {
+        ChatQuery query = new ChatQuery(currentUser(request).id(), model, status, from, to);
+        int pageSize = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
+        int pageIndex = Math.max(0, page);
+        var totals = chatBilling.totals(query);
+        return new ChatPage(
+                chatBilling.find(query, pageIndex, pageSize).stream().map(ChatRow::from).toList(),
+                chatBilling.count(query), pageIndex, pageSize,
+                new ChatTotals(totals.records(), totals.inputTokens(), totals.outputTokens(), totals.credits()));
+    }
+
+    @GetMapping("/billing/chat/export")
+    public void exportChat(
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) ChatBilling.Status status,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to,
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) throws IOException {
+        ChatQuery query = new ChatQuery(currentUser(request).id(), model, status, from, to);
+        response.setContentType("text/csv; charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=\"chat-billing.csv\"");
+        StringBuilder csv = new StringBuilder(
+                "Reply ID,Time,Conversation ID,Model,Status,Input tokens,Output tokens,Credits\n");
+        for (ChatBilling row : chatBilling.findForExport(query)) {
+            csv.append(cell(row.id())).append(',').append(cell(row.createdAt())).append(',')
+                    .append(cell(row.conversationId())).append(',').append(cell(row.model())).append(',')
+                    .append(cell(row.status())).append(',').append(row.inputTokens()).append(',')
+                    .append(row.outputTokens()).append(',').append(row.credits()).append('\n');
         }
         response.getOutputStream().write(csv.toString().getBytes(StandardCharsets.UTF_8));
     }

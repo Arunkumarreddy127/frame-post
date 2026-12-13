@@ -256,6 +256,31 @@ export type BillingTasksPage = {
   };
 };
 
+export type ChatBillingRow = {
+  id: string;
+  createdAt: string;
+  conversationId: string;
+  model: string;
+  status: "COMPLETED" | "FAILED";
+  inputTokens: number;
+  outputTokens: number;
+  credits: number;
+  error: string | null;
+};
+
+export type ChatBillingPage = {
+  items: ChatBillingRow[];
+  total: number;
+  page: number;
+  size: number;
+  totals: {
+    records: number;
+    inputTokens: number;
+    outputTokens: number;
+    credits: number;
+  };
+};
+
 export type CreditBalance = {
   credits: number;
   debt: number;

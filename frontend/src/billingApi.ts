@@ -1,5 +1,6 @@
 import { API_BASE_URL } from "./api";
 import type {
+  ChatBillingPage,
   BillingTasksPage,
   CreditBalance,
   CreditLedgerPage,
@@ -52,6 +53,27 @@ export function getBillingTasks(
 
 export function billingTasksExportUrl(filters: BillingTaskFilters) {
   return `${API_BASE_URL}/api/billing/tasks/export${query({ ...filters })}`;
+}
+
+export type ChatBillingFilters = {
+  model?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+};
+
+export function getChatBilling(
+  filters: ChatBillingFilters,
+  page: number,
+  size: number,
+) {
+  return request<ChatBillingPage>(
+    `/billing/chat${query({ ...filters, page, size })}`,
+  );
+}
+
+export function chatBillingExportUrl(filters: ChatBillingFilters) {
+  return `${API_BASE_URL}/api/billing/chat/export${query({ ...filters })}`;
 }
 
 export function getCreditBalance() {

@@ -76,6 +76,13 @@ public class ChatBillingService {
                 .skip((long) page * size).limit(size), ChatBilling.class);
     }
 
+    private static final int EXPORT_LIMIT = 10_000;
+
+    public List<ChatBilling> findForExport(ChatQuery query) {
+        return mongo.find(new Query(criteria(query)).with(Sort.by(Sort.Direction.DESC, "createdAt"))
+                .limit(EXPORT_LIMIT), ChatBilling.class);
+    }
+
     public long count(ChatQuery query) {
         return mongo.count(new Query(criteria(query)), ChatBilling.class);
     }
