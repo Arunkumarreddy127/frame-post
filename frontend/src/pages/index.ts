@@ -10,3 +10,5 @@ export { LibraryPage } from "./LibraryPage";
 export { ProductionsPage } from "./ProductionsPage";
 export { ProductionDetailPage } from "./ProductionDetailPage";
 export { ProfilePage } from "./ProfilePage";
+export { BillingTasksPage } from "./BillingTasksPage";
+export { PricingPage } from "./PricingPage";

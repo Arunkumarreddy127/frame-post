@@ -96,3 +96,8 @@ framepost:
     max-wait-seconds: ${RUNNINGHUB_MAX_WAIT_SECONDS:3600}
     webhook-base-url: ${RUNNINGHUB_WEBHOOK_BASE_URL:}
     webhook-secret: ${RUNNINGHUB_WEBHOOK_SECRET:}
+  billing:
+    credits-per-inr: ${CREDITS_PER_INR:16}
+    inr-per-usd: ${INR_PER_USD:90}
+    reservation-timeout-minutes: ${CREDIT_RESERVATION_TIMEOUT_MINUTES:120}
+    renewal-grace-days: ${SUBSCRIPTION_RENEWAL_GRACE_DAYS:7}

@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.function.Function;
 
 import com.example.framepost.auth.User;
+import com.example.framepost.billing.GenerationBillingService;
 import com.example.framepost.config.ImageProperties;
 import com.example.framepost.generation.GenerationDefinitionDocument;
 import com.example.framepost.generation.GenerationDefinitionService;
@@ -57,7 +58,12 @@ public class ImageGenerationService {
     private final OpenAiImageClient client;
     private final StorageService storage;
     private final GenerationDefinitionService definitions;
+    private GenerationBillingService billing;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBilling(GenerationBillingService billing) {
+        this.billing = billing;
+    }
     @org.springframework.beans.factory.annotation.Autowired
     public ImageGenerationService(
             ImageGenerationRepository repository,
@@ -182,6 +188,13 @@ public class ImageGenerationService {
         library.forEach(file -> inputs.add(readLibraryFile(file, inputs.size())));
 
         String id = UUID.randomUUID().toString();
+        if (billing != null) {
+            billing.begin(new GenerationBillingService.BeginRequest(id, user.id(),
+                    com.example.framepost.generation.ContentGeneration.Provider.OPENAI, "gpt-image",
+                    com.example.framepost.generation.ContentGeneration.MediaType.IMAGE, "GPT Image", null,
+                    Map.of("model", model, "size", size, "quality", quality, "count", String.valueOf(count),
+                            "hasAttachment", String.valueOf(!inputs.isEmpty()))));
+        }
         String inputPrefix = StorageKeys.inputPrefix(user, id);
         String outputPrefix = StorageKeys.outputPrefix(user, id);
         Set<String> inputNames = new HashSet<>();
@@ -223,6 +236,7 @@ public class ImageGenerationService {
             }
         } catch (ImageRequestException exception) {
             log.warn("OpenAI image generation failed for model {}", model, exception);
+            failBilling(id, exception.getMessage());
             repository.save(record(id, user, pageId, cleanPrompt, model, size, quality, count,
                     inputKeys, List.of(), ImageGenerationStatus.FAILED, exception.getMessage(), now,
                     parentGenerationId, parentResultKey, Map.of(), null));
@@ -230,8 +244,10 @@ public class ImageGenerationService {
         } catch (RuntimeException exception) {
             storedKeys.forEach(this::deleteQuietly);
             if (exception instanceof ResponseStatusException) {
+                failBilling(id, exception.getMessage());
                 throw exception;
             }
+            failBilling(id, "Unable to store the generated images");
             log.error("Storing generated images failed for generation {}", id, exception);
             repository.save(record(id, user, pageId, cleanPrompt, model, size, quality, count,
                     List.of(), List.of(), ImageGenerationStatus.FAILED, "Unable to store the generated images", now,
@@ -241,7 +257,21 @@ public class ImageGenerationService {
         ImageGeneration saved = repository.save(record(id, user, pageId, cleanPrompt, model, size, quality, count,
                 inputKeys, results, ImageGenerationStatus.COMPLETED, null, now,
                 parentGenerationId, parentResultKey, metadata, usage));
+        if (billing != null) {
+            try {
+                billing.complete(id, null, usage);
+            } catch (RuntimeException exception) {
+                // The reservation stays RESERVED and the reconciler settles it from the stored usage.
+                log.warn("Billing settlement failed for generation {}", id, exception);
+            }
+        }
         return ImageGenerationResponse.from(saved, storage::publicUrl);
+    }
+
+    private void failBilling(String id, String message) {
+        if (billing != null) {
+            billing.fail(id, message);
+        }
     }
 
     private static List<String> options(

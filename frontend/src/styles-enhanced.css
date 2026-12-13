@@ -1003,3 +1003,100 @@
     margin-left: 0;
   }
 }
+
+/* ---- Billing & pricing ---- */
+.billing-balance,
+.billing-filters,
+.billing-totals,
+.billing-tabs,
+.billing-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.billing-balance > div {
+  display: grid;
+  padding: 0.75rem 1rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.5rem;
+}
+
+.billing-totals {
+  gap: 1.5rem;
+}
+
+.billing-table-wrap {
+  overflow-x: auto;
+}
+
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.billing-table th,
+.billing-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #d0d7de;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.pricing-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+.pricing-plan ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.account-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+}
+.account-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: sticky;
+  top: 16px;
+}
+.account-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+}
+.account-nav-item:hover,
+.account-nav-item.active {
+  background: rgba(127, 127, 127, 0.14);
+}
+.account-nav-item.active {
+  font-weight: 600;
+}
+.account-content {
+  min-width: 0;
+}
+@media (max-width: 800px) {
+  .account-layout {
+    grid-template-columns: 1fr;
+  }
+  .account-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    position: static;
+  }
+}

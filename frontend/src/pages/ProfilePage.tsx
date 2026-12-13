@@ -1,5 +1,6 @@
 import { FormEvent, useContext, useEffect, useState } from "react";
 import { API_BASE_URL } from "../api";
+import { AccountLayout } from "../components/AccountLayout";
 import { AppShell } from "../components/AppShell";
 import { UserAvatar } from "../components/UserInfo";
 import { UserUpdateContext } from "../components/UserContext";
@@ -76,7 +77,8 @@ export function ProfilePage({ user, onLogout }: ShellRouteProps) {
       sidebar="global"
       chatPanel={false}
     >
-      <section className="panel form-panel">
+      <AccountLayout>
+<section className="panel form-panel">
         <div>
           <p className="eyebrow">Account</p>
           <h2 className="app-page-title">Profile</h2>
@@ -179,6 +181,7 @@ export function ProfilePage({ user, onLogout }: ShellRouteProps) {
           </div>
         </form>
       </section>
+</AccountLayout>
     </AppShell>
   );
 }

@@ -103,12 +103,13 @@ export type GenerationStatus = "PROCESSING" | "COMPLETED" | "FAILED";
 export type GenerationEstimate = {
   workflowKey: string;
   instanceType: string;
-  estimatedUsd: number | null;
-  minimumUsd: number | null;
-  maximumUsd: number | null;
+  estimatedCredits: number | null;
+  minimumCredits: number | null;
+  maximumCredits: number | null;
   sampleCount: number;
   basis: string;
   message: string;
+  balanceCredits: number;
 };
 
 /** A stored input (`slot` set) or output (`type` set) file. */
@@ -140,13 +141,8 @@ export type Generation = {
   mediaType: "IMAGE" | "VIDEO";
   workflowKey: string | null;
   instanceType: string | null;
-  usage: {
-    consumeMoney: string | null;
-    consumeCoins: string | null;
-    taskCostTime: string | null;
-    thirdPartyConsumeMoney: string | null;
-    fetchedAt: string | null;
-  } | null;
+  estimatedCredits: number | null;
+  actualCredits: number | null;
   inputs: Record<string, string>;
   status: GenerationStatus;
   error: string | null;
@@ -233,3 +229,81 @@ export type ProductionItem = {
   generation: Generation;
 };
 
+
+export type BillingTask = {
+  id: string;
+  startedAt: string;
+  taskName: string;
+  generationType: string;
+  status: GenerationStatus;
+  durationMs: number | null;
+  billableDurationMs: number | null;
+  estimatedCredits: number | null;
+  actualCredits: number | null;
+  error: string | null;
+};
+
+export type BillingTasksPage = {
+  items: BillingTask[];
+  total: number;
+  page: number;
+  size: number;
+  totals: {
+    records: number;
+    billableDurationMs: number;
+    estimatedCredits: number;
+    actualCredits: number;
+  };
+};
+
+export type CreditBalance = {
+  credits: number;
+  debt: number;
+  lots: { creditsRemaining: number; expiresAt: string | null }[];
+};
+
+export type CreditLedgerEntry = {
+  createdAt: string;
+  type: string;
+  credits: number;
+  balanceAfter: number;
+  note: string | null;
+  generationId: string | null;
+  planName: string | null;
+};
+
+export type CreditLedgerPage = {
+  items: CreditLedgerEntry[];
+  total: number;
+  page: number;
+  size: number;
+};
+
+export type SubscriptionPlan = {
+  id: string;
+  name: string;
+  description: string | null;
+  credits: number;
+  creditValidityDays: number | null;
+  recurrence: "NONE" | "MONTHLY" | "YEARLY";
+};
+
+export type SubscriptionRequest = {
+  id: string;
+  planId: string;
+  planName: string;
+  credits: number;
+  kind: "NEW" | "RENEWAL";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+  createdAt: string;
+  decidedAt: string | null;
+  adminNote: string | null;
+};
+
+export type Subscription = {
+  planId: string;
+  planName: string;
+  status: "ACTIVE" | "PAST_DUE" | "EXPIRED" | "CANCELLED";
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+};

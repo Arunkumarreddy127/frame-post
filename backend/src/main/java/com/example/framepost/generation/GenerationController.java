@@ -30,6 +30,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import com.example.framepost.auth.AuthService;
 import com.example.framepost.auth.User;
+import com.example.framepost.billing.CreditConversion;
+import com.example.framepost.billing.CreditService;
 import com.example.framepost.config.R2Properties;
 import com.example.framepost.generation.GenerationService.Catalog;
 import com.example.framepost.generation.GenerationService.ImageRequest;
@@ -52,19 +54,25 @@ public class GenerationController {
     private final AuthService authService;
     private final S3Client s3Client;
     private final R2Properties r2Properties;
+    private final CreditService credits;
+    private final CreditConversion conversion;
 
     public GenerationController(
             GenerationService service,
             GenerationEvents events,
             AuthService authService,
             S3Client s3Client,
-            R2Properties r2Properties
+            R2Properties r2Properties,
+            CreditService credits,
+            CreditConversion conversion
     ) {
         this.service = service;
         this.events = events;
         this.authService = authService;
         this.s3Client = s3Client;
         this.r2Properties = r2Properties;
+        this.credits = credits;
+        this.conversion = conversion;
     }
 
     @GetMapping("/generations/catalog")
@@ -73,26 +81,45 @@ public class GenerationController {
         return service.catalog();
     }
 
+    public record CreditEstimate(
+            String workflowKey,
+            String instanceType,
+            Long estimatedCredits,
+            Long minimumCredits,
+            Long maximumCredits,
+            int sampleCount,
+            String basis,
+            String message,
+            long balanceCredits
+    ) {
+    }
+
     @GetMapping({"/generations/estimate", "/pages/{pageId}/generations/estimate"})
-    public GenerationService.GenerationEstimate estimate(
+    public CreditEstimate estimate(
             @PathVariable(required = false) String pageId,
             @RequestParam String workflowKey,
             @RequestParam(required = false) String instanceType,
             @RequestParam Map<String, String> inputs,
             HttpServletRequest request
     ) {
-        return service.estimateRunningHub(
-                currentUser(request), pageId, workflowKey, instanceType, inputs);
+        User user = currentUser(request);
+        return toCredits(user, service.estimateRunningHub(user, pageId, workflowKey, instanceType, inputs));
     }
 
     @GetMapping("/generations/cost-estimate")
-    public GenerationService.GenerationEstimate costEstimate(
+    public CreditEstimate costEstimate(
             @RequestParam String catalogKey,
             @RequestParam Map<String, String> params,
             HttpServletRequest request
     ) {
-        currentUser(request);
-        return service.estimateCatalog(catalogKey, params);
+        User user = currentUser(request);
+        return toCredits(user, service.estimateCatalog(catalogKey, params));
+    }
+
+    private CreditEstimate toCredits(User user, GenerationService.GenerationEstimate usd) {
+        return new CreditEstimate(usd.workflowKey(), usd.instanceType(), conversion.creditsForUsd(usd.estimatedUsd()),
+                conversion.creditsForUsd(usd.minimumUsd()), conversion.creditsForUsd(usd.maximumUsd()),
+                usd.sampleCount(), usd.basis(), usd.message(), credits.balance(user.id()));
     }
 
     /**

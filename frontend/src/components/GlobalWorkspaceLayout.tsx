@@ -9,6 +9,8 @@ import { HomePage } from "../pages/HomePage";
 import { PageEditorPage } from "../pages/PageEditorPage";
 import { PageListPage } from "../pages/PageListPage";
 import { LibraryPage } from "../pages/LibraryPage";
+import { BillingTasksPage } from "../pages/BillingTasksPage";
+import { PricingPage } from "../pages/PricingPage";
 import { ProfilePage } from "../pages/ProfilePage";
 import { ProductionsPage } from "../pages/ProductionsPage";
 import { ProductionDetailPage } from "../pages/ProductionDetailPage";
@@ -53,6 +55,14 @@ export function GlobalWorkspaceLayout({ user, onLogout }: ShellRouteProps) {
         <Route
           path="/profile"
           element={<ProfilePage user={user} onLogout={onLogout} />}
+        />
+        <Route
+          path="/billing/tasks"
+          element={<BillingTasksPage user={user} onLogout={onLogout} />}
+        />
+        <Route
+          path="/pricing"
+          element={<PricingPage user={user} onLogout={onLogout} />}
         />
         <Route path="/chat" element={<Navigate to="/home" replace />} />
         <Route

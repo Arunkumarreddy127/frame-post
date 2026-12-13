@@ -16,6 +16,9 @@ import {
 import { request } from "./api";
 import { CostCatalogPage } from "./CostCatalogPage";
 import { GenerationDefinitionsPage } from "./GenerationDefinitionsPage";
+import { PlansPage } from "./PlansPage";
+import { SubscriptionRequestsPage } from "./SubscriptionRequestsPage";
+import { BillingPage } from "./BillingPage";
 import "./styles.css";
 
 type Admin = { username: string };
@@ -166,6 +169,25 @@ function AdminSidebar({ path }: { path: string }) {
         >
           <Coins size={15} /> Cost catalogue
         </button>
+        <p className="sidebar-section-label">Billing</p>
+        <button
+          className={`sidebar-link${path.startsWith("/plans") ? " active" : ""}`}
+          onClick={() => goTo("/plans")}
+        >
+          <Coins size={15} /> Plans
+        </button>
+        <button
+          className={`sidebar-link${path.startsWith("/subscription-requests") ? " active" : ""}`}
+          onClick={() => goTo("/subscription-requests")}
+        >
+          <Coins size={15} /> Subscription requests
+        </button>
+        <button
+          className={`sidebar-link${path.startsWith("/billing") ? " active" : ""}`}
+          onClick={() => goTo("/billing")}
+        >
+          <Coins size={15} /> Billing
+        </button>
       </nav>
     </aside>
   );
@@ -292,6 +314,12 @@ function AuthenticatedApp({
         <GenerationDefinitionsPage />
       ) : path.startsWith("/cost-catalog") ? (
         <CostCatalogPage />
+      ) : path.startsWith("/plans") ? (
+        <PlansPage />
+      ) : path.startsWith("/subscription-requests") ? (
+        <SubscriptionRequestsPage />
+      ) : path.startsWith("/billing") ? (
+        <BillingPage />
       ) : (
         <HomePage />
       )}

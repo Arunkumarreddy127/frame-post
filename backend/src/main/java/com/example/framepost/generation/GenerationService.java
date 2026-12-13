@@ -2,14 +2,11 @@ package com.example.framepost.generation;
 
 import java.util.ArrayList;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -19,9 +16,9 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.framepost.auth.User;
-import com.example.framepost.cost.CostCatalogEntry;
+import com.example.framepost.billing.GenerationBillingService;
+import com.example.framepost.billing.GenerationPricing;
 import com.example.framepost.cost.CostCatalogService;
-import com.example.framepost.cost.CostCatalogService.CatalogPrice;
 import com.example.framepost.generation.ContentGenerationStore.Cursor;
 import com.example.framepost.generation.ContentGenerationStore.Hydrated;
 import com.example.framepost.image.ImageGenerationService;
@@ -50,8 +47,9 @@ public class GenerationService {
     private final RunningHubGenerationService runningHubService;
     private final LibraryFileResolver libraryFiles;
     private final GenerationDefinitionService definitionService;
-    private final CostCatalogService costCatalog;
+    private final GenerationPricing pricing;
     private ProductionService productions;
+    private GenerationBillingService billing;
 
     @org.springframework.beans.factory.annotation.Autowired
     public GenerationService(
@@ -71,7 +69,7 @@ public class GenerationService {
         this.imageService = imageService;
         this.runningHubService = runningHubService;
         this.definitionService = definitionService;
-        this.costCatalog = costCatalog;
+        this.pricing = costCatalog == null ? null : new GenerationPricing(costCatalog);
     }
 
     public GenerationService(
@@ -87,6 +85,11 @@ public class GenerationService {
 
     public void setProductionService(ProductionService productions) {
         this.productions = productions;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBilling(GenerationBillingService billing) {
+        this.billing = billing;
     }
 
     public record GenerationProvider(
@@ -141,12 +144,8 @@ public class GenerationService {
         }
         String tier = instanceType == null || instanceType.isBlank() ? "default" : instanceType;
 
-        // Use cost_catalog_entries for all estimates
-        if (costCatalog != null) {
-            GenerationEstimate catalogEstimate = estimateFromCatalog(workflowKey, tier, inputs);
-            if (catalogEstimate != null) {
-                return catalogEstimate;
-            }
+        if (pricing != null) {
+            return toEstimate(pricing.runningHub(workflowKey, tier, inputs));
         }
 
         // No catalogue price available
@@ -154,116 +153,15 @@ public class GenerationService {
                 "No pricing configured in the cost catalogue for this workflow.");
     }
 
-    /**
-     * Progressive matching on cost catalogue entries for a workflow. Returns null if no prices found,
-     * allowing fallback to historical data. Tries: exact → duration+resolution → resolution → duration → any.
-     */
-    private GenerationEstimate estimateFromCatalog(String workflowKey, String tier, Map<String, String> inputs) {
-        Map<String, String> inputsWithTier = new LinkedHashMap<>(inputs == null ? Map.of() : inputs);
-        inputsWithTier.put("instanceType", tier);
-
-        List<CostCatalogEntry> matched = costCatalog.estimateByProgressiveMatch(workflowKey, inputsWithTier);
-        if (matched.isEmpty()) {
-            return null; // No catalogue prices; fall back to historical
-        }
-
-        // Calculate median from matched catalogue prices
-        List<BigDecimal> amounts = matched.stream()
-                .map(CostCatalogEntry::amountUsd)
-                .filter(Objects::nonNull)
-                .toList();
-        if (amounts.isEmpty()) {
-            return null; // All entries unpriced; fall back to historical
-        }
-
-        // Determine basis based on what matched
-        String basis;
-        String message;
-        if (matched.size() == 1 && matched.getFirst().amountUsd() != null) {
-            CostCatalogEntry single = matched.getFirst();
-            if (comparableInputs(single.dimensions()).equals(comparableInputs(inputs))) {
-                basis = "CATALOG";
-                message = "Cost catalogue price for this exact configuration.";
-            } else {
-                basis = determineCatalogBasis(single.dimensions(), inputs);
-                message = determineCatalogMessage(basis);
-            }
-        } else {
-            basis = determineCatalogBasis(matched.getFirst().dimensions(), inputs);
-            message = determineCatalogMessage(basis);
-        }
-
-        // Calculate median, min, max
-        BigDecimal median = median(amounts);
-        BigDecimal min = amounts.stream().min(BigDecimal::compareTo).orElseThrow();
-        BigDecimal max = amounts.stream().max(BigDecimal::compareTo).orElseThrow();
-
-        return new GenerationEstimate(workflowKey, tier, median, min, max, matched.size(), basis, message);
-    }
-
-    private static String determineCatalogBasis(Map<String, String> entryDimensions, Map<String, String> inputs) {
-        if (comparableInputs(entryDimensions).equals(comparableInputs(inputs))) {
-            return "CATALOG";
-        } else if (hasDimension(entryDimensions, "duration") && hasDimension(entryDimensions, "longestSide")) {
-            return "CATALOG_SAME_DURATION_RESOLUTION";
-        } else if (hasDimension(entryDimensions, "longestSide")) {
-            return "CATALOG_SAME_RESOLUTION";
-        } else if (hasDimension(entryDimensions, "duration")) {
-            return "CATALOG_SAME_DURATION";
-        }
-        return "CATALOG";
-    }
-
-    private static String determineCatalogMessage(String basis) {
-        return switch (basis) {
-            case "CATALOG" -> "Cost catalogue price for this exact configuration.";
-            case "CATALOG_SAME_DURATION_RESOLUTION" -> "No exact match; based on the same duration and resolution (from catalogue).";
-            case "CATALOG_SAME_RESOLUTION" -> "No exact match; based on the same resolution (from catalogue).";
-            case "CATALOG_SAME_DURATION" -> "No exact match; based on the same duration (from catalogue).";
-            default -> "Cost catalogue price.";
-        };
-    }
-
-    private static boolean hasDimension(Map<String, String> dimensions, String key) {
-        String value = dimensions.get(key);
-        return value != null && !value.isBlank();
-    }
-
     /** Estimate from the admin cost catalogue for workflows such as GPT image, which have no run history. */
     public GenerationEstimate estimateCatalog(String catalogKey, Map<String, String> params) {
-        CatalogPrice price = costCatalog.estimate(catalogKey, params);
-        if (price.unitUsd() == null) {
-            return new GenerationEstimate(catalogKey, null, null, null, null, 0, "CATALOG_UNPRICED",
-                    "No price is set in the cost catalogue for this configuration.");
-        }
-        String message = price.count() > 1
-                ? "Cost catalogue price for " + price.count() + " images."
-                : "Cost catalogue price for this exact configuration.";
-        return new GenerationEstimate(catalogKey, null, price.totalUsd(), price.totalUsd(), price.totalUsd(),
-                0, "CATALOG", message);
+        return toEstimate(pricing.catalog(catalogKey, params));
     }
 
-    private static BigDecimal median(List<BigDecimal> values) {
-        List<BigDecimal> sorted = values.stream().sorted().toList();
-        int middle = sorted.size() / 2;
-        if (sorted.size() % 2 == 1) {
-            return sorted.get(middle).setScale(6, RoundingMode.HALF_UP);
-        }
-        return sorted.get(middle - 1).add(sorted.get(middle))
-                .divide(BigDecimal.valueOf(2), 6, RoundingMode.HALF_UP);
-    }
-
-    private static Map<String, String> comparableInputs(Map<String, String> inputs) {
-        Map<String, String> comparable = new LinkedHashMap<>();
-        if (inputs != null) {
-            inputs.forEach((key, value) -> {
-                if (!Set.of("prompt", "negativePrompt", "seed", "workflowKey", "instanceType")
-                        .contains(key) && value != null && !value.isBlank()) {
-                    comparable.put(key, value);
-                }
-            });
-        }
-        return comparable;
+    private static GenerationEstimate toEstimate(GenerationPricing.PriceEstimate estimate) {
+        return new GenerationEstimate(estimate.workflowKey(), estimate.instanceType(), estimate.estimatedUsd(),
+                estimate.minimumUsd(), estimate.maximumUsd(), estimate.sampleCount(), estimate.basis(),
+                estimate.message());
     }
 
     public Catalog catalog() {
@@ -360,18 +258,18 @@ public class GenerationService {
                 user.id(), pageId, globalOnly, parseProvider(provider), workflowKey, parseCursor(before), size + 1);
         boolean more = rows.size() > size;
         List<ContentGeneration> pageRows = more ? rows.subList(0, size) : rows;
-        List<GenerationResponse> items = store.hydrate(pageRows).stream().map(this::toResponse).toList();
+        List<GenerationResponse> items = responses(store.hydrate(pageRows));
         String next = more ? new Cursor(pageRows.getLast().createdAt(), pageRows.getLast().id()).encode() : null;
         return new PagedResponse<>(items, next);
     }
 
     public GenerationResponse get(User user, String pageId, String id) {
-        return toResponse(load(user, pageId, id));
+        return responses(List.of(load(user, pageId, id))).getFirst();
     }
 
     public List<GenerationResponse> getMany(User user, String pageId, List<String> ids) {
         validateScope(user, pageId);
-        Map<String, GenerationResponse> byId = ids.stream()
+        List<Hydrated> loaded = ids.stream()
                 .distinct()
                 .map(id -> {
                     try {
@@ -381,7 +279,9 @@ public class GenerationService {
                     }
                 })
                 .filter(hydrated -> hydrated != null)
-                .collect(Collectors.toMap(hydrated -> hydrated.generation().id(), this::toResponse));
+                .toList();
+        Map<String, GenerationResponse> byId = responses(loaded).stream()
+                .collect(Collectors.toMap(GenerationResponse::id, response -> response));
         return ids.stream().distinct().filter(byId::containsKey).map(byId::get).toList();
     }
 
@@ -394,7 +294,7 @@ public class GenerationService {
                 user.id(), parent.pageId(), id, parseCursor(before), size + 1);
         boolean more = rows.size() > size;
         List<ContentGeneration> pageRows = more ? rows.subList(0, size) : rows;
-        List<GenerationResponse> items = store.hydrate(pageRows).stream().map(this::toResponse).toList();
+        List<GenerationResponse> items = responses(store.hydrate(pageRows));
         String next = more ? new Cursor(pageRows.getLast().createdAt(), pageRows.getLast().id()).encode() : null;
         return new PagedResponse<>(items, next);
     }
@@ -471,13 +371,19 @@ public class GenerationService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Generation not found"));
     }
 
-    private GenerationResponse toResponse(Hydrated hydrated) {
+    private List<GenerationResponse> responses(List<Hydrated> hydrated) {
+        Map<String, GenerationBillingService.GenerationCredits> credits = billing == null ? Map.of()
+                : billing.creditsFor(hydrated.stream().map(item -> item.generation().id()).toList());
+        return hydrated.stream().map(item -> toResponse(item, credits.get(item.generation().id()))).toList();
+    }
+
+    private GenerationResponse toResponse(Hydrated hydrated, GenerationBillingService.GenerationCredits credits) {
         ContentGeneration generation = hydrated.generation();
         return new GenerationResponse(
                 generation.id(), generation.pageId(), generation.provider(), generation.generationType(),
                 generation.workflowKey(),
                 generation.providerMetadata() == null ? null : generation.providerMetadata().instanceType(),
-                generation.providerMetadata() == null ? null : generation.providerMetadata().usage(),
+                credits == null ? null : credits.estimated(), credits == null ? null : credits.actual(),
                 generation.inputs(), generation.status(), generation.error(),
                 generation.createdAt(), generation.parentGenerationId(), generation.parentResultKey(),
                 hydrated.inputs().stream().map(this::toItem).toList(),

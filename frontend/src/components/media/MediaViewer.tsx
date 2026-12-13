@@ -292,24 +292,14 @@ export function MediaViewer({
                   </div>
                 </section>
               )}
-              {isOutput && generation.usage?.consumeMoney && (
+              {isOutput && generation.actualCredits != null && (
                 <section className="media-viewer-section">
                   <h3>Cost</h3>
                   <dl className="media-viewer-metadata">
                     <div>
-                      <dt>Reported amount</dt>
-                      <dd>{generation.usage.consumeMoney}</dd>
+                      <dt>Credits used</dt>
+                      <dd>{generation.actualCredits}</dd>
                     </div>
-                    <div>
-                      <dt>Unit</dt>
-                      <dd>USD</dd>
-                    </div>
-                    {generation.usage.taskCostTime && (
-                      <div>
-                        <dt>Task time</dt>
-                        <dd>{generation.usage.taskCostTime}</dd>
-                      </div>
-                    )}
                   </dl>
                 </section>
               )}

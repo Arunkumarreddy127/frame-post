@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { LogOut, UserRound } from "lucide-react";
+import { CreditCard, LogOut, ReceiptText, UserRound } from "lucide-react";
 
 type UserInfoProps = {
   username: string;
@@ -80,6 +80,24 @@ export function UserInfo({
           >
             <UserRound size={16} aria-hidden="true" />
             Profile
+          </Link>
+          <Link
+            className="user-menu-item"
+            role="menuitem"
+            to="/billing/tasks"
+            onClick={() => setOpen(false)}
+          >
+            <ReceiptText size={16} aria-hidden="true" />
+            Task &amp; Billing
+          </Link>
+          <Link
+            className="user-menu-item"
+            role="menuitem"
+            to="/pricing"
+            onClick={() => setOpen(false)}
+          >
+            <CreditCard size={16} aria-hidden="true" />
+            Pricing
           </Link>
           <button
             className="user-menu-item"

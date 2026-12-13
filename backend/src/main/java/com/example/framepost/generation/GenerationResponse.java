@@ -4,8 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import com.example.framepost.runninghub.RunningHubUsage;
-
 /** One generation with its text inputs and its stored input and output files. */
 public record GenerationResponse(
         String id,
@@ -14,7 +12,8 @@ public record GenerationResponse(
         ContentGeneration.MediaType mediaType,
         String workflowKey,
         String instanceType,
-        RunningHubUsage usage,
+        Long estimatedCredits,
+        Long actualCredits,
         Map<String, String> inputs,
         ContentGeneration.Status status,
         String error,
@@ -40,7 +39,7 @@ public record GenerationResponse(
             List<MediaItemResponse> inputFiles,
             List<MediaItemResponse> outputs
     ) {
-        this(id, pageId, provider, mediaType, workflowKey, instanceType, null, inputs, status, error, createdAt,
+        this(id, pageId, provider, mediaType, workflowKey, instanceType, null, null, inputs, status, error, createdAt,
                 parentGenerationId, parentResultKey, inputFiles, outputs);
     }
 }

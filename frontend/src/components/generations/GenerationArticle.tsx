@@ -55,9 +55,9 @@ export function GenerationArticle({
               />
             ))}
           </div>
-          {generation.usage?.consumeMoney && (
+          {generation.actualCredits != null && (
             <p className="image-gen-meta status">
-              RunningHub reported cost: ${generation.usage.consumeMoney} USD
+              Cost: {generation.actualCredits} credits
             </p>
           )}
         </>

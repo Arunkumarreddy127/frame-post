@@ -72,8 +72,8 @@ type GenerationComposerPageProps = ShellRouteProps & {
 const FALLBACK_MODELS = ["gpt-image-2.5-sunburst", "gpt-image-2.5-flare"];
 
 const INSTANCE_TYPES: { value: InstanceType; label: string; description: string }[] = [
-  { value: "default", label: "Standard (24GB)", description: "0.2 coins/second" },
-  { value: "plus", label: "Plus (48GB)", description: "0.4 coins/second" },
+  { value: "default", label: "Standard (24GB)", description: "Standard speed" },
+  { value: "plus", label: "Plus (48GB)", description: "Faster, more memory" },
   { value: "ultra", label: "Ultra (84GB)", description: "Higher tier option" },
 ];
 
@@ -1121,9 +1121,9 @@ export function GenerationComposerPage({
             <div className="image-gen-prompt-actions">
               <div className="generation-estimate" role="status" aria-live="polite">
                 {estimateLoading && <span>Calculating estimated cost…</span>}
-                {!estimateLoading && estimate && estimate.estimatedUsd !== null && (
+                {!estimateLoading && estimate && estimate.estimatedCredits !== null && (
                   <>
-                    <strong>Estimated cost: ${estimate.estimatedUsd.toFixed(4)} USD</strong>
+                    <strong>Estimated cost: {estimate.estimatedCredits} credits</strong>
                     {estimate.basis === "CATALOG" ? (
                       <span>{estimate.message}</span>
                     ) : (
@@ -1135,8 +1135,17 @@ export function GenerationComposerPage({
                     )}
                   </>
                 )}
-                {!estimateLoading && estimate && estimate.estimatedUsd === null && !estimateError && (
-                  <span>{estimate.message || "No comparable USD pricing is available yet."}</span>
+                {!estimateLoading && estimate && estimate.estimatedCredits === null && !estimateError && (
+                  <span>{estimate.message || "No comparable pricing is available yet."}</span>
+                )}
+                {!estimateLoading && estimate && (
+                  <span>Balance: {estimate.balanceCredits} credits</span>
+                )}
+                {!estimateLoading && estimate && estimate.estimatedCredits !== null &&
+                  estimate.estimatedCredits > estimate.balanceCredits && (
+                  <span className="error">
+                    Insufficient credits for this generation. <Link to="/pricing">View pricing</Link>
+                  </span>
                 )}
                 {estimateError && <span>{estimateError}</span>}
               </div>
@@ -1151,6 +1160,12 @@ export function GenerationComposerPage({
           {error && (
             <p className="error" role="alert">
               {error}
+              {/insufficient credits/i.test(error) && (
+                <>
+                  {" "}
+                  <Link to="/pricing">View pricing</Link>
+                </>
+              )}
             </p>
           )}
           {generating && (

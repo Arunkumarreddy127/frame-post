@@ -22,6 +22,8 @@ import java.util.function.Function;
 import com.example.framepost.auth.User;
 import com.example.framepost.auth.UserRepository;
 import com.example.framepost.config.RunningHubProperties;
+import com.example.framepost.billing.GenerationBillingService;
+import com.example.framepost.generation.ContentGeneration;
 import com.example.framepost.generation.GenerationEvents;
 import com.example.framepost.generation.LibraryFile;
 import com.example.framepost.generation.MediaMetadata;
@@ -73,6 +75,7 @@ public class RunningHubGenerationService {
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final Set<String> finishing = ConcurrentHashMap.newKeySet();
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private GenerationBillingService billing;
 
     public RunningHubGenerationService(
             RunningHubGenerationRepository repository,
@@ -95,6 +98,11 @@ public class RunningHubGenerationService {
         this.users = users;
         this.transforms = new HashMap<>();
         transforms.forEach(transform -> this.transforms.put(transform.type(), transform));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBilling(GenerationBillingService billing) {
+        this.billing = billing;
     }
 
     @PreDestroy
@@ -183,6 +191,32 @@ public class RunningHubGenerationService {
         }
 
         String id = UUID.randomUUID().toString();
+        reserveCredits(id, user, workflowKey, definition, values, instanceType);
+        try {
+            return startReserved(id, user, pageId, workflowKey, instanceType, definition, workflowId, nodes, uploads,
+                    references, values);
+        } catch (RuntimeException exception) {
+            if (billing != null) {
+                billing.fail(id, failureMessage(exception));
+            }
+            throw exception;
+        }
+    }
+
+    private void reserveCredits(String id, User user, String workflowKey, WorkflowDefinition definition,
+            Map<String, String> values, String instanceType) {
+        if (billing == null) {
+            return;
+        }
+        billing.begin(new GenerationBillingService.BeginRequest(id, user.id(), ContentGeneration.Provider.RUNNINGHUB,
+                workflowKey, "video".equals(definition.output().type())
+                        ? ContentGeneration.MediaType.VIDEO : ContentGeneration.MediaType.IMAGE,
+                definition.label(), instanceType, values));
+    }
+
+    private GenerationResponse startReserved(String id, User user, String pageId, String workflowKey,
+            String instanceType, WorkflowDefinition definition, String workflowId, List<NodeInfo> nodes,
+            Map<String, FileUpload> uploads, Map<String, LibraryFile> references, Map<String, String> values) {
         Map<String, String> inputKeys = new LinkedHashMap<>();
         Map<String, MediaMetadata> metadata = new LinkedHashMap<>();
         for (Map.Entry<String, FileUpload> upload : uploads.entrySet()) {
@@ -258,6 +292,9 @@ public class RunningHubGenerationService {
             }
             String taskId = client.createTask(workflowId, allNodes, webhookUrl(), initial.instanceType());
             repository.findById(id).ifPresent(generation -> repository.save(generation.withTaskId(taskId)));
+            if (billing != null) {
+                billing.attachProviderTaskId(id, taskId);
+            }
             awaitTask(id, definition, taskId);
         } catch (RuntimeException exception) {
             log.warn("RunningHub generation {} failed", id, exception);
@@ -356,6 +393,7 @@ public class RunningHubGenerationService {
             store(key, bytes, output.contentType());
             publish(repository.save(generation.completed(key, output.type(), output.contentType(),
                     MediaMetadata.of(bytes, output.contentType()), usage)));
+            settleBilling(id, usage);
         } catch (RuntimeException exception) {
             log.warn("RunningHub generation {} could not be completed", id, exception);
             failIfProcessing(id, failureMessage(exception));
@@ -373,7 +411,24 @@ public class RunningHubGenerationService {
     private void failIfProcessing(String id, String message) {
         repository.findById(id)
                 .filter(generation -> generation.status() == RunningHubGenerationStatus.PROCESSING)
-                .ifPresent(generation -> publish(repository.save(generation.failed(message))));
+                .ifPresent(generation -> {
+                    publish(repository.save(generation.failed(message)));
+                    if (billing != null) {
+                        billing.fail(id, message);
+                    }
+                });
+    }
+
+    private void settleBilling(String id, RunningHubUsage usage) {
+        if (billing == null) {
+            return;
+        }
+        try {
+            billing.complete(id, usage, null);
+        } catch (RuntimeException exception) {
+            // The reservation stays RESERVED and the reconciler settles it from the stored usage.
+            log.warn("Billing settlement failed for generation {}", id, exception);
+        }
     }
 
     private void publish(RunningHubGeneration generation) {
