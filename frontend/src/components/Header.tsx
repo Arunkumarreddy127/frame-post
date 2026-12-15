@@ -12,12 +12,17 @@ import {
 import { UserInfo } from "./UserInfo";
 
 const navigation = [
-  { label: "Home", to: "/home", icon: Home },
-  { label: "Create", to: "/create", icon: Sparkles },
-  { label: "Library", to: "/library", icon: Library },
-  { label: "Productions", to: "/productions", icon: Archive },
-  { label: "Pages", to: "/pages", icon: Layers },
-  { label: "Files", to: "/files", icon: Files },
+  { label: "Home", to: "/home", icon: Home, hint: "Your starting point" },
+  { label: "Create", to: "/create", icon: Sparkles, hint: "Generate images and videos" },
+  { label: "Library", to: "/library", icon: Library, hint: "Browse your generated and uploaded media" },
+  { label: "Productions", to: "/productions", icon: Archive, hint: "Collect finished results into named sets" },
+  { label: "Pages", to: "/pages", icon: Layers, hint: "Workspaces for a project or character" },
+  {
+    label: "Instruction files",
+    to: "/files",
+    icon: Files,
+    hint: "Reusable instructions the chat can follow",
+  },
 ];
 
 type HeaderProps = {
@@ -53,7 +58,7 @@ export function Header({
                 className={({ isActive }) =>
                   isActive ? "header-nav-link active" : "header-nav-link"
                 }
-                title={item.label}
+                title={item.hint}
               >
                 <item.icon size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>{item.label}</span>

@@ -50,7 +50,10 @@ export function FileEditorArea({ pageId, workspace }: FileEditorAreaProps) {
       ) : (
         <div className="files-empty-state">
           <FileText size={32} strokeWidth={1.5} aria-hidden="true" />
-          <p>Select a file from the explorer, or create a new one.</p>
+          <p>
+            Instruction files are reusable notes the chat follows, such as tone
+            or style rules. Select one from the explorer, or create a new one.
+          </p>
         </div>
       )}
       {error && (

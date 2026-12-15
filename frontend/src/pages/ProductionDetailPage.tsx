@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Clapperboard, Image, Paperclip } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
+import { useConfirm } from "../components/ConfirmDialog";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { getCatalog } from "../generationApi";
 import {
@@ -38,6 +39,7 @@ export function ProductionDetailPage({
 
   const [production, setProduction] = useState<Production | null>(null);
   const [items, setItems] = useState<ProductionItem[]>([]);
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -134,14 +136,14 @@ export function ProductionDetailPage({
   }
 
   async function handleDelete() {
-    if (
-      !production ||
-      !confirm(
-        "Delete this production? Its items will stay in the library."
-      )
-    ) {
-      return;
-    }
+    if (!production) return;
+    const accepted = await confirm({
+      title: "Delete this production?",
+      message: "Its items will stay in the library.",
+      confirmLabel: "Delete production",
+      danger: true,
+    });
+    if (!accepted) return;
 
     try {
       await deleteProduction(activePageId, production.id);
@@ -174,6 +176,13 @@ export function ProductionDetailPage({
 
   async function handleRemoveItem(generationId: string) {
     if (!production) return;
+    const accepted = await confirm({
+      title: "Remove from this production?",
+      message: "The item stays in the library.",
+      confirmLabel: "Remove",
+      danger: true,
+    });
+    if (!accepted) return;
 
     try {
       await removeProductionItem(activePageId, production.id, generationId);
@@ -508,6 +517,7 @@ export function ProductionDetailPage({
           border-color: #d32f2f;
         }
       `}</style>
+      {confirmDialog}
     </AppShell>
   );
 }

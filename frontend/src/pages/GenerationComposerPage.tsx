@@ -34,6 +34,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { PromptHelpers } from "../components/PromptHelpers";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
@@ -263,7 +264,7 @@ function ReferenceImagePreviews({
             {src && <img src={src} alt={image.name} title={image.name} />}
             <button
               type="button"
-              aria-label={`Remove ${image.name}`}
+              aria-label={`Remove ${image.name}`} title={`Remove ${image.name}`}
               onClick={() => onRemove(index)}
             >
               <X size={12} aria-hidden="true" />
@@ -307,7 +308,7 @@ export function GenerationComposerPage({
 
   // State for GPT image generation
   const [models, setModels] = useState(FALLBACK_MODELS);
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(() => searchParams.get("prompt") ?? "");
   const [model, setModel] = useState(FALLBACK_MODELS[0]);
   const [size, setSize] = useState("auto");
   const [quality, setQuality] = useState("auto");
@@ -793,6 +794,24 @@ export function GenerationComposerPage({
         MINIMAX_H3_REFERENCE_INPUTS.some((name) => name === input.name)),
   );
 
+  const isGptProvider = selectedProvider?.id === "gpt-image";
+  const examplePrompts = isVideoWorkflow
+    ? [
+        "A slow cinematic push-in on a rainy neon street at night",
+        "A product spinning on a marble pedestal, soft studio light",
+      ]
+    : [
+        "A cozy reading nook by a window, warm morning light, photorealistic",
+        "Minimalist product photo of a perfume bottle on pastel background",
+      ];
+
+  function insertPromptText(text: string) {
+    const append = (current: string) =>
+      current.trim() ? `${current.trimEnd()}\n\n${text}` : text;
+    if (isGptProvider) setPrompt(append);
+    else setWorkflowValues((current) => ({ ...current, prompt: append(current.prompt ?? "") }));
+  }
+
   const form = (
     <form className="panel image-gen-form generation-composer" onSubmit={submit}>
           <header className="generation-composer-header">
@@ -813,39 +832,6 @@ export function GenerationComposerPage({
             </span>
           </header>
 
-          {generationType.providers.length > 1 && (
-            <section className="image-gen-section">
-              <h3>Provider</h3>
-              <label className="generation-control">
-                <span className="generation-control-label">Provider</span>
-                <span className="generation-select-wrapper">
-                  <select
-                    className="generation-control-field"
-                    value={selectedProvider?.id ?? ""}
-                    onChange={(event) => {
-                      const provider = generationType.providers.find(
-                        (p) => p.id === event.target.value
-                      );
-                      if (provider) setSelectedProvider(provider);
-                    }}
-                    disabled={generating}
-                  >
-                    {generationType.providers.map((provider) => (
-                      <option key={provider.id} value={provider.id}>
-                        {provider.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="image-gen-select-icon"
-                    size={14}
-                    aria-hidden="true"
-                  />
-                </span>
-              </label>
-            </section>
-          )}
-
           <section className="image-gen-section">
             <div className="generation-composer-section-heading">
               <div>
@@ -863,7 +849,7 @@ export function GenerationComposerPage({
                 <div className="image-gen-parent">
                   <img src={parent.url} alt="Original image" />
                   <span>Editing from this image</span>
-                  <button type="button" aria-label="Cancel edit" onClick={() => setParent(null)}>
+                  <button type="button" aria-label="Cancel edit" title="Cancel edit" onClick={() => setParent(null)}>
                     <X size={12} aria-hidden="true" />
                   </button>
                 </div>
@@ -875,7 +861,7 @@ export function GenerationComposerPage({
                     {libraryItems.map((item) => (
                       <li key={item.key}>
                         <img src={item.url} alt={item.name} title="From Library" />
-                        <button type="button" aria-label={`Remove ${item.name}`} onClick={() =>
+                        <button type="button" aria-label={`Remove ${item.name}`} title={`Remove ${item.name}`} onClick={() =>
                           setLibraryItems((current) => current.filter((entry) => entry.key !== item.key))
                         }>
                           <X size={12} aria-hidden="true" />
@@ -886,7 +872,7 @@ export function GenerationComposerPage({
                       <li key={`${file.name}-${index}`}>
                         <img src={URL.createObjectURL(file)} alt={file.name} title="Double-click to view"
                           onDoubleClick={() => setFullView({ url: URL.createObjectURL(file), alt: file.name })} />
-                        <button type="button" aria-label={`Remove ${file.name}`} onClick={() =>
+                        <button type="button" aria-label={`Remove ${file.name}`} title={`Remove ${file.name}`} onClick={() =>
                           setAttachments((current) => current.filter((_, i) => i !== index))
                         }>
                           <X size={12} aria-hidden="true" />
@@ -957,6 +943,14 @@ export function GenerationComposerPage({
                   disabled={generating}
                 />
               ))}
+              {promptDefinition && (
+                <PromptHelpers
+                  pageId={activePageId}
+                  examples={examplePrompts}
+                  disabled={generating}
+                  onInsert={insertPromptText}
+                />
+              )}
               {(canAttachToPrompt || promptDefinition?.maxLength) && (
                 <div className="generation-composer-prompt-footer">
                   {selectedProvider?.id === "gpt-image" && (
@@ -1156,6 +1150,39 @@ export function GenerationComposerPage({
               </button>
             </div>
           </section>
+
+          {generationType.providers.length > 1 && (
+            <section className="image-gen-section">
+              <h3>Provider <small>(optional)</small></h3>
+              <label className="generation-control">
+                <span className="generation-control-label">Provider</span>
+                <span className="generation-select-wrapper">
+                  <select
+                    className="generation-control-field"
+                    value={selectedProvider?.id ?? ""}
+                    onChange={(event) => {
+                      const provider = generationType.providers.find(
+                        (p) => p.id === event.target.value
+                      );
+                      if (provider) setSelectedProvider(provider);
+                    }}
+                    disabled={generating}
+                  >
+                    {generationType.providers.map((provider) => (
+                      <option key={provider.id} value={provider.id}>
+                        {provider.label}{provider.id === generationType.providers[0].id ? " (Recommended)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="image-gen-select-icon"
+                    size={14}
+                    aria-hidden="true"
+                  />
+                </span>
+              </label>
+            </section>
+          )}
 
           {error && (
             <p className="error" role="alert">

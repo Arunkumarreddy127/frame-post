@@ -2,8 +2,10 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
+import { Link } from "react-router-dom";
 import { ChatPanel } from "./ChatPanel";
 import { Header } from "./Header";
 import { PageSidebar } from "./PageSidebar";
@@ -84,6 +86,9 @@ function RenderedAppShell({
   chatPanel = true,
 }: AppShellProps) {
   const { filesExplorer } = useFilesWorkspaceContext();
+  const firstVisit = useRef(
+    window.localStorage.getItem(CHAT_OPEN_KEY) === null,
+  );
   const [chatOpen, setChatOpen] = useState(() => {
     const stored = window.localStorage.getItem(CHAT_OPEN_KEY);
     // First visit: keep the content area roomy on narrower screens.
@@ -93,6 +98,11 @@ function RenderedAppShell({
   useEffect(() => {
     window.localStorage.setItem(CHAT_OPEN_KEY, String(chatOpen));
   }, [chatOpen]);
+
+  const toggleChat = () => {
+    firstVisit.current = false;
+    setChatOpen((current) => !current);
+  };
 
   const showChat = chatPanel && chatOpen;
 
@@ -104,7 +114,7 @@ function RenderedAppShell({
         profileImageUrl={user.profileImageUrl}
         chatPanel={chatPanel}
         chatOpen={showChat}
-        onToggleChat={() => setChatOpen((current) => !current)}
+        onToggleChat={toggleChat}
         onLogout={onLogout}
       />
       <div
@@ -121,6 +131,13 @@ function RenderedAppShell({
         ) : null}
         <main className="app-main">
           <div className="app-main-surface">
+            {sidebar === "page" && pageName && (
+              <nav className="page-breadcrumb" aria-label="Breadcrumb">
+                <Link to="/pages">Pages</Link>
+                <span aria-hidden="true">&gt;</span>
+                <span aria-current="page">{pageName}</span>
+              </nav>
+            )}
             <WorkspaceTabs />
             {pageNameError && sidebar === "page" && (
               <p className="page-workspace-error error" role="alert">
@@ -132,7 +149,15 @@ function RenderedAppShell({
         </main>
         {chatPanel && (
           <aside className="app-chat" hidden={!chatOpen}>
-            <ChatPanel pageId={pageId} />
+            <ChatPanel
+              pageId={pageId}
+              onNoHistory={() => {
+                // First visit with no chats: start collapsed.
+                if (firstVisit.current) {
+                  setChatOpen(false);
+                }
+              }}
+            />
           </aside>
         )}
       </div>

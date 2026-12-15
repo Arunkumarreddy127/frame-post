@@ -14,6 +14,11 @@ type TypeItem = CatalogGenerationType & {
   icon: ReactNode;
 };
 
+const TYPE_DESCRIPTIONS: Record<string, string> = {
+  image: "Turn a text description into images, optionally guided by reference images.",
+  video: "Animate a prompt or an image into a short video clip.",
+};
+
 function getIconForType(typeId: string): ReactNode {
   switch (typeId.toLowerCase()) {
     case "video":
@@ -84,7 +89,24 @@ export function CreatePage({ user, onLogout, pageId }: CreatePageProps) {
                     <span className="create-item-icon">{type.icon}</span>
                     <span className="create-item-text">
                       <strong>{type.label}</strong>
-                      <span>{`${type.providers.length} provider${type.providers.length !== 1 ? "s" : ""}`}</span>
+                      <span>{TYPE_DESCRIPTIONS[type.id.toLowerCase()] ?? `Create ${type.label.toLowerCase()}.`}</span>
+                      {type.providers.length > 0 && (
+                        <ul className="create-provider-list">
+                          {type.providers.map((provider, index) => (
+                            <li key={provider.id}>
+                              {provider.label}
+                              {index === 0 && (
+                                <span className="recommended-badge">Recommended</span>
+                              )}
+                              {provider.description && (
+                                <span className="create-provider-description">
+                                  {provider.description}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </span>
                     <ChevronRight
                       className="create-item-chevron"

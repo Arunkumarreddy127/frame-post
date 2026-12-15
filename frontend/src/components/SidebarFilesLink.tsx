@@ -36,7 +36,7 @@ export function SidebarFilesLink({ to, explorer }: SidebarFilesLinkProps) {
           }
         }}
       >
-        <span>Files</span>
+        <span>Instruction files</span>
         <ChevronRight
           className={`sidebar-link-chevron${open ? " open" : ""}`}
           size={16}

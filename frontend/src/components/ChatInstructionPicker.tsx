@@ -113,7 +113,7 @@ export function ChatInstructionPicker({
           <span className="sidebar-section-label">Instruction files</span>
           {files && files.length === 0 && (
             <p className="chat-history-status">
-              No files yet. Create them from Files.
+              No files yet. Create them from Instruction files.
             </p>
           )}
           {[

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { CreditCard, LogOut, ReceiptText, UserRound } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { CircleHelp, CreditCard, LogOut, ReceiptText, UserRound } from "lucide-react";
 import { getCreditBalance } from "../billingApi";
+import {
+  ONBOARDING_DISMISS_KEY,
+  ONBOARDING_RESET_EVENT,
+} from "./Homepage";
 import type { CreditBalance } from "../types";
 
 type UserInfoProps = {
@@ -40,6 +44,7 @@ export function UserInfo({
   const [balanceLoading, setBalanceLoading] = useState(false);
   const [balanceError, setBalanceError] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!open) return;
@@ -134,6 +139,21 @@ export function UserInfo({
             <CreditCard size={16} aria-hidden="true" />
             Pricing
           </Link>
+          <button
+            className="user-menu-item"
+            role="menuitem"
+            type="button"
+            title="Show the getting started checklist again"
+            onClick={() => {
+              setOpen(false);
+              window.localStorage.removeItem(ONBOARDING_DISMISS_KEY);
+              window.dispatchEvent(new Event(ONBOARDING_RESET_EVENT));
+              navigate("/home");
+            }}
+          >
+            <CircleHelp size={16} aria-hidden="true" />
+            Getting started
+          </button>
           <button
             className="user-menu-item"
             role="menuitem"

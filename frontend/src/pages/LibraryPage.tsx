@@ -274,11 +274,23 @@ export function LibraryPage({ user, onLogout, pageId }: LibraryPageProps) {
           <p className="status error" role="alert">{loadError || actionError}</p>
         )}
         {!loadError && !loading && visibleItems.length === 0 && (
-          <p className="status">
-            {allItems.length === 0
-              ? "Nothing here yet."
-              : "No media matches these filters."}
-          </p>
+          allItems.length === 0 ? (
+            <div className="empty-state">
+              <p>
+                Your Library collects every image and video you generate or
+                use as input. Generate something to see it here.
+              </p>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => navigate(pageId ? `/pages/${pageId}/create` : "/create")}
+              >
+                Start creating
+              </button>
+            </div>
+          ) : (
+            <p className="status">No media matches these filters.</p>
+          )
         )}
         {grouped ? (
           <div className="library-generation-groups">

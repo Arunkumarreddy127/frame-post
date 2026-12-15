@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { AppShell } from "../components/AppShell";
+import { useConfirm } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import {
   listProductions,
@@ -26,6 +27,7 @@ export function ProductionsPage({
   const [productions, setProductions] = useState<Production[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { confirm, dialog: confirmDialog } = useConfirm();
   const [showNewForm, setShowNewForm] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
@@ -75,9 +77,13 @@ export function ProductionsPage({
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this production? Its items will stay in the library.")) {
-      return;
-    }
+    const accepted = await confirm({
+      title: "Delete this production?",
+      message: "Its items will stay in the library.",
+      confirmLabel: "Delete production",
+      danger: true,
+    });
+    if (!accepted) return;
 
     try {
       await deleteProduction(activePageId, id);
@@ -158,8 +164,18 @@ export function ProductionsPage({
       {loading ? (
         <p className="status">Loading productions...</p>
       ) : productions.length === 0 ? (
-        <div className="panel">
-          <p className="status">No productions yet.</p>
+        <div className="empty-state">
+          <p>
+            Productions group your best results into named sets, such as a
+            campaign or a shoot. Create one, then add generations to it.
+          </p>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => setShowNewForm(true)}
+          >
+            Create a production
+          </button>
         </div>
       ) : (
         <div className="production-grid">
@@ -268,6 +284,7 @@ export function ProductionsPage({
           border-top: 1px solid #f0f0f0;
         }
       `}</style>
+      {confirmDialog}
     </AppShell>
   );
 }

@@ -65,8 +65,8 @@ export function FilesPage({ user, onLogout }: ShellRouteProps) {
   ) : (
     <section className="files-index">
       <PageHeader
-        title="Files"
-        description="Browse and edit your instruction files."
+        title="Instruction files"
+        description="Reusable instructions the chat can follow. Add one to guide tone, style or rules."
         primaryAction={{
           label: "New file",
           icon: <Plus size={16} />,
@@ -394,7 +394,7 @@ export function FilesPage({ user, onLogout }: ShellRouteProps) {
     <AppShell
       user={user}
       onLogout={onLogout}
-      pageTitle="Files"
+      pageTitle="Instruction files"
       sidebar={pageId ? "page" : "global"}
       pageId={pageId}
       backTo={pageId ? "/pages" : undefined}

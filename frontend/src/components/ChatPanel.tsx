@@ -1,4 +1,5 @@
 import {
+  Fragment,
   FormEvent,
   useEffect,
   useLayoutEffect,
@@ -57,7 +58,32 @@ import type {
 
 type ChatPanelProps = {
   pageId?: string;
+  onNoHistory?: () => void;
 };
+
+const SUGGESTED_PROMPTS = [
+  "Help me write a detailed prompt for a product photo",
+  "Suggest five visual styles for a fashion campaign",
+  "Turn this idea into a short video script",
+];
+
+function modelHint(model: string) {
+  const name = model.toLowerCase();
+  if (/(mini|nano|flash|haiku)/.test(name)) return "Fast";
+  if (/(pro|opus|o1|o3|max)/.test(name)) return "Most capable";
+  return "Balanced";
+}
+
+function historyGroup(updatedAt: string) {
+  const day = new Date(updatedAt);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const days = Math.floor((start.getTime() - day.getTime()) / 86_400_000) + 1;
+  if (days <= 1) return "Today";
+  if (days <= 2) return "Yesterday";
+  if (days <= 7) return "Previous 7 days";
+  return "Older";
+}
 
 type ChatView = "list" | "conversation";
 
@@ -70,7 +96,7 @@ const CHAT_ATTACHMENT_TYPES = [
 const MAX_CHAT_ATTACHMENTS = 4;
 const MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
-export function ChatPanel({ pageId }: ChatPanelProps) {
+export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
   const activePageId = pageId;
   const [view, setView] = useState<ChatView>("list");
   const [chatModels, setChatModels] = useState<ChatModel[]>([]);
@@ -173,6 +199,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
         setChatModels(availableModels);
         setModel(availableModels[0] ?? "");
         setConversations(loaded);
+        if (loaded.length === 0) onNoHistory?.();
         const requestedConversation = loaded.find(
           (item) => item.id === requestedConversationId,
         );
@@ -872,12 +899,13 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
           <span className="chat-model-select">
             <select
               value={model}
+              title="Fast models reply quickly; most capable models handle harder tasks"
               disabled={sending || chatModels.length === 0}
               onChange={(event) => setModel(event.target.value)}
             >
               {chatModels.map((chatModel) => (
                 <option key={chatModel} value={chatModel}>
-                  {chatModel}
+                  {chatModel} · {modelHint(chatModel)}
                 </option>
               ))}
             </select>
@@ -931,7 +959,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
                   disabled={sending}
                   onChange={() => void toggleAllChats()}
                 />
-                <span>All chats</span>
+                <span>Include chats from all pages</span>
               </label>
             )}
             {loading ? (
@@ -940,10 +968,16 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
               <p className="chat-history-status">No chats yet.</p>
             ) : (
               <div className="chat-history-list">
-                <span className="sidebar-section-label">History</span>
-                {conversations.map((item) => (
+                {conversations.map((item, index) => (
+                  <Fragment key={item.id}>
+                    {(index === 0 ||
+                      historyGroup(conversations[index - 1].updatedAt) !==
+                        historyGroup(item.updatedAt)) && (
+                      <span className="sidebar-section-label">
+                        {historyGroup(item.updatedAt)}
+                      </span>
+                    )}
                   <button
-                    key={item.id}
                     className={
                       item.id === conversation?.id
                         ? "chat-history-item active"
@@ -963,6 +997,7 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
                       </span>
                     )}
                   </button>
+                  </Fragment>
                 ))}
               </div>
             )}
@@ -1032,7 +1067,20 @@ export function ChatPanel({ pageId }: ChatPanelProps) {
           >
             {!conversation && !loading ? (
               <div className="chat-empty-state">
-                <p>Ask anything to start a new conversation.</p>
+                <p>Ask anything to start a new conversation, or try one of these:</p>
+                <ul className="chat-suggestions">
+                  {SUGGESTED_PROMPTS.map((suggestion) => (
+                    <li key={suggestion}>
+                      <button
+                        type="button"
+                        className="prompt-example-chip"
+                        onClick={() => setDraft(suggestion)}
+                      >
+                        {suggestion}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : (
               <>
