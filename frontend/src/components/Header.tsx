@@ -54,7 +54,7 @@ export function Header({
               <NavLink
                 key={item.to}
                 to={item.to}
-                end
+                end={item.to !== "/pages"}
                 className={({ isActive }) =>
                   isActive ? "header-nav-link active" : "header-nav-link"
                 }
