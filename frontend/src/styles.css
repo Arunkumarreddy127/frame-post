@@ -579,7 +579,8 @@ textarea {
 
 .library-panel {
   display: grid;
-  max-width: 68rem;
+  width: 100%;
+  max-width: none;
   gap: 1.5rem;
   padding: 0.25rem 0 2rem;
 }
