@@ -61,7 +61,7 @@ export function Header({
                 title={item.hint}
               >
                 <item.icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                <span>{item.label}</span>
+                <span className="header-nav-label" data-label={item.label}>{item.label}</span>
               </NavLink>
             ))}
           </nav>

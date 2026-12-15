@@ -1133,7 +1133,7 @@ export function GenerationComposerPage({
                   <span>{estimate.message || "No comparable pricing is available yet."}</span>
                 )}
                 {!estimateLoading && estimate && (
-                  <span>Balance: {estimate.balanceCredits} credits</span>
+                  <span className="generation-estimate-balance">Balance: {estimate.balanceCredits} credits</span>
                 )}
                 {!estimateLoading && estimate && estimate.estimatedCredits !== null &&
                   estimate.estimatedCredits > estimate.balanceCredits && (

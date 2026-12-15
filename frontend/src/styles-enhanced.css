@@ -1407,12 +1407,16 @@ a[href],
 }
 
 /* Links in text should be clearly marked */
-a:not([class*="button"]):not([class*="card"]):not([class*="link"]) {
+p a:not([class]),
+.status a,
+.error a {
   color: #1f6feb;
   text-decoration: underline;
 }
 
-a:not([class*="button"]):not([class*="card"]):not([class*="link"]):hover {
+p a:not([class]):hover,
+.status a:hover,
+.error a:hover {
   color: #1a5fd1;
   text-decoration-thickness: 2px;
 }

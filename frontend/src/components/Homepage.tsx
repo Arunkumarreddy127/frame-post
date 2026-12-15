@@ -1,4 +1,4 @@
-import { Check, FolderOpen, Layers, Sparkles, X, type LucideIcon } from "lucide-react";
+import { Archive, Check, FileText, FolderOpen, Layers, Sparkles, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../api";
@@ -34,6 +34,18 @@ const shortcuts: {
     label: "Library",
     description: "Browse your inputs and outputs.",
     icon: FolderOpen,
+  },
+  {
+    to: "/productions",
+    label: "Productions",
+    description: "Group results into collections.",
+    icon: Archive,
+  },
+  {
+    to: "/files",
+    label: "Instruction files",
+    description: "Reusable rules for the chat.",
+    icon: FileText,
   },
 ];
 
@@ -101,6 +113,7 @@ export function Homepage({ user }: HomepageProps) {
     .slice()
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const recentGeneration = data?.generations[0];
+  const recentOutput = recentGeneration?.outputs[0];
 
   function submitPrompt(event: FormEvent) {
     event.preventDefault();
@@ -162,14 +175,40 @@ export function Homepage({ user }: HomepageProps) {
           </button>
         </form>
         {(recentPage || recentGeneration) && (
-          <p className="home-continue-links">
+          <div className="home-continue-cards">
             {recentPage && (
-              <Link to={`/pages/${recentPage.id}`}>Continue in {recentPage.name}</Link>
+              <Link className="home-continue-card" to={`/pages/${recentPage.id}`}>
+                {recentPage.profileImageUrl ? (
+                  <img src={recentPage.profileImageUrl} alt="" />
+                ) : (
+                  <span className="home-continue-thumb" aria-hidden="true">
+                    {recentPage.name.trim().charAt(0).toUpperCase() || "P"}
+                  </span>
+                )}
+                <span className="home-continue-text">
+                  <small>Continue in page</small>
+                  <strong>{recentPage.name}</strong>
+                </span>
+              </Link>
             )}
             {recentGeneration && (
-              <Link to="/library">View your latest generation</Link>
+              <Link className="home-continue-card" to="/library">
+                {recentOutput?.mediaType === "image" ? (
+                  <img src={recentOutput.url} alt="" />
+                ) : recentOutput?.mediaType === "video" ? (
+                  <video src={recentOutput.url} muted playsInline preload="metadata" />
+                ) : (
+                  <span className="home-continue-thumb" aria-hidden="true">
+                    <FolderOpen size={20} />
+                  </span>
+                )}
+                <span className="home-continue-text">
+                  <small>Latest generation</small>
+                  <strong>View in Library</strong>
+                </span>
+              </Link>
             )}
-          </p>
+          </div>
         )}
       </section>
       <ul className="home-shortcuts">

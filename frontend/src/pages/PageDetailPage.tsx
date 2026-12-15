@@ -109,10 +109,12 @@ export function PageDetailPage({ user, onLogout }: ShellRouteProps) {
         <p className="page-detail-copy app-page-description">
           {page.description}
         </p>
-        <div className="detail-block">
-          <h3>Bio</h3>
-          <p>{page.bio}</p>
-        </div>
+        {page.bio && page.bio.trim() !== page.description?.trim() && (
+          <div className="detail-block">
+            <h3>Bio</h3>
+            <p>{page.bio}</p>
+          </div>
+        )}
         <div className="meta-grid">
           <div>
             <span className="meta-label">Created</span>

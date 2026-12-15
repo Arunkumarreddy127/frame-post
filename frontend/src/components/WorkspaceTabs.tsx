@@ -112,6 +112,8 @@ export function WorkspaceTabs() {
   }, [availableSignature]);
 
   if (entries.length === 0) return null;
+  // A lone page tab has nothing to switch to or close.
+  if (entries.length === 1 && entries[0].kind === "page") return null;
 
   const entriesByToken = new Map(entries.map((entry) => [entry.token, entry]));
   const orderedTokens = [

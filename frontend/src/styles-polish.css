@@ -1,0 +1,642 @@
+/* UI polish pass: corrects regressions introduced by global rules in styles-enhanced.css. */
+
+/* Touch-target sizing only on touch devices; it was inflating desktop controls. */
+@media (hover: hover) and (pointer: fine) {
+  button,
+  a[href],
+  [role="button"],
+  [role="link"] {
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .files-index-row-header,
+  .page-card-link,
+  .production-card-link,
+  .library-card button {
+    min-height: 0;
+  }
+}
+
+.home-continue-links a,
+.page-workspace-identity,
+.page-workspace-name,
+.brand-mark,
+.header-nav-link,
+.page-breadcrumb a {
+  text-decoration: none;
+}
+
+.home-continue-links a {
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+.home-continue-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Chat panel */
+.chat-panel,
+.chat-composer-dock,
+.chat-composer,
+.chat-composer-toolbar {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.chat-composer-toolbar {
+  flex-wrap: nowrap;
+}
+
+.chat-model-control {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.chat-model-select {
+  max-width: 100%;
+}
+
+.chat-model-control select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+.chat-composer-toolbar > * {
+  flex-shrink: 0;
+}
+
+.chat-composer-toolbar > .chat-model-control {
+  flex-shrink: 1;
+}
+
+.chat-all-chats-toggle {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.45rem;
+  min-height: 0;
+  padding: 0.15rem 0.1rem;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #57606a;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.chat-all-chats-toggle:hover {
+  background: transparent;
+  color: #1f2328;
+}
+
+.chat-history-list {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.chat-history-item {
+  padding-block: 0.45rem;
+  line-height: 1.35;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.chat-history-item > * {
+  margin: 0;
+}
+
+/* Home */
+.home-page {
+  max-width: 64rem;
+}
+
+.home-quick-prompt {
+  max-width: 44rem;
+}
+
+.home-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.85rem;
+  max-width: none;
+}
+
+.home-shortcut,
+.home-shortcut strong,
+.home-shortcut span {
+  text-decoration: none;
+}
+
+.home-shortcut {
+  color: #1f2328;
+}
+
+.home-shortcut > span:last-child {
+  color: #57606a;
+}
+
+/* Create */
+.create-item,
+.create-item strong,
+.create-item span,
+
+.create-item {
+  align-items: flex-start;
+}
+
+.create-item-icon {
+  align-self: flex-start;
+}
+
+.create-item-chevron {
+  align-self: center;
+}
+
+.create-list {
+  align-items: stretch;
+}
+
+.create-list > li {
+  display: flex;
+}
+
+.create-list > li > .create-item {
+  flex: 1;
+}
+
+.create-provider-list li {
+  color: #1f2328;
+  font-weight: 600;
+}
+
+.create-provider-description {
+  display: block;
+  color: #57606a;
+  font-weight: 400;
+}
+
+.recommended-badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #dafbe1;
+  color: #116329;
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Generation composer footer */
+.generation-composer .image-gen-prompt-actions {
+  box-shadow: 0 -6px 12px -8px rgb(31 35 40 / 18%);
+}
+
+.generation-estimate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-right: auto;
+  min-width: 0;
+  color: #57606a;
+  font-size: 0.85rem;
+}
+
+.generation-estimate strong {
+  color: #1f2328;
+}
+
+.generation-estimate-balance {
+  color: #1f2328;
+  font-weight: 500;
+}
+
+.prompt-instruction-picker {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: stretch;
+  text-align: left;
+}
+
+.prompt-instruction-picker .prompt-helpers-label {
+  text-align: left;
+  color: #57606a;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Library */
+.library-filter-group button {
+  text-transform: none;
+}
+
+.library-filters {
+  align-items: center;
+}
+
+.library-source-filter {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.library-filter-toggles {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Cards that the enhanced stylesheet forced into a grid */
+.page-card {
+  display: flex;
+  align-items: center;
+}
+
+.page-list {
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+}
+
+.page-card-text strong,
+.page-card-text span {
+  overflow-wrap: anywhere;
+}
+
+.page-card-text span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.page-card > .icon-button {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.page-card-link,
+.page-card-link:hover,
+.production-card,
+.production-card:hover {
+  text-decoration: none;
+}
+
+.production-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.production-cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  height: 100%;
+  background: #f6f8fa;
+  color: #8b949e;
+  font-size: 0.8rem;
+}
+
+/* Page workspace */
+.page-workspace-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-workspace-identity {
+  color: #1f2328;
+}
+
+.sidebar-back,
+.sidebar-back span {
+  text-decoration: none;
+}
+
+.page-breadcrumb {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Instruction files */
+.files-index-row {
+  align-items: center;
+}
+
+.files-index-row-header {
+  align-items: center;
+}
+
+.files-index-group {
+  border-color: #eaeef2;
+  box-shadow: none;
+}
+
+.home-continue .home-continue-links a {
+  text-decoration: none;
+}
+
+.home-continue .home-continue-links a:hover {
+  text-decoration: underline;
+}
+
+.page-header-eyebrow {
+  color: #1f6feb;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Nav: reserve the bold width so activating an item does not shift its neighbours */
+.header-nav-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.header-nav-label::after {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  content: attr(data-label);
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Chat history grouping */
+.chat-history-list .sidebar-section-label {
+  display: block;
+  margin: 0.9rem 0 0.3rem;
+  padding: 0 0.6rem;
+}
+
+.chat-history-list .sidebar-section-label:first-child {
+  margin-top: 0.25rem;
+}
+
+.chat-history-list {
+  gap: 0.1rem;
+}
+
+.chat-history-item {
+  border-radius: 0.4rem;
+}
+
+/* Home: continue cards */
+.home-continue-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.home-continue-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 15rem;
+  padding: 0.6rem 0.9rem 0.6rem 0.6rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.6rem;
+  background: #fff;
+  color: #1f2328;
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.home-continue-card:hover {
+  border-color: rgb(31 111 235 / 50%);
+  box-shadow: 0 3px 10px rgb(31 111 235 / 8%);
+}
+
+.home-continue-card img,
+.home-continue-thumb {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.45rem;
+  background: rgb(31 111 235 / 10%);
+  color: #1f6feb;
+  font-weight: 700;
+  object-fit: cover;
+}
+
+.home-continue-text {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.home-continue-text small {
+  color: #57606a;
+  font-size: 0.72rem;
+}
+
+.home-continue-text strong {
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Library tiles */
+.library-media-tile .media-tile-preview img,
+.library-media-tile .media-tile-preview video {
+  object-fit: cover;
+}
+
+.media-tile-duration {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.3rem;
+  background: rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.library-load-more {
+  justify-self: center;
+  margin: 0.5rem auto 0;
+}
+
+.library-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Production cards */
+.production-card-wrap {
+  position: relative;
+}
+
+.production-card-wrap .production-card {
+  height: 100%;
+}
+
+.production-card-actions {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.production-card-wrap:hover .production-card-actions,
+.production-card-wrap:focus-within .production-card-actions {
+  opacity: 1;
+}
+
+.production-card-actions .icon-button {
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+}
+
+.production-rename {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border-radius: 0.4rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+}
+
+.production-rename input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Instruction files */
+.files-index-group li {
+  align-items: center;
+}
+
+.files-index-delete:hover:not(:disabled) {
+  background: rgb(207 34 46 / 10%);
+  color: #cf222e;
+}
+
+.files-inline-action,
+.files-index-delete {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+/* Create: spacing */
+.create-sections {
+  gap: 1.25rem;
+}
+
+.create-section > h3 {
+  margin: 0 0 0.75rem;
+}
+
+.create-list {
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.create-item {
+  padding: 1rem 1.1rem;
+  gap: 1rem;
+}
+
+.create-item-text {
+  gap: 0.4rem;
+}
+
+.create-provider-list {
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Create → generation composer: prompt left, settings right when there is room */
+.generation-composer {
+  container-type: inline-size;
+}
+
+@container (min-width: 880px) {
+  .generation-composer > .image-gen-section:first-of-type {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr);
+    column-gap: 1.25rem;
+    align-items: start;
+  }
+
+  .generation-composer > .image-gen-section:first-of-type > * {
+    grid-column: 1 / -1;
+  }
+
+  .generation-composer > .image-gen-section:first-of-type > .image-gen-prompt {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .generation-composer > .image-gen-section:first-of-type > .image-gen-settings-section {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    padding: 0.9rem;
+    border: 1px solid #d0d7de;
+    border-radius: 0.75rem;
+  }
+
+  .generation-composer .image-gen-settings-section .generation-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-continue {
+  gap: 1rem;
+}
+
+.home-continue-card video {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.45rem;
+  object-fit: cover;
+}
+
+@media (hover: none) {
+  .production-card-actions {
+    opacity: 1;
+  }
+}
+
+.files-index-title-row .files-index-open {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+.files-index-title-row .files-inline-action {
+  margin-right: auto;
+}

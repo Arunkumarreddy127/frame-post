@@ -19,6 +19,7 @@ import { useAuth } from "./hooks/useAuth";
 import type { User } from "./types";
 import "./styles.css";
 import "./styles-enhanced.css";
+import "./styles-polish.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 

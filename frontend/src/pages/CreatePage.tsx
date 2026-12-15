@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronRight, Clapperboard, Image, Sparkles } from "lucide-react";
+import { ChevronRight, Clapperboard, Image, Maximize2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import type { ShellRouteProps, CatalogGenerationType } from "../types";
@@ -17,12 +17,15 @@ type TypeItem = CatalogGenerationType & {
 const TYPE_DESCRIPTIONS: Record<string, string> = {
   image: "Turn a text description into images, optionally guided by reference images.",
   video: "Animate a prompt or an image into a short video clip.",
+  upscale: "Increase the resolution of an existing video.",
 };
 
 function getIconForType(typeId: string): ReactNode {
   switch (typeId.toLowerCase()) {
     case "video":
       return <Clapperboard size={20} strokeWidth={1.8} aria-hidden="true" />;
+    case "upscale":
+      return <Maximize2 size={20} strokeWidth={1.8} aria-hidden="true" />;
     case "image":
     default:
       return <Image size={20} strokeWidth={1.8} aria-hidden="true" />;

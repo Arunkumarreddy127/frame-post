@@ -65,6 +65,7 @@ export function FilesPage({ user, onLogout }: ShellRouteProps) {
   ) : (
     <section className="files-index">
       <PageHeader
+        eyebrow="Files"
         title="Instruction files"
         description="Reusable instructions the chat can follow. Add one to guide tone, style or rules."
         primaryAction={{
@@ -240,6 +241,7 @@ export function FilesPage({ user, onLogout }: ShellRouteProps) {
                                 </>
                               )}
                             </div>
+                            {pageId && (
                             <div className="files-index-scope-row">
                               {!editingScope && (
                                 <span>
@@ -308,6 +310,7 @@ export function FilesPage({ user, onLogout }: ShellRouteProps) {
                                   </button>
                                 ))}
                             </div>
+                            )}
                             <small className="files-index-updated">
                               Updated {formatDate(file.updatedAt)}
                             </small>

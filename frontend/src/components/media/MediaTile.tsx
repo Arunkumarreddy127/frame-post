@@ -17,6 +17,11 @@ export function mediaLineageLabel(item: MediaItem) {
   return undefined;
 }
 
+function formatDuration(seconds: number) {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
 type MediaTileProps = {
   item: MediaItem;
   alt: string;
@@ -64,6 +69,11 @@ export function MediaTile({
           </span>
         )}
       </button>
+      {item.mediaType === "video" && item.durationSeconds ? (
+        <span className="media-tile-duration">
+          {formatDuration(item.durationSeconds)}
+        </span>
+      ) : null}
       {lineageLabel && (
         <span className="media-tile-lineage">{lineageLabel}</span>
       )}

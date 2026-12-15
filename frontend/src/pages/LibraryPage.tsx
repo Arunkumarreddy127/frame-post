@@ -224,7 +224,10 @@ export function LibraryPage({ user, onLogout, pageId }: LibraryPageProps) {
               Browse your source files and generated work together.
             </p>
           </div>
-          <span className="library-total">{visibleItems.length} shown</span>
+          <span className="library-total">
+            {visibleItems.length} shown
+            {(inputPage.hasMore || outputPage.hasMore) ? " · more available" : ""}
+          </span>
         </header>
         <div className="library-filters" aria-label="Filter library media">
           <div className="library-filter-group" aria-label="Media role">
@@ -236,7 +239,7 @@ export function LibraryPage({ user, onLogout, pageId }: LibraryPageProps) {
                 aria-pressed={kind === value}
                 onClick={() => setKind(value)}
               >
-                {value === "all" ? "All media" : value}
+                {value === "all" ? "All media" : value === "outputs" ? "Outputs" : "Inputs"}
               </button>
             ))}
           </div>
@@ -308,6 +311,18 @@ export function LibraryPage({ user, onLogout, pageId }: LibraryPageProps) {
           <LibraryMediaGrid items={visibleItems} {...actions} />
         )}
         {loading && <p className="status" role="status">Loading…</p>}
+        {!loading && (inputPage.hasMore || outputPage.hasMore) && (
+          <button
+            type="button"
+            className="secondary-button library-load-more"
+            onClick={() => {
+              if (inputPage.hasMore) inputPage.loadMore();
+              if (outputPage.hasMore) outputPage.loadMore();
+            }}
+          >
+            Load more
+          </button>
+        )}
         {inputPage.hasMore && <div ref={inputSentinel} className="library-scroll-sentinel" />}
         {outputPage.hasMore && <div ref={outputSentinel} className="library-scroll-sentinel" />}
       </section>

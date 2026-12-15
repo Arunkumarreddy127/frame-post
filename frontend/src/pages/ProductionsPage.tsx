@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Archive, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { useConfirm } from "../components/ConfirmDialog";
 import { PageHeader } from "../components/PageHeader";
 import {
   listProductions,
   createProduction,
+  updateProduction,
   deleteProduction,
 } from "../productionApi";
 import { formatDateTime } from "../format";
@@ -32,6 +33,8 @@ export function ProductionsPage({
   const [newName, setNewName] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [creating, setCreating] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
 
   async function loadProductions() {
     try {
@@ -76,6 +79,29 @@ export function ProductionsPage({
     }
   }
 
+  async function handleRename(event: React.FormEvent, prod: Production) {
+    event.preventDefault();
+    const name = renameValue.trim();
+    if (!name || name === prod.name) {
+      setRenamingId(null);
+      return;
+    }
+    try {
+      const updated = await updateProduction(
+        activePageId,
+        prod.id,
+        name,
+        prod.description || undefined,
+      );
+      setProductions((current) =>
+        current.map((entry) => (entry.id === prod.id ? updated : entry)),
+      );
+      setRenamingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to rename production");
+    }
+  }
+
   async function handleDelete(id: string) {
     const accepted = await confirm({
       title: "Delete this production?",
@@ -104,6 +130,7 @@ export function ProductionsPage({
       pageId={activePageId}
     >
       <PageHeader
+        eyebrow="Productions"
         title="All productions"
         description="Organize your generated content into named collections."
         primaryAction={
@@ -180,48 +207,74 @@ export function ProductionsPage({
       ) : (
         <div className="production-grid">
           {productions.map((prod) => (
-            <Link
-              key={prod.id}
-              to={`${activePageId ? `/pages/${activePageId}` : ""}/productions/${prod.id}`}
-              className="production-card"
-            >
-              <div className="production-cover">
-                {prod.coverGenerationId ? (
-                  <img
-                    src={`data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='120'%3E%3Crect fill='%23ccc' width='200' height='120'/%3E%3C/svg%3E`}
-                    alt="Cover"
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                      backgroundColor: "#f0f0f0",
+            <div key={prod.id} className="production-card-wrap">
+              <Link
+                to={`${activePageId ? `/pages/${activePageId}` : ""}/productions/${prod.id}`}
+                className="production-card"
+              >
+                <div className="production-cover">
+                  <div className="production-cover-empty">
+                    <Archive size={28} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{prod.itemCount === 0 ? "No items yet" : "Production"}</span>
+                  </div>
+                </div>
+                <div className="production-info">
+                  <h3>{prod.name}</h3>
+                  {prod.description && <p className="description">{prod.description}</p>}
+                  <p className="item-count">{prod.itemCount} item{prod.itemCount !== 1 ? "s" : ""}</p>
+                </div>
+                <div className="production-meta">
+                  <small>{formatDateTime(prod.updatedAt)}</small>
+                </div>
+              </Link>
+              {renamingId === prod.id ? (
+                <form
+                  className="production-rename"
+                  onSubmit={(event) => void handleRename(event, prod)}
+                >
+                  <input
+                    value={renameValue}
+                    maxLength={120}
+                    onChange={(event) => setRenameValue(event.target.value)}
+                    aria-label={`New name for ${prod.name}`}
+                    autoFocus
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") setRenamingId(null);
                     }}
                   />
-                ) : (
-                  <div
-                    style={{
-                      width: "100%",
-                      height: "100%",
-                      backgroundColor: "#f0f0f0",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: "#999",
+                  <button type="submit" className="icon-button" aria-label="Save name" title="Save" disabled={!renameValue.trim()}>
+                    <Check size={16} aria-hidden="true" />
+                  </button>
+                  <button type="button" className="icon-button" aria-label="Cancel rename" title="Cancel" onClick={() => setRenamingId(null)}>
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </form>
+              ) : (
+                <div className="production-card-actions">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Rename ${prod.name}`}
+                    title="Rename"
+                    onClick={() => {
+                      setRenamingId(prod.id);
+                      setRenameValue(prod.name);
                     }}
                   >
-                    No items
-                  </div>
-                )}
-              </div>
-              <div className="production-info">
-                <h3>{prod.name}</h3>
-                {prod.description && <p className="description">{prod.description}</p>}
-                <p className="item-count">{prod.itemCount} item{prod.itemCount !== 1 ? "s" : ""}</p>
-              </div>
-              <div className="production-meta">
-                <small>{formatDateTime(prod.updatedAt)}</small>
-              </div>
-            </Link>
+                    <Pencil size={15} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button danger-icon"
+                    aria-label={`Delete ${prod.name}`}
+                    title="Delete"
+                    onClick={() => void handleDelete(prod.id)}
+                  >
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}

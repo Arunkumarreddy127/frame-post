@@ -70,6 +70,7 @@ export function PageListPage({ user, onLogout }: ShellRouteProps) {
   return (
     <AppShell user={user} onLogout={onLogout} pageTitle="All Pages">
       <PageHeader
+        eyebrow="Pages"
         title="All pages"
         description="Organize chats, files, and generations by page."
         primaryAction={{
