@@ -1,5 +1,6 @@
 import type { MediaItem } from "../../types";
 import { MediaTile, mediaLineageLabel } from "../media/MediaTile";
+import { formatDate } from "../../format";
 
 type LibraryMediaGridProps = {
   items: MediaItem[];
@@ -32,10 +33,22 @@ export function LibraryMediaGrid({
             onDelete={() => onDelete(item)}
           />
           <div className="library-card-caption">
-            <span className="library-name" title={item.name}>{item.name}</span>
-            <span className="library-kind">
-              {item.slot ? "Input" : "Output"} · {item.mediaType}
-            </span>
+            <h3 className="library-name" title={item.name}>{item.name}</h3>
+            <div className="library-metadata">
+              <div className="library-metadata-row">
+                <span className="library-metadata-label">
+                  {formatDate(item.createdAt)}
+                </span>
+                <span className="library-metadata-label">
+                  {item.mediaType === "video" ? "Video" : "Image"}
+                </span>
+                {item.width && item.height && (
+                  <span className="library-metadata-label">
+                    {item.width}×{item.height}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         </article>
       ))}

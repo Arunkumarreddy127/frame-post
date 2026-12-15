@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Plus } from "lucide-react";
 import { AppShell } from "../components/AppShell";
+import { PageHeader } from "../components/PageHeader";
 import {
   listProductions,
   createProduction,
@@ -95,28 +97,23 @@ export function ProductionsPage({
       sidebar={activePageId ? "page" : "global"}
       pageId={activePageId}
     >
-      <header className="app-page-header">
-        <div>
-          <p className="eyebrow">Productions</p>
-          <h1 className="app-page-title">All productions</h1>
-          <p className="app-page-description">
-            Organize your generated content into named collections.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="All productions"
+        description="Organize your generated content into named collections."
+        primaryAction={
+          !showNewForm
+            ? {
+                label: "New Production",
+                icon: <Plus size={16} />,
+                onClick: () => setShowNewForm(true),
+              }
+            : undefined
+        }
+      />
 
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
 
-      {!showNewForm ? (
-        <div style={{ marginBottom: "1.5rem" }}>
-          <button
-            onClick={() => setShowNewForm(true)}
-            className="primary-button"
-          >
-            + New Production
-          </button>
-        </div>
-      ) : (
+      {showNewForm && (
         <form onSubmit={handleCreate} className="panel" style={{ marginBottom: "1.5rem" }}>
           <div style={{ marginBottom: "1rem" }}>
             <label>Production Name *</label>
