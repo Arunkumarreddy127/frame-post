@@ -252,11 +252,11 @@ export function ProductionDetailPage({
     >
       <Link
         to={activePageId ? `/pages/${activePageId}/productions` : "/productions"}
-        className="secondary-button"
+        className="back-link"
       >
         ← Back to Productions
       </Link>
-      <form className="app-page-header" onSubmit={handleUpdate}>
+      <form className="app-page-header production-detail-header" onSubmit={handleUpdate}>
         <div>
           <p className="eyebrow">Production</p>
           {editing ? (

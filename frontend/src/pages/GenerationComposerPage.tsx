@@ -955,7 +955,6 @@ export function GenerationComposerPage({
               ))}
               {promptDefinition && (
                 <PromptHelpers
-                  pageId={activePageId}
                   examples={examplePrompts}
                   disabled={generating}
                   onInsert={insertPromptText}
