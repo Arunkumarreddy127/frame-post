@@ -40,7 +40,10 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { AppShell } from "../components/AppShell";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { MediaSourcePicker } from "../components/library/MediaSourcePicker";
-import { GenerationFeed } from "../components/generations/GenerationFeed";
+import {
+  GenerationFeed,
+  type PendingGeneration,
+} from "../components/generations/GenerationFeed";
 import {
   createImageGeneration,
   downloadFile,
@@ -335,6 +338,7 @@ export function GenerationComposerPage({
     url: string;
   } | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [pendingImages, setPendingImages] = useState<PendingGeneration[]>([]);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const workflowPromptFileInput = useRef<HTMLInputElement>(null);
@@ -610,7 +614,7 @@ export function GenerationComposerPage({
 
     if (selectedProvider.id === "gpt-image") {
       // GPT Image generation
-      if (!prompt.trim() || generating) return;
+      if (!prompt.trim()) return;
       const input = {
         prompt,
         model,
@@ -633,7 +637,11 @@ export function GenerationComposerPage({
       setLibraryItems([]);
       setParent(null);
       if (fileInput.current) fileInput.current.value = "";
-      setGenerating(true);
+      const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      setPendingImages((current) => [
+        { id: pendingId, prompt: input.prompt, count: input.count },
+        ...current,
+      ]);
       setError("");
       try {
         const generation = await createImageGeneration(input, activePageId);
@@ -670,7 +678,9 @@ export function GenerationComposerPage({
             : "Unable to generate images"
         );
       } finally {
-        setGenerating(false);
+        setPendingImages((current) =>
+          current.filter((item) => item.id !== pendingId)
+        );
       }
     } else {
       // Workflow generation
@@ -1210,6 +1220,7 @@ export function GenerationComposerPage({
       {activePageId && (
           <GenerationFeed
             items={history}
+            pending={selectedProvider?.id === "gpt-image" ? pendingImages : []}
             hasMore={hasMore}
             loading={historyLoading}
             loadError={historyError}

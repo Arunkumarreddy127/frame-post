@@ -12,8 +12,12 @@ import { useConfirm } from "../ConfirmDialog";
 import { GenerationArticle } from "./GenerationArticle";
 import { MediaViewer } from "../media/MediaViewer";
 
+/** A request that has been submitted but has not returned yet. */
+export type PendingGeneration = { id: string; prompt: string; count: number };
+
 type GenerationFeedProps = {
   items: Generation[];
+  pending?: PendingGeneration[];
   hasMore: boolean;
   loading: boolean;
   loadError?: string;
@@ -30,6 +34,7 @@ type GenerationFeedProps = {
  */
 export function GenerationFeed({
   items,
+  pending = [],
   hasMore,
   loading,
   loadError,
@@ -178,7 +183,19 @@ export function GenerationFeed({
   return (
     <>
       <section className="image-gen-results">
-        {items.length === 0 && !loading && !loadError && (
+        {pending.map((request) => (
+          <article key={request.id} className="panel image-gen-result">
+            <div className="result-placeholder result-processing" role="status">
+              <span className="result-loader" />
+              <strong>
+                Creating your {request.count > 1 ? `${request.count} images` : "image"}
+              </strong>
+              <span>{request.prompt}</span>
+              <span>This can take several minutes.</span>
+            </div>
+          </article>
+        ))}
+        {items.length === 0 && pending.length === 0 && !loading && !loadError && (
           <p className="status">{emptyMessage}</p>
         )}
         {items.map((generation) => (
