@@ -3,6 +3,7 @@ import { ChevronRight, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../api";
 import { AppShell } from "../components/AppShell";
+import { PageHeader } from "../components/PageHeader";
 import { useConfirm } from "../components/ConfirmDialog";
 import { formatDate } from "../format";
 import type { Page, ShellRouteProps } from "../types";
@@ -68,22 +69,14 @@ export function PageListPage({ user, onLogout }: ShellRouteProps) {
 
   return (
     <AppShell user={user} onLogout={onLogout} pageTitle="All Pages">
-      <header className="app-page-header page-list-header">
-        <div>
-          <p className="eyebrow">Pages</p>
-          <h2 className="app-page-title">All pages</h2>
-          <p className="app-page-description">
-            Organize chats, files, and generations by page.
-          </p>
-        </div>
-        <button
-          className="primary-button"
-          type="button"
-          onClick={() => navigate("/pages/new")}
-        >
-          New page
-        </button>
-      </header>
+      <PageHeader
+        title="All pages"
+        description="Organize chats, files, and generations by page."
+        primaryAction={{
+          label: "New page",
+          onClick: () => navigate("/pages/new"),
+        }}
+      />
       {error && (
         <p className="error" role="alert">
           {error}

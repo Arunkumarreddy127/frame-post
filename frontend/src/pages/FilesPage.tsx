@@ -2,6 +2,7 @@ import { Check, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
+import { PageHeader } from "../components/PageHeader";
 import { FileEditorArea } from "../components/files/FileEditorArea";
 import {
   isDirty,
@@ -63,24 +64,15 @@ export function FilesPage({ user, onLogout }: ShellRouteProps) {
     <FileEditorArea pageId={pageId} workspace={workspace} />
   ) : (
     <section className="files-index">
-      <header className="app-page-header">
-        <div>
-          <p className="eyebrow">Workspace</p>
-          <h1 className="app-page-title">Files</h1>
-          <p className="app-page-description">
-            Browse and edit your instruction files.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="primary-button"
-          onClick={() => setNewFileOpen((open) => !open)}
-          aria-expanded={newFileOpen}
-        >
-          <Plus size={16} aria-hidden="true" />
-          New file
-        </button>
-      </header>
+      <PageHeader
+        title="Files"
+        description="Browse and edit your instruction files."
+        primaryAction={{
+          label: "New file",
+          icon: <Plus size={16} />,
+          onClick: () => setNewFileOpen((open) => !open),
+        }}
+      />
       {newFileOpen && (
         <form className="panel files-index-new-form" onSubmit={submitNewFile}>
           <label>

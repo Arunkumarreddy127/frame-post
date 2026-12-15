@@ -329,6 +329,9 @@ a:hover {
 
 .header-nav-link {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   padding: 0.4rem 0.7rem;
   border-radius: 0.35rem;
   color: #57606a;
@@ -336,6 +339,7 @@ a:hover {
   transition:
     color 0.15s ease,
     background 0.15s ease;
+  white-space: nowrap;
 }
 
 .header-nav-link:hover {

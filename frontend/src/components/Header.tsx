@@ -1,14 +1,23 @@
 import { Link, NavLink } from "react-router-dom";
-import { MessageSquare } from "lucide-react";
+import {
+  MessageSquare,
+  Home,
+  Sparkles,
+  Library,
+  Layers,
+  Archive,
+  Files,
+  ChevronDown,
+} from "lucide-react";
 import { UserInfo } from "./UserInfo";
 
 const navigation = [
-  { label: "Home", to: "/home" },
-  { label: "Files", to: "/files" },
-  { label: "Create", to: "/create" },
-  { label: "Library", to: "/library" },
-  { label: "Pages", to: "/pages" },
-  { label: "Productions", to: "/productions" },
+  { label: "Home", to: "/home", icon: Home },
+  { label: "Create", to: "/create", icon: Sparkles },
+  { label: "Library", to: "/library", icon: Library },
+  { label: "Productions", to: "/productions", icon: Archive },
+  { label: "Pages", to: "/pages", icon: Layers },
+  { label: "Files", to: "/files", icon: Files },
 ];
 
 type HeaderProps = {
@@ -44,8 +53,10 @@ export function Header({
                 className={({ isActive }) =>
                   isActive ? "header-nav-link active" : "header-nav-link"
                 }
+                title={item.label}
               >
-                {item.label}
+                <item.icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>{item.label}</span>
               </NavLink>
             ))}
           </nav>
@@ -59,8 +70,8 @@ export function Header({
                 title={chatOpen ? "Hide chat" : "Show chat"}
                 onClick={onToggleChat}
               >
-                <MessageSquare size={17} strokeWidth={2} aria-hidden="true" />
-                <span>Chat</span>
+                <MessageSquare size={18} strokeWidth={1.8} aria-hidden="true" />
+                <span>{chatOpen ? "Hide" : "Show"} Chat</span>
               </button>
             )}
             <UserInfo

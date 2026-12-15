@@ -749,7 +749,166 @@
   transform: scale(1.05);
 }
 
+/* ============================================================================
+   PAGE HEADER PATTERN (U1)
+   ============================================================================
+   Unified page header component with eyebrow, title, description, and primary action.
+   Used across all pages (Home, Files, Create, Library, Pages, Productions).
+*/
+
+.page-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 0 0 1.5rem 0;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.page-header-compact {
+  gap: 1.5rem;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+}
+
+.page-header-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.page-header-eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #57606a;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.page-header-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #1f2328;
+  line-height: 1.2;
+}
+
+.page-header-description {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #57606a;
+  line-height: 1.6;
+  max-width: 50rem;
+}
+
+/* ============================================================================
+   PRIMARY ACTION BUTTON STANDARDIZATION (U2)
+   ============================================================================
+   Consistent style for "New page", "New file", "+ New Production" buttons.
+*/
+
+.primary-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  min-height: 2.2rem;
+  border: 1px solid #1f6feb;
+  border-radius: 0.4rem;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.primary-action-button:hover:not(:disabled) {
+  border-color: #1a5fd1;
+  background: #1a5fd1;
+  box-shadow: 0 2px 6px rgb(31 111 235 / 20%);
+}
+
+.primary-action-button:active:not(:disabled) {
+  border-color: #165ac7;
+  background: #165ac7;
+}
+
+.primary-action-button:disabled {
+  border-color: #d8dee4;
+  background: #f6f8fa;
+  color: #8c959f;
+  cursor: not-allowed;
+}
+
+.primary-action-button:focus-visible {
+  outline: 2px solid #1f6feb;
+  outline-offset: 2px;
+}
+
+.primary-action-button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================================
+   LAYOUT WIDTH AND SPACING STANDARDIZATION (U3)
+   ============================================================================
+   Consistent content width, padding, card radius, and gaps across pages.
+*/
+
+.app-main-surface {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  min-width: 0;
+  min-height: calc(100vh - 8.5rem);
+  padding: 1.5rem 2rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+  margin: 1.25rem auto;
+  width: min(100%, 90rem);
+  max-width: 90rem;
+}
+
+.app-main-surface > * {
+  width: 100%;
+}
+
+/* Standardize card styling across pages */
+.page-card,
+.production-card,
+.file-item {
+  border-radius: 0.5rem;
+  padding: 1rem;
+  gap: 1rem;
+}
+
+.page-list,
+.production-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+}
+
 /* Responsive Improvements */
+@media (max-width: 1280px) {
+  .app-main-surface {
+    width: min(100%, 85rem);
+    max-width: 85rem;
+    padding: 1.25rem 1.5rem;
+  }
+}
+
 @media (max-width: 48rem) {
   .generation-controls {
     grid-template-columns: 1fr;
@@ -765,6 +924,31 @@
   
   .generation-submit-button {
     width: 100%;
+  }
+
+  .page-header {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .page-header-title {
+    font-size: 1.5rem;
+  }
+
+  .primary-action-button {
+    width: 100%;
+  }
+
+  .app-main-surface {
+    width: 100%;
+    max-width: 100%;
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .page-list,
+  .production-grid {
+    grid-template-columns: 1fr;
   }
 }
 
