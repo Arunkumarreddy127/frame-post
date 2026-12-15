@@ -4,6 +4,8 @@ import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { useConfirm } from "../components/ConfirmDialog";
 import { LibraryPicker } from "../components/library/LibraryPicker";
+import { MediaTile } from "../components/media/MediaTile";
+import { MediaViewer } from "../components/media/MediaViewer";
 import { getCatalog } from "../generationApi";
 import {
   getProduction,
@@ -17,6 +19,7 @@ import { formatDateTime } from "../format";
 import type {
   Production,
   ProductionItem,
+  MediaItem,
   CatalogGenerationType,
   ShellRouteProps,
 } from "../types";
@@ -39,6 +42,7 @@ export function ProductionDetailPage({
 
   const [production, setProduction] = useState<Production | null>(null);
   const [items, setItems] = useState<ProductionItem[]>([]);
+  const [viewing, setViewing] = useState<MediaItem | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -90,6 +94,7 @@ export function ProductionDetailPage({
   const hasProcessingItems = items.some(
     (item) => item.generation.status === "PROCESSING",
   );
+  const mediaItems = items.flatMap((item) => item.generation.outputs.slice(0, 1));
 
   useEffect(() => {
     if (!productionId || !hasProcessingItems) return;
@@ -425,71 +430,62 @@ export function ProductionDetailPage({
         </div>
       ) : (
         <div className="media-grid">
-          {items.map((item) => (
-            <div key={item.generationId} className="media-item" style={{ position: "relative" }}>
-              <div
-                style={{
-                  width: "100%",
-                  paddingBottom: "100%",
-                  position: "relative",
-                  backgroundColor: "#f0f0f0",
-                }}
+          {items.map((item) => {
+            const output = item.generation.outputs[0];
+            const mediaType =
+              item.generation.mediaType === "VIDEO" ? "Video" : "Image";
+            const statusLabel =
+              item.generation.status === "PROCESSING"
+                ? "Generating..."
+                : item.generation.status === "FAILED"
+                  ? "Generation failed"
+                  : "No output";
+
+            return (
+              <article
+                className="library-card production-media-card"
+                key={item.generationId}
               >
-                {item.generation.outputs[0] ? (
-                  item.generation.mediaType === "VIDEO" ? (
-                    <video
-                      src={item.generation.outputs[0].url}
-                      controls
-                      preload="metadata"
-                      aria-label={item.generation.outputs[0].name}
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                    />
-                  ) : (
-                    <img
-                      src={item.generation.outputs[0].url}
-                      alt={item.generation.outputs[0].name}
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        left: 0,
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover",
-                      }}
-                    />
-                  )
+                {output ? (
+                  <MediaTile
+                    item={output}
+                    alt={output.name}
+                    className="library-media-tile production-media-tile"
+                    onOpen={() => setViewing(output)}
+                  />
                 ) : (
-                  <div className="status" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
-                    {item.generation.status === "PROCESSING"
-                      ? "Generating..."
-                      : item.generation.status === "FAILED"
-                        ? "Generation failed"
-                        : "No output"}
+                  <div className="media-tile library-media-tile production-media-tile">
+                    <div className="media-tile-preview">
+                      <span className="production-media-placeholder">
+                        {statusLabel}
+                      </span>
+                    </div>
                   </div>
                 )}
-              </div>
-              <button
-                onClick={() => handleRemoveItem(item.generationId)}
-                className="secondary-button danger"
-                style={{
-                  position: "absolute",
-                  top: "0.5rem",
-                  right: "0.5rem",
-                  padding: "0.25rem 0.5rem",
-                  fontSize: "0.75rem",
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          ))}
+                <div className="library-card-caption production-media-caption">
+                  <h3 className="library-name" title={output?.name ?? statusLabel}>
+                    {output?.name ?? statusLabel}
+                  </h3>
+                  <div className="library-metadata-row">
+                    <span className="library-metadata-label">{mediaType}</span>
+                    <span className="library-metadata-label">
+                      {item.generation.status.toLowerCase()}
+                    </span>
+                    <span className="library-metadata-label">
+                      {formatDateTime(item.generation.createdAt)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveItem(item.generationId)}
+                    className="secondary-button danger-button production-remove-button"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -506,18 +502,16 @@ export function ProductionDetailPage({
           width: 100%;
           text-align: left;
         }
-        .media-grid {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-          gap: 1rem;
-        }
-        .secondary-button.danger {
-          background-color: #f5f5f5;
-          color: #d32f2f;
-          border-color: #d32f2f;
-        }
       `}</style>
       {confirmDialog}
+      {viewing && (
+        <MediaViewer
+          item={viewing}
+          items={mediaItems}
+          onSelect={setViewing}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </AppShell>
   );
 }

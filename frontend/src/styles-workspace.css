@@ -272,6 +272,35 @@ button.files-explorer-group-toggle {
   max-width: calc(100% - 4.5rem);
 }
 
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.9rem;
+}
+
+.production-media-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: #656d76;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.production-media-caption {
+  gap: 0.5rem;
+}
+
+.production-remove-button {
+  justify-self: start;
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+}
+
 .library-total {
   padding: 0.25rem 0.65rem;
   border: 1px solid #d0d7de;
@@ -288,6 +317,13 @@ button.files-explorer-group-toggle {
 .library-filters input:not([type="checkbox"]):not([type="radio"]) {
   min-height: 2.4rem;
   box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .media-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
 }
 
 .library-filter-group {
