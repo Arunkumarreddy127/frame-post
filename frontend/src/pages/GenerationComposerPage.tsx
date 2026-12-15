@@ -720,12 +720,12 @@ export function GenerationComposerPage({
     const loadingContent = (
       <>
         {embedded ? (
-          <button type="button" onClick={onBack} className="secondary-button">
+          <button type="button" onClick={onBack} className="back-link">
             <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
             Back to Create
           </button>
         ) : (
-          <Link to={backPath} className="secondary-button">
+          <Link to={backPath} className="back-link">
             <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
             Back
           </Link>
@@ -1227,12 +1227,12 @@ export function GenerationComposerPage({
   const content = (
     <>
       {embedded ? (
-        <button type="button" onClick={onBack} className="secondary-button">
+        <button type="button" onClick={onBack} className="back-link">
           <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
           Back to Create
         </button>
       ) : (
-        <Link to={backPath} className="secondary-button">
+        <Link to={backPath} className="back-link">
           <ArrowLeft size={16} strokeWidth={1.8} aria-hidden="true" />
           Back to Create
         </Link>

@@ -129,6 +129,8 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
           </p>
         ) : (
           <form onSubmit={submit} className="page-form">
+            <fieldset className="page-form-section">
+              <legend>Details</legend>
             <label>
               <span className="field-label-row">
                 Name
@@ -161,7 +163,7 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
                   }))
                 }
                 required
-                rows={4}
+                rows={3}
                 maxLength={2000}
               />
             </label>
@@ -183,6 +185,9 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
                 maxLength={2000}
               />
             </label>
+            </fieldset>
+            <fieldset className="page-form-section">
+              <legend>Appearance</legend>
             <div className="page-profile-image-field">
               <span className="field-label-row">Profile picture</span>
               <div className="page-profile-image-control">
@@ -232,6 +237,7 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
                 </div>
               </div>
             </div>
+            </fieldset>
             {error && (
               <p className="error" role="alert">
                 {error}

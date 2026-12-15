@@ -220,6 +220,8 @@ export type Production = {
   description: string | null;
   itemCount: number;
   coverGenerationId: string | null;
+  coverUrl: string | null;
+  coverMediaType: string | null;
   createdAt: string;
   updatedAt: string;
 };

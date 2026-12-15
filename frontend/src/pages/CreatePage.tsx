@@ -97,10 +97,12 @@ export function CreatePage({ user, onLogout, pageId }: CreatePageProps) {
                         <ul className="create-provider-list">
                           {type.providers.map((provider, index) => (
                             <li key={provider.id}>
-                              {provider.label}
-                              {index === 0 && (
-                                <span className="recommended-badge">Recommended</span>
-                              )}
+                              <span className="create-provider-name">
+                                {provider.label}
+                                {index === 0 && (
+                                  <span className="recommended-badge">Recommended</span>
+                                )}
+                              </span>
                               {provider.description && (
                                 <span className="create-provider-description">
                                   {provider.description}

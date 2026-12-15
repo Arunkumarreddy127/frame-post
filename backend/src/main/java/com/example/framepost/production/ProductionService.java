@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.framepost.auth.User;
 import com.example.framepost.generation.GenerationResponse;
 import com.example.framepost.generation.GenerationService;
+import com.example.framepost.generation.MediaItemResponse;
 import com.example.framepost.page.PageService;
 
 /** Groupings of generations for phase-1. */
@@ -51,6 +52,8 @@ public class ProductionService {
             String description,
             int itemCount,
             String coverGenerationId,
+            String coverUrl,
+            String coverMediaType,
             Instant createdAt,
             Instant updatedAt
     ) {
@@ -68,9 +71,7 @@ public class ProductionService {
         List<Production> rows = pageId == null
                 ? productions.findByUserIdAndPageIdIsNullOrderByUpdatedAtDesc(user.id())
                 : productions.findByUserIdAndPageIdOrderByUpdatedAtDesc(user.id(), pageId);
-        return rows.stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(user, pageId, rows);
     }
 
     public ProductionResponse create(User user, String pageId, ProductionRequest request) {
@@ -85,11 +86,11 @@ public class ProductionService {
                 List.of(),
                 now,
                 now));
-        return toResponse(saved);
+        return toResponse(saved, null);
     }
 
     public ProductionResponse get(User user, String pageId, String id) {
-        return toResponse(load(user, pageId, id));
+        return toResponses(user, pageId, List.of(load(user, pageId, id))).get(0);
     }
 
     public ProductionResponse update(User user, String pageId, String id, ProductionRequest request) {
@@ -103,7 +104,7 @@ public class ProductionService {
                 existing.generationIds(),
                 existing.createdAt(),
                 Instant.now()));
-        return toResponse(updated);
+        return toResponses(user, pageId, List.of(updated)).get(0);
     }
 
     public void delete(User user, String pageId, String id) {
@@ -209,15 +210,40 @@ public class ProductionService {
                 .toList();
     }
 
-    private ProductionResponse toResponse(Production production) {
-        String cover = production.generationIds().isEmpty() ? null : production.generationIds().get(0);
+    /** Resolves every production's cover (its first generation's first output) in one lookup. */
+    private List<ProductionResponse> toResponses(User user, String pageId, List<Production> rows) {
+        List<String> coverIds = rows.stream()
+                .filter(production -> !production.generationIds().isEmpty())
+                .map(production -> production.generationIds().get(0))
+                .distinct()
+                .toList();
+        var covers = new java.util.HashMap<String, MediaItemResponse>();
+        if (!coverIds.isEmpty()) {
+            for (GenerationResponse generation : generations.getMany(user, pageId, coverIds)) {
+                if (generation.outputs() != null && !generation.outputs().isEmpty()) {
+                    covers.put(generation.id(), generation.outputs().get(0));
+                }
+            }
+        }
+        return rows.stream()
+                .map(production -> toResponse(production, covers.get(coverIdOf(production))))
+                .toList();
+    }
+
+    private static String coverIdOf(Production production) {
+        return production.generationIds().isEmpty() ? null : production.generationIds().get(0);
+    }
+
+    private ProductionResponse toResponse(Production production, MediaItemResponse cover) {
         return new ProductionResponse(
                 production.id(),
                 production.pageId(),
                 production.name(),
                 production.description(),
                 production.generationIds().size(),
-                cover,
+                coverIdOf(production),
+                cover == null ? null : cover.url(),
+                cover == null ? null : cover.mediaType(),
                 production.createdAt(),
                 production.updatedAt());
     }

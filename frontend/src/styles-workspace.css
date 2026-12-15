@@ -1,0 +1,383 @@
+/* Page workspace polish */
+
+/* Breadcrumb: readable, current page emphasised */
+.page-breadcrumb {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.page-breadcrumb a {
+  font-weight: 500;
+}
+
+.page-breadcrumb [aria-current="page"] {
+  color: #1f2328;
+  font-weight: 600;
+}
+
+/* Tab strip: reserve height, clearer "Close all" */
+.workspace-tabs {
+  min-height: 2.5rem;
+}
+
+.workspace-tabs-close-all {
+  padding: 0 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+/* Back link instead of a large button */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f6feb;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+/* Create cards: compact, inline badge, chevron beside the title */
+.create-item {
+  align-items: flex-start;
+  padding: 0.85rem 1.1rem;
+}
+
+.create-provider-list li {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.create-item-text .create-provider-name {
+  color: #1f2328;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.create-provider-list {
+  gap: 0.35rem;
+}
+
+.create-provider-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.create-provider-name .recommended-badge {
+  margin-left: 0;
+}
+
+.create-provider-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.82rem;
+}
+
+.create-item-chevron {
+  margin-left: auto;
+  align-self: center;
+}
+
+/* Align the surface with the sidebar and chat panel, and make tabs full width */
+.app-main-surface {
+  margin: 0 auto;
+}
+
+.app-main-surface > .workspace-tabs {
+  width: calc(100% + 4rem);
+  margin: -1.5rem -2rem 0;
+}
+
+/* Overview quick actions */
+.page-quick-actions h3 {
+  margin: 0 0 0.75rem;
+}
+
+.page-quick-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* Edit page form */
+.page-form-section {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.5rem;
+}
+
+.page-form-section > legend {
+  padding: 0 0.4rem;
+  color: #57606a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.form-panel .form-intro {
+  margin-bottom: 0.75rem;
+}
+
+.field-label-row small {
+  color: #57606a;
+  font-size: 0.8rem;
+}
+
+.page-form-actions {
+  justify-content: flex-end;
+}
+
+/* Tabs: page navigation lives in the sidebar */
+.page-detail-panel .page-detail-header h2 {
+  margin: 0;
+}
+
+/* Sidebar tree */
+.files-explorer-group-label {
+  color: #424a53;
+  font-size: 0.75rem;
+}
+
+button.files-explorer-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.files-explorer-item.active .files-explorer-open {
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+.sidebar-link.active {
+  background: rgb(31 111 235 / 10%);
+  color: #1f6feb;
+  font-weight: 600;
+}
+
+/* Chat history */
+.chat-history-list {
+  gap: 0.35rem;
+}
+
+.chat-history-list .sidebar-section-label {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid #eaeef2;
+  color: #424a53;
+}
+
+.chat-history-list .sidebar-section-label:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.chat-history-item {
+  padding: 0.5rem 0.6rem 0.5rem 1.35rem;
+}
+
+.chat-history-item::before {
+  top: 0.95rem;
+}
+
+.chat-history-more {
+  justify-self: start;
+  margin-top: 0.35rem;
+}
+
+/* Composer */
+.generation-composer .image-gen-section,
+.generation-composer .image-gen-settings-section {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.generation-composer .image-gen-settings-section {
+  padding: 0;
+}
+
+.generation-composer .image-gen-prompt-actions {
+  margin-top: 1rem;
+  padding: 0.9rem 0;
+  gap: 1rem;
+}
+
+.prompt-examples {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.prompt-example-chip {
+  flex: 0 0 auto;
+  max-width: 18rem;
+}
+
+.prompt-helpers-label {
+  flex: 0 0 auto;
+}
+
+.prompt-instruction-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.prompt-instruction-picker select {
+  width: auto;
+  min-height: 2rem;
+  padding: 0.2rem 1.8rem 0.2rem 0.5rem;
+  font-size: 0.82rem;
+}
+
+/* Library */
+.library-media-tile {
+  display: block;
+  line-height: 0;
+}
+
+.library-media-tile .media-tile-play {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.library-media-tile .media-tile-lineage {
+  top: auto;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  max-width: calc(100% - 4.5rem);
+}
+
+.library-total {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid #d0d7de;
+  border-radius: 999px;
+  background: #f6f8fa;
+  color: #424a53;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.library-filters > *,
+.library-filters select,
+.library-filters input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 2.4rem;
+  box-sizing: border-box;
+}
+
+.library-filter-group {
+  align-items: center;
+}
+
+/* Instruction files: name, scope and date on one line */
+.files-index-details {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+}
+
+.files-index-title-row {
+  flex: 1 1 12rem;
+}
+
+.files-index-row {
+  min-height: 0;
+  padding: 0.5rem 0.85rem;
+}
+
+.files-index-delete {
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-left: auto;
+  color: #57606a;
+}
+
+.files-index-delete svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.files-index-delete:hover:not(:disabled),
+.files-index-delete:focus-visible {
+  background: rgb(207 34 46 / 14%);
+  color: #cf222e;
+}
+
+/* Edit page banner */
+.form-panel .form-intro {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #d0d7de;
+  border-left-width: 1px;
+  border-radius: 0.4rem;
+  background: #f6f8fa;
+  color: #424a53;
+}
+
+.form-panel > div:first-child {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Overview: recent generations */
+.page-recent h3 {
+  margin: 0 0 0.75rem;
+}
+
+.page-recent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-recent-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid #d0d7de;
+  border-radius: 0.4rem;
+  background: #eef2f1;
+  color: #57606a;
+  font-size: 0.75rem;
+  text-transform: capitalize;
+}
+
+.page-recent-tile img,
+.page-recent-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.page-recent-count {
+  margin: 0.75rem 0 0;
+}

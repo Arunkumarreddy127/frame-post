@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.framepost.auth.User;
 import com.example.framepost.generation.GenerationService;
 import com.example.framepost.generation.GenerationResponse;
+import com.example.framepost.generation.MediaItemResponse;
 import com.example.framepost.page.PageService;
 import com.example.framepost.production.ProductionService.ProductionRequest;
 import com.example.framepost.production.ProductionService.ProductionResponse;
@@ -95,6 +96,30 @@ class ProductionServiceTest {
         assertEquals(2, results.size());
         assertEquals("Prod2", results.get(0).name());
         assertEquals("Prod1", results.get(1).name());
+    }
+
+    @Test
+    void list_includesCoverFromFirstGenerationOutput() {
+        Production withItems = new Production("id1", "user1", null, "A", null,
+                List.of("gen1", "gen2"), Instant.now(), Instant.now());
+        Production empty = new Production("id2", "user1", null, "B", null,
+                List.of(), Instant.now(), Instant.now());
+        MediaItemResponse output = new MediaItemResponse("m1", "gen1", null, null, "output", 0,
+                "key", "https://cdn/x.png", "x.png", "image/png", "image", 1L, null, null, null,
+                Instant.now(), null, 0);
+        GenerationResponse generation = new GenerationResponse(
+                "gen1", null, null, null, null, null, null, null, null, null, null, null, null, null,
+                List.of(), List.of(output));
+        when(productionRepository.findByUserIdAndPageIdIsNullOrderByUpdatedAtDesc("user1"))
+                .thenReturn(List.of(withItems, empty));
+        when(generationService.getMany(testUser, null, List.of("gen1")))
+                .thenReturn(List.of(generation));
+
+        List<ProductionResponse> results = service.list(testUser, null);
+
+        assertEquals("https://cdn/x.png", results.get(0).coverUrl());
+        assertEquals("image", results.get(0).coverMediaType());
+        assertNull(results.get(1).coverUrl());
     }
 
     @Test

@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ChatPanel } from "./ChatPanel";
 import { Header } from "./Header";
 import { PageSidebar } from "./PageSidebar";
@@ -92,12 +92,19 @@ function RenderedAppShell({
   const [chatOpen, setChatOpen] = useState(() => {
     const stored = window.localStorage.getItem(CHAT_OPEN_KEY);
     // First visit: keep the content area roomy on narrower screens.
-    return stored === null ? window.innerWidth >= 1280 : stored !== "false";
+    if (stored !== null) return stored !== "false";
+    // Page workspaces already have a sidebar, so start with the chat closed.
+    return !pageId && window.innerWidth >= 1280;
   });
 
   useEffect(() => {
     window.localStorage.setItem(CHAT_OPEN_KEY, String(chatOpen));
   }, [chatOpen]);
+
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   const toggleChat = () => {
     firstVisit.current = false;
@@ -135,7 +142,11 @@ function RenderedAppShell({
               <nav className="page-breadcrumb" aria-label="Breadcrumb">
                 <Link to="/pages">Pages</Link>
                 <span aria-hidden="true">&gt;</span>
-                <span aria-current="page">{pageName}</span>
+                {pageId && pathname !== `/pages/${pageId}` ? (
+                  <Link to={`/pages/${pageId}`}>{pageName}</Link>
+                ) : (
+                  <span aria-current="page">{pageName}</span>
+                )}
               </nav>
             )}
             <WorkspaceTabs />

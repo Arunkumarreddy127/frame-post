@@ -213,10 +213,29 @@ export function ProductionsPage({
                 className="production-card"
               >
                 <div className="production-cover">
+                  {prod.coverUrl ? (
+                    prod.coverMediaType === "video" ? (
+                      <video
+                        className="production-cover-media"
+                        src={prod.coverUrl}
+                        preload="metadata"
+                        muted
+                        playsInline
+                      />
+                    ) : (
+                      <img
+                        className="production-cover-media"
+                        src={prod.coverUrl}
+                        alt=""
+                        loading="lazy"
+                      />
+                    )
+                  ) : (
                   <div className="production-cover-empty">
                     <Archive size={28} strokeWidth={1.5} aria-hidden="true" />
                     <span>{prod.itemCount === 0 ? "No items yet" : "Production"}</span>
                   </div>
+                  )}
                 </div>
                 <div className="production-info">
                   <h3>{prod.name}</h3>
@@ -305,6 +324,12 @@ export function ProductionsPage({
           height: 150px;
           overflow: hidden;
           background-color: #f9f9f9;
+        }
+        .production-cover-media {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
         }
         .production-info {
           padding: 0.75rem;

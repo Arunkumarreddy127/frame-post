@@ -19,7 +19,6 @@ export function WorkspaceTabs() {
   const {
     workspace,
     filesPath,
-    pageId,
     pageTabs,
     activePageTabKey,
     closePageTab,
@@ -31,9 +30,9 @@ export function WorkspaceTabs() {
     useMatch({ path: "/pages/:pageId/files", end: true }) !== null;
   const isFilesPage = isGlobalFilesPage || isPageFilesPage;
   // Global navigation lives in the header; only page-scoped tabs are shown.
-  const currentPageTabs = pageId
-    ? pageTabs.filter((tab) => tab.pageId === pageId)
-    : [];
+  // Page sections (Overview, Create, ...) are navigated from the sidebar, so
+  // the strip only lists open files.
+  const currentPageTabs: typeof pageTabs = [];
   const entries = [
     ...currentPageTabs.map((tab) => ({
       token: `page:${tab.key}`,
@@ -111,7 +110,8 @@ export function WorkspaceTabs() {
     };
   }, [availableSignature]);
 
-  if (entries.length === 0) return null;
+  // File tabs belong to the Files page; hide them elsewhere.
+  if (!isFilesPage || entries.length === 0) return null;
   // A lone page tab has nothing to switch to or close.
   if (entries.length === 1 && entries[0].kind === "page") return null;
 

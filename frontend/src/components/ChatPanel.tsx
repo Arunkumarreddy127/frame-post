@@ -99,6 +99,7 @@ const MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
   const activePageId = pageId;
   const [view, setView] = useState<ChatView>("list");
+  const [showAllOlder, setShowAllOlder] = useState(false);
   const [chatModels, setChatModels] = useState<ChatModel[]>([]);
   const [conversations, setConversations] = useState<ChatConversationSummary[]>(
     [],
@@ -946,6 +947,21 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
     </form>
   );
 
+  const OLDER_LIMIT = 8;
+  const olderConversations = conversations.filter(
+    (item) => historyGroup(item.updatedAt) === "Older",
+  );
+  const hiddenOlderCount = showAllOlder
+    ? 0
+    : Math.max(0, olderConversations.length - OLDER_LIMIT);
+  const visibleConversations = hiddenOlderCount
+    ? conversations.filter(
+        (item) =>
+          historyGroup(item.updatedAt) !== "Older" ||
+          olderConversations.indexOf(item) < OLDER_LIMIT,
+      )
+    : conversations;
+
   return (
     <section className="chat-panel" aria-label="Chat">
       {view === "list" ? (
@@ -968,10 +984,10 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
               <p className="chat-history-status">No chats yet.</p>
             ) : (
               <div className="chat-history-list">
-                {conversations.map((item, index) => (
+                {visibleConversations.map((item, index) => (
                   <Fragment key={item.id}>
                     {(index === 0 ||
-                      historyGroup(conversations[index - 1].updatedAt) !==
+                      historyGroup(visibleConversations[index - 1].updatedAt) !==
                         historyGroup(item.updatedAt)) && (
                       <span className="sidebar-section-label">
                         {historyGroup(item.updatedAt)}
@@ -999,6 +1015,15 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
                   </button>
                   </Fragment>
                 ))}
+                {hiddenOlderCount > 0 && (
+                  <button
+                    type="button"
+                    className="secondary-button small-button chat-history-more"
+                    onClick={() => setShowAllOlder(true)}
+                  >
+                    Show {hiddenOlderCount} more
+                  </button>
+                )}
               </div>
             )}
           </div>
