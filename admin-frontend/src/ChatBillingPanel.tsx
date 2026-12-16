@@ -15,6 +15,7 @@ type ChatBillingRow = {
   credits: number;
   debtCredits: number;
   error: string | null;
+  markupPercent: number | null;
 };
 
 type ChatTotals = {

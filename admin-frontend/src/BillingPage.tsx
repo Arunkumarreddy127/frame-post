@@ -24,6 +24,7 @@ type BillingTask = {
   source: "LIVE" | "BACKFILL";
   creditState: string | null;
   error: string | null;
+  markupPercent: number | null;
 };
 
 type Totals = {

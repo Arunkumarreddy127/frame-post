@@ -13,15 +13,20 @@ public record BillingProperties(
         BigDecimal creditsPerInr,
         BigDecimal inrPerUsd,
         long reservationTimeoutMinutes,
-        long renewalGraceDays
+        long renewalGraceDays,
+        BigDecimal defaultMarkupPercent
 ) {
     public BillingProperties {
         creditsPerInr = creditsPerInr == null ? new BigDecimal("16") : creditsPerInr;
         inrPerUsd = inrPerUsd == null ? new BigDecimal("90") : inrPerUsd;
         reservationTimeoutMinutes = reservationTimeoutMinutes <= 0 ? 120 : reservationTimeoutMinutes;
         renewalGraceDays = renewalGraceDays <= 0 ? 7 : renewalGraceDays;
+        defaultMarkupPercent = defaultMarkupPercent == null ? new BigDecimal("200") : defaultMarkupPercent;
         if (creditsPerInr.signum() <= 0 || inrPerUsd.signum() <= 0) {
             throw new IllegalArgumentException("CREDITS_PER_INR and INR_PER_USD must be positive");
+        }
+        if (defaultMarkupPercent.signum() < 0) {
+            throw new IllegalArgumentException("DEFAULT_MARKUP_PERCENT must be non-negative");
         }
     }
 }

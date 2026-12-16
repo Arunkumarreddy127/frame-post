@@ -19,7 +19,7 @@ import com.example.framepost.runninghub.RunningHubUsage;
 class CreditConversionTest {
 
     private final CreditConversion conversion =
-            new CreditConversion(new BillingProperties(new BigDecimal("16"), new BigDecimal("90"), 0, 0));
+            new CreditConversion(new BillingProperties(new BigDecimal("16"), new BigDecimal("90"), 0, 0, new BigDecimal("200")));
 
     @Test
     void oneUsdIs1440CreditsByDefault() {
@@ -37,6 +37,23 @@ class CreditConversionTest {
     void unpricedHasNoCredits() {
         assertNull(conversion.creditsForUsd(null));
         assertThrows(IllegalArgumentException.class, () -> conversion.creditsForUsd(new BigDecimal("-1")));
+    }
+
+    @Test
+    void markupMultipliesCost() {
+        assertEquals(4320L, conversion.creditsForUsd(new BigDecimal("1"), new BigDecimal("200")));
+        assertEquals(1440L, conversion.creditsForUsd(new BigDecimal("1"), new BigDecimal("0")));
+        assertEquals(2160L, conversion.creditsForUsd(new BigDecimal("1"), new BigDecimal("50")));
+    }
+
+    @Test
+    void markupAppliesWithRounding() {
+        assertEquals(432L, conversion.creditsForUsd(new BigDecimal("0.1"), new BigDecimal("200")));
+    }
+
+    @Test
+    void unpricedWithMarkupIsStillNull() {
+        assertNull(conversion.creditsForUsd(null, new BigDecimal("200")));
     }
 
     @Test

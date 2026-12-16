@@ -15,6 +15,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
 
+import com.example.framepost.billing.MarkupService;
 import com.example.framepost.chat.ChatUsage;
 
 /** Charges users for chat replies and records each one in {@code chat_billing}. */
@@ -24,11 +25,13 @@ public class ChatBillingService {
     private final MongoTemplate mongo;
     private final CreditService credits;
     private final CreditConversion conversion;
+    private final MarkupService markup;
 
-    public ChatBillingService(MongoTemplate mongo, CreditService credits, CreditConversion conversion) {
+    public ChatBillingService(MongoTemplate mongo, CreditService credits, CreditConversion conversion, MarkupService markup) {
         this.mongo = mongo;
         this.credits = credits;
         this.conversion = conversion;
+        this.markup = markup;
     }
 
     /** Fails with 402 unless the user has credits to spend on a chat reply. */
@@ -49,14 +52,15 @@ public class ChatBillingService {
 
     private ChatBilling record(String userId, String conversationId, String model, ChatUsage usage, BigDecimal usd,
             ChatBilling.Status status, String error) {
-        Long amount = conversion.creditsForUsd(usd);
+        var markupPercent = markup.percentFor("chat");
+        Long amount = conversion.creditsForUsd(usd, markupPercent);
         long charged = amount == null ? 0 : amount;
         Instant now = Instant.now();
         String id = "chat-" + UUID.randomUUID();
         long debt = charged > 0 ? credits.charge(userId, charged) : 0;
         ChatBilling billing = new ChatBilling(id, userId, conversationId, model, status, now,
                 usage.inputTokens(), usage.cachedInputTokens(), usage.outputTokens(), usd, charged, debt,
-                conversion.fx(), error);
+                conversion.fx(), error, markupPercent);
         mongo.insert(billing);
         if (charged > 0) {
             credits.appendLedger(new CreditLedgerEntry(null, userId, CreditLedgerEntry.Type.SETTLE, -charged, null,

@@ -100,3 +100,4 @@ framepost:
     inr-per-usd: ${INR_PER_USD:90}
     reservation-timeout-minutes: ${CREDIT_RESERVATION_TIMEOUT_MINUTES:120}
     renewal-grace-days: ${SUBSCRIPTION_RENEWAL_GRACE_DAYS:7}
+    default-markup-percent: ${FRAMEPOST_DEFAULT_MARKUP_PERCENT:40}

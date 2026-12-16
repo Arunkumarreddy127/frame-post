@@ -27,7 +27,8 @@ public record ChatBilling(
         long credits,
         long debtCredits,
         GenerationBilling.Fx fx,
-        String error
+        String error,
+        @Field(targetType = FieldType.DECIMAL128) BigDecimal markupPercent
 ) {
     public enum Status { COMPLETED, FAILED }
 }

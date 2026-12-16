@@ -52,7 +52,8 @@ public record GenerationBilling(
             Long credits,
             PriceAccuracy priceAccuracy,
             String basis,
-            Map<String, String> pricingInputs
+            Map<String, String> pricingInputs,
+            @Field(targetType = FieldType.DECIMAL128) BigDecimal markupPercent
     ) {
     }
 
@@ -78,6 +79,7 @@ public record GenerationBilling(
         allocations = allocations == null ? List.of() : List.copyOf(allocations);
         estimate = estimate == null ? null : new Estimate(estimate.costUsd(), estimate.credits(),
                 estimate.priceAccuracy(), estimate.basis(),
-                estimate.pricingInputs() == null ? Map.of() : Map.copyOf(estimate.pricingInputs()));
+                estimate.pricingInputs() == null ? Map.of() : Map.copyOf(estimate.pricingInputs()),
+                estimate.markupPercent());
     }
 }

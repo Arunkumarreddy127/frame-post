@@ -19,11 +19,13 @@ import com.example.framepost.chat.ChatUsage;
 class ChatBillingServiceTest {
     private final MongoTemplate mongo = mock(MongoTemplate.class);
     private final CreditService credits = mock(CreditService.class);
+    private final MarkupService markup = mock(MarkupService.class);
     private final ChatBillingService service = new ChatBillingService(mongo, credits,
-            new CreditConversion(new BillingProperties(null, null, 0, 0)));
+            new CreditConversion(new BillingProperties(null, null, 0, 0, new BigDecimal("200"))), markup);
 
     @Test
     void chargesWholeCreditsRoundedUpAndRecordsIt() {
+        when(markup.percentFor("chat")).thenReturn(new BigDecimal("0"));
         when(credits.charge("user", 8)).thenReturn(0L);
 
         // $0.0053 at 1,440 credits per USD is 7.63 credits
@@ -37,6 +39,7 @@ class ChatBillingServiceTest {
 
     @Test
     void recordsDebtWhenLotsCannotCoverTheCharge() {
+        when(markup.percentFor("chat")).thenReturn(new BigDecimal("0"));
         when(credits.charge("user", 8)).thenReturn(3L);
 
         ChatBilling billing = service.charge("user", "conv", "gpt-6-luna",
@@ -47,6 +50,7 @@ class ChatBillingServiceTest {
 
     @Test
     void failureWithoutUsageChargesNothing() {
+        when(markup.percentFor("chat")).thenReturn(new BigDecimal("0"));
         service.recordFailure("user", "conv", "gpt-6-luna", ChatUsage.zero(), BigDecimal.ZERO, "boom");
 
         verify(credits, never()).charge(any(), org.mockito.ArgumentMatchers.anyLong());

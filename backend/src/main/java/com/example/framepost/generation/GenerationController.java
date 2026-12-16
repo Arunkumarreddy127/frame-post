@@ -32,6 +32,7 @@ import com.example.framepost.auth.AuthService;
 import com.example.framepost.auth.User;
 import com.example.framepost.billing.CreditConversion;
 import com.example.framepost.billing.CreditService;
+import com.example.framepost.billing.MarkupService;
 import com.example.framepost.config.R2Properties;
 import com.example.framepost.generation.GenerationService.Catalog;
 import com.example.framepost.generation.GenerationService.ImageRequest;
@@ -56,6 +57,7 @@ public class GenerationController {
     private final R2Properties r2Properties;
     private final CreditService credits;
     private final CreditConversion conversion;
+    private final MarkupService markup;
 
     public GenerationController(
             GenerationService service,
@@ -64,7 +66,8 @@ public class GenerationController {
             S3Client s3Client,
             R2Properties r2Properties,
             CreditService credits,
-            CreditConversion conversion
+            CreditConversion conversion,
+            MarkupService markup
     ) {
         this.service = service;
         this.events = events;
@@ -73,6 +76,7 @@ public class GenerationController {
         this.r2Properties = r2Properties;
         this.credits = credits;
         this.conversion = conversion;
+        this.markup = markup;
     }
 
     @GetMapping("/generations/catalog")
@@ -117,8 +121,11 @@ public class GenerationController {
     }
 
     private CreditEstimate toCredits(User user, GenerationService.GenerationEstimate usd) {
-        return new CreditEstimate(usd.workflowKey(), usd.instanceType(), conversion.creditsForUsd(usd.estimatedUsd()),
-                conversion.creditsForUsd(usd.minimumUsd()), conversion.creditsForUsd(usd.maximumUsd()),
+        var markupPercent = markup.percentFor(usd.workflowKey());
+        return new CreditEstimate(usd.workflowKey(), usd.instanceType(), 
+                conversion.creditsForUsd(usd.estimatedUsd(), markupPercent),
+                conversion.creditsForUsd(usd.minimumUsd(), markupPercent), 
+                conversion.creditsForUsd(usd.maximumUsd(), markupPercent),
                 usd.sampleCount(), usd.basis(), usd.message(), credits.balance(user.id()));
     }
 

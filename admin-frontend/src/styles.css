@@ -697,3 +697,231 @@ textarea { resize: vertical; line-height: 1.45; }
   box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
 }
 
+
+/* Markup Page */
+
+.markup-page {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.markup-page .page-header {
+  margin-bottom: 1rem;
+}
+
+.markup-page .card {
+  padding: 1.5rem;
+  border: 1px solid #d8dee4;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
+}
+
+.markup-page .card h2 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1f2328;
+}
+
+.markup-page .card > .muted {
+  margin: 0 0 1rem 0;
+}
+
+.markup-input-group {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.markup-input {
+  flex: 1;
+  max-width: 300px;
+}
+
+.markup-input label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #1f2328;
+}
+
+.markup-input input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: #1f2328;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.2s ease;
+}
+
+.markup-input input:focus {
+  outline: none;
+  border-color: #1f6feb;
+  box-shadow: 0 0 0 3px rgb(31 111 235 / 10%);
+}
+
+.markup-table {
+  overflow-x: auto;
+  border-radius: 0.5rem;
+  border: 1px solid #d8dee4;
+  background: #fff;
+}
+
+.markup-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.markup-table thead {
+  background: #f6f8fa;
+  border-bottom: 1px solid #d8dee4;
+}
+
+.markup-table th {
+  padding: 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: #1f2328;
+  border-right: 1px solid #d8dee4;
+}
+
+.markup-table th:last-child {
+  border-right: none;
+}
+
+.markup-table td {
+  padding: 0.75rem;
+  border-right: 1px solid #d8dee4;
+  vertical-align: middle;
+}
+
+.markup-table td:last-child {
+  border-right: none;
+}
+
+.markup-table tbody tr {
+  border-bottom: 1px solid #d8dee4;
+}
+
+.markup-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.markup-table tbody tr:hover {
+  background: #f6f8fa;
+}
+
+.key-col {
+  font-weight: 500;
+  color: #1f2328;
+}
+
+.input-col input {
+  width: 100%;
+  max-width: 120px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.3rem;
+  background: #fff;
+  color: #1f2328;
+  font-size: 0.85rem;
+  font-family: inherit;
+  transition: border-color 0.2s ease;
+}
+
+.input-col input:focus {
+  outline: none;
+  border-color: #1f6feb;
+  box-shadow: 0 0 0 2px rgb(31 111 235 / 10%);
+}
+
+.effective-col {
+  color: #57606a;
+  font-weight: 500;
+  text-align: right;
+}
+
+.source-col {
+  text-align: center;
+}
+
+.source-badge {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.source-badge.override {
+  background: #fff3cd;
+  color: #664d03;
+}
+
+.source-badge.default {
+  background: #d3f3e4;
+  color: #033a16;
+}
+
+.actions-col {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+
+.markup-page button.primary.small,
+.markup-page button.secondary.small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #d0d7de;
+  border-radius: 0.3rem;
+  background: #fff;
+  color: #1f2328;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.markup-page button.primary.small {
+  background: #1f6feb;
+  color: #fff;
+  border-color: #1f6feb;
+}
+
+.markup-page button.primary.small:hover:not(:disabled) {
+  background: #0d47a1;
+  border-color: #0d47a1;
+}
+
+.markup-page button.secondary.small {
+  background: #fff;
+  color: #1f2328;
+  border-color: #d0d7de;
+}
+
+.markup-page button.secondary.small:hover:not(:disabled) {
+  background: #f6f8fa;
+  border-color: #1f6feb;
+  color: #1f6feb;
+}
+
+.markup-page button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.markup-page button svg {
+  flex-shrink: 0;
+}

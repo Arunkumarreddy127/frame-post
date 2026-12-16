@@ -156,7 +156,8 @@ public class AdminBillingController {
             String estimateBasis,
             String source,
             String creditState,
-            String error
+            String error,
+            BigDecimal markupPercent
     ) {
         static AdminTaskRow from(GenerationBilling row) {
             var estimate = row.estimate();
@@ -170,7 +171,8 @@ public class AdminBillingController {
                     actual == null ? null : actual.providerCostUsd(), actual == null ? null : actual.providerCoins(),
                     estimate == null || estimate.priceAccuracy() == null ? null : estimate.priceAccuracy().name(),
                     estimate == null ? null : estimate.basis(), row.source() == null ? null : row.source().name(),
-                    row.creditState() == null ? null : row.creditState().name(), row.error());
+                    row.creditState() == null ? null : row.creditState().name(), row.error(),
+                    estimate == null ? null : estimate.markupPercent());
         }
     }
 

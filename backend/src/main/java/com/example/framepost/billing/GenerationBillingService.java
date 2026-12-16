@@ -52,19 +52,22 @@ public class GenerationBillingService {
     private final CreditConversion conversion;
     private final GenerationPricing pricing;
     private final BillingProperties properties;
+    private final MarkupService markup;
 
     public GenerationBillingService(
             MongoTemplate mongo,
             CreditService credits,
             CreditConversion conversion,
             GenerationPricing pricing,
-            BillingProperties properties
+            BillingProperties properties,
+            MarkupService markup
     ) {
         this.mongo = mongo;
         this.credits = credits;
         this.conversion = conversion;
         this.pricing = pricing;
         this.properties = properties;
+        this.markup = markup;
     }
 
     public record BeginRequest(
@@ -87,7 +90,8 @@ public class GenerationBillingService {
         PriceEstimate price = request.provider() == Provider.RUNNINGHUB
                 ? pricing.runningHub(request.workflowKey(), request.instanceType(), request.pricingInputs())
                 : pricing.catalogOrUnpriced(GPT_IMAGE_CATALOG, request.pricingInputs());
-        Long estimatedCredits = conversion.creditsForUsd(price.estimatedUsd());
+        BigDecimal markupPercent = markup.percentFor(request.workflowKey());
+        Long estimatedCredits = conversion.creditsForUsd(price.estimatedUsd(), markupPercent);
         long reserved = estimatedCredits == null ? 0 : estimatedCredits;
 
         List<Allocation> allocations = credits.reserve(request.userId(), reserved);
@@ -96,7 +100,7 @@ public class GenerationBillingService {
                 request.generationId(), request.userId(), request.provider(), request.workflowKey(),
                 request.generationType(), request.taskName(), null, Status.PROCESSING, now, null, null, null, null,
                 new Estimate(price.estimatedUsd(), estimatedCredits, price.priceAccuracy(), price.basis(),
-                        request.pricingInputs()),
+                        request.pricingInputs(), markupPercent),
                 null, conversion.fx(), null, GenerationBilling.Source.LIVE, CreditState.RESERVED, reserved,
                 allocations);
         mongo.insert(billing);
@@ -131,7 +135,8 @@ public class GenerationBillingService {
         }
         long durationMs = Duration.between(before.startedAt(), now).toMillis();
         // Without a reported cost the reservation stands as the charge.
-        Long actualCredits = conversion.creditsForUsd(usd);
+        BigDecimal markupPercent = before.estimate() != null ? before.estimate().markupPercent() : null;
+        Long actualCredits = conversion.creditsForUsd(usd, markupPercent);
         long charged = actualCredits == null ? before.reservedCredits() : actualCredits;
         credits.settle(before.userId(), before.allocations(), before.reservedCredits(), charged);
 

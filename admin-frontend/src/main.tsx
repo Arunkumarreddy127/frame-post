@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { request } from "./api";
 import { CostCatalogPage } from "./CostCatalogPage";
+import { MarkupPage } from "./MarkupPage";
 import { GenerationDefinitionsPage } from "./GenerationDefinitionsPage";
 import { PlansPage } from "./PlansPage";
 import { SubscriptionRequestsPage } from "./SubscriptionRequestsPage";
@@ -169,6 +170,12 @@ function AdminSidebar({ path }: { path: string }) {
         >
           <Coins size={15} /> Cost catalogue
         </button>
+        <button
+          className={`sidebar-link${path.startsWith("/markup") ? " active" : ""}`}
+          onClick={() => goTo("/markup")}
+        >
+          <Coins size={15} /> Markup settings
+        </button>
         <p className="sidebar-section-label">Billing</p>
         <button
           className={`sidebar-link${path.startsWith("/plans") ? " active" : ""}`}
@@ -314,6 +321,8 @@ function AuthenticatedApp({
         <GenerationDefinitionsPage />
       ) : path.startsWith("/cost-catalog") ? (
         <CostCatalogPage />
+      ) : path.startsWith("/markup") ? (
+        <MarkupPage />
       ) : path.startsWith("/plans") ? (
         <PlansPage />
       ) : path.startsWith("/subscription-requests") ? (
