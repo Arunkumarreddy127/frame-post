@@ -77,7 +77,9 @@ public class GenerationDefinitionValidator {
         Set<String> used = new HashSet<>();
         for (WorkflowDefinition.NodeMapping mapping : mappings) {
             String input = mapping.input();
-            require(inputs.containsKey(input), "node mapping refers to unknown input " + input);
+            boolean declaredInput = inputs.containsKey(input);
+            boolean fixedNodeInput = input != null && WorkflowDefinition.FIXED_NODE_INPUTS.contains(input);
+            require(declaredInput || fixedNodeInput, "node mapping refers to unknown input " + input);
             require(notBlank(mapping.nodeId()), "node mapping needs nodeId");
             require(notBlank(mapping.fieldName()), "node mapping needs fieldName");
             if (mapping.fallbackInput() != null) {
@@ -86,9 +88,10 @@ public class GenerationDefinitionValidator {
                 require(fallback != null, "fallback input does not exist: " + mapping.fallbackInput());
                 require(source != null && "image".equals(source.type()) && source.type().equals(fallback.type()),
                         "fallback must use the same file type as " + input);
-                require(fallback.required(), "fallback input must be required: " + mapping.fallbackInput());
             }
-            used.add(input);
+            if (declaredInput) {
+                used.add(input);
+            }
         }
         Object transformsValue = definition.execution().get("transforms");
         if (transformsValue != null) {

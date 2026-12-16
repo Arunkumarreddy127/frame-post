@@ -2,6 +2,7 @@ package com.example.framepost.runninghub;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -16,6 +17,11 @@ public record WorkflowDefinition(
         List<NodeMapping> nodeMappings,
         List<TransformDefinition> transforms,
         OutputDefinition output) {
+
+    /**
+     * Provider-owned fields retained in saved workflows rather than exposed as user inputs.
+     */
+    public static final Set<String> FIXED_NODE_INPUTS = Set.of("steps", "cfg");
 
     public record InputDefinition(
             String name,

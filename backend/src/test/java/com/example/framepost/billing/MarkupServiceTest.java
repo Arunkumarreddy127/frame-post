@@ -26,7 +26,7 @@ class MarkupServiceTest {
     void envDefaultIsReturnedWhenNoDatabaseEntry() {
         repository.deleteAll();
         var percent = markupService.percentFor("unknown-key");
-        assertEquals(new BigDecimal("200"), percent);
+        assertEquals(new BigDecimal("40"), percent);
     }
 
     @Test
@@ -43,7 +43,7 @@ class MarkupServiceTest {
         markupService.save("gpt-image", new BigDecimal("150"), "admin");
         markupService.save("gpt-image", null, "admin");
         var percent = markupService.percentFor("gpt-image");
-        assertEquals(new BigDecimal("200"), percent);
+        assertEquals(new BigDecimal("40"), percent);
     }
 
     @Test

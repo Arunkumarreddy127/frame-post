@@ -167,18 +167,23 @@ public class WorkflowRegistry {
 
         Set<String> used = new HashSet<>();
         for (NodeMapping mapping : definition.nodeMappings() == null ? List.<NodeMapping>of() : definition.nodeMappings()) {
-            require(inputs.containsKey(mapping.input()), where, "node mapping refers to unknown input " + mapping.input());
+            boolean declaredInput = inputs.containsKey(mapping.input());
+            boolean fixedNodeInput = mapping.input() != null
+                    && WorkflowDefinition.FIXED_NODE_INPUTS.contains(mapping.input());
+            require(declaredInput || fixedNodeInput, where,
+                    "node mapping refers to unknown input " + mapping.input());
             require(!isBlank(mapping.nodeId()) && !isBlank(mapping.fieldName()), where,
                     "node mapping for " + mapping.input() + " needs nodeId and fieldName");
             if (mapping.fallbackInput() != null) {
                 InputDefinition input = inputs.get(mapping.input());
                 InputDefinition fallback = inputs.get(mapping.fallbackInput());
                 require(fallback != null, where, "node mapping refers to unknown fallback input " + mapping.fallbackInput());
-                require(FILE_TYPES.contains(input.type()) && input.type().equals(fallback.type()), where,
+                require(input != null && FILE_TYPES.contains(input.type()) && input.type().equals(fallback.type()), where,
                         "fallback for " + mapping.input() + " must be a file input of the same type");
-                require(fallback.required(), where, "fallback input " + mapping.fallbackInput() + " must be required");
             }
-            used.add(mapping.input());
+            if (declaredInput) {
+                used.add(mapping.input());
+            }
         }
 
         for (TransformDefinition transform : definition.transforms() == null
