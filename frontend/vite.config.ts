@@ -7,7 +7,7 @@ export default defineConfig({
     allowedHosts: ["test1.oneappstore.in", "framepost.oneappstore.in"],
     port: 5173,
     proxy: {
-      "/api": "http://localhost:8082",
+      "/api": "http://localhost:8080",
     },
   },
 });
