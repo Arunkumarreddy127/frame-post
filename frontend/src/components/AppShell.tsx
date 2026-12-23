@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { X } from "lucide-react";
 import { ChatPanel } from "./ChatPanel";
 import { Header } from "./Header";
 import { PageSidebar } from "./PageSidebar";
@@ -159,17 +160,38 @@ function RenderedAppShell({
           </div>
         </main>
         {chatPanel && (
-          <aside className="app-chat" hidden={!chatOpen}>
-            <ChatPanel
-              pageId={pageId}
-              onNoHistory={() => {
-                // First visit with no chats: start collapsed.
-                if (firstVisit.current) {
-                  setChatOpen(false);
-                }
-              }}
-            />
-          </aside>
+          <>
+            {showChat && (
+              <button
+                type="button"
+                className="app-chat-backdrop"
+                aria-label="Close chat"
+                onClick={toggleChat}
+              />
+            )}
+            <aside className="app-chat" hidden={!chatOpen}>
+              <div className="app-chat-header">
+                <span>Chat</span>
+                <button
+                  type="button"
+                  className="app-chat-close-button"
+                  aria-label="Close chat"
+                  onClick={toggleChat}
+                >
+                  <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </div>
+              <ChatPanel
+                pageId={pageId}
+                onNoHistory={() => {
+                  // First visit with no chats: start collapsed.
+                  if (firstVisit.current) {
+                    setChatOpen(false);
+                  }
+                }}
+              />
+            </aside>
+          </>
         )}
       </div>
     </div>

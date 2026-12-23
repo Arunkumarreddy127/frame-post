@@ -146,13 +146,13 @@ export function PricingPage({ user, onLogout }: ShellRouteProps) {
             <tbody>
               {requests.map((item) => (
                 <tr key={item.id}>
-                  <td>{item.planName}</td>
-                  <td>{item.credits}</td>
-                  <td>{item.kind}</td>
-                  <td>{item.status}</td>
-                  <td>{formatDate(item.createdAt)}</td>
-                  <td>{item.adminNote ?? ""}</td>
-                  <td>
+                  <td data-label="Plan">{item.planName}</td>
+                  <td data-label="Credits">{item.credits}</td>
+                  <td data-label="Type">{item.kind}</td>
+                  <td data-label="Status">{item.status}</td>
+                  <td data-label="Requested">{formatDate(item.createdAt)}</td>
+                  <td data-label="Note">{item.adminNote ?? ""}</td>
+                  <td data-label="Action">
                     {item.status === "PENDING" && (
                       <button
                         type="button"
@@ -193,13 +193,13 @@ export function PricingPage({ user, onLogout }: ShellRouteProps) {
             <tbody>
               {subscriptions.map((item) => (
                 <tr key={item.planId}>
-                  <td>{item.planName}</td>
-                  <td>
+                  <td data-label="Plan">{item.planName}</td>
+                  <td data-label="Status">
                     {item.status}
                     {item.cancelAtPeriodEnd ? " (cancels at period end)" : ""}
                   </td>
-                  <td>{formatDate(item.currentPeriodEnd)}</td>
-                  <td>
+                  <td data-label="Current period ends">{formatDate(item.currentPeriodEnd)}</td>
+                  <td data-label="Action">
                     {item.status === "ACTIVE" && !item.cancelAtPeriodEnd && (
                       <button
                         type="button"

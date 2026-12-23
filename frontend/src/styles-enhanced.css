@@ -870,6 +870,7 @@
   gap: 1.5rem;
   min-width: 0;
   min-height: calc(100vh - 8.5rem);
+  min-height: calc(100dvh - 8.5rem);
   padding: 1.5rem 2rem;
   border: 1px solid #d0d7de;
   border-radius: 0.5rem;
@@ -1059,7 +1060,24 @@ button:focus-visible:not(:focus-visible) {
    Below 1100px, chat panel becomes a drawer. Add mobile navigation menu.
 */
 
+.mobile-nav-toggle,
+.app-chat-header,
+.app-chat-backdrop {
+  display: none;
+}
+
 @media (max-width: 1100px) {
+  .app-chat-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0 0 50% 0;
+    z-index: 25;
+    border: 0;
+    padding: 0;
+    background: rgb(20 27 31 / 35%);
+    cursor: pointer;
+  }
+
   .app-shell {
     display: grid;
     grid-template-columns: 1fr;
@@ -1068,6 +1086,7 @@ button:focus-visible:not(:focus-visible) {
 
   .app-chat {
     position: fixed;
+    padding-bottom: env(safe-area-inset-bottom);
     bottom: 0;
     right: 0;
     left: 0;
@@ -1170,8 +1189,10 @@ button:focus-visible:not(:focus-visible) {
     right: 0;
     bottom: 0;
     display: grid;
+    align-content: start;
     gap: 0.5rem;
     padding: 1rem;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     border-right: 1px solid #d0d7de;
     background: #fff;
     box-shadow: 2px 0 8px rgb(31 35 40 / 10%);
@@ -1354,7 +1375,7 @@ button:focus-visible:not(:focus-visible) {
 
 @media (max-width: 768px) {
   .toast-container {
-    bottom: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
     right: 1rem;
     left: 1rem;
     max-width: 100%;
@@ -1438,13 +1459,12 @@ p a:not([class]):hover,
 }
 
 @media (max-width: 768px) {
-  /* Touch targets need to be larger on mobile */
-  button,
-  a[href],
-  [role="button"],
-  [role="link"] {
-    min-height: 3rem;
-    min-width: 3rem;
+  /* Touch targets: ~44px on touch devices only; inline links keep their size. */
+  @media (pointer: coarse) {
+    button,
+    [role="button"] {
+      min-height: 2.75rem;
+    }
   }
 }
 
@@ -2110,6 +2130,11 @@ p a:not([class]):hover,
   .generation-composer .image-gen-prompt-actions {
     align-items: stretch;
     flex-direction: column;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom));
+    background: #fff;
   }
 
   .generation-composer-prompt-footer {
@@ -2147,6 +2172,56 @@ p a:not([class]):hover,
 
 .billing-table-wrap {
   overflow-x: auto;
+}
+
+@media (max-width: 720px) {
+  .billing-table thead {
+    display: none;
+  }
+
+  .billing-table,
+  .billing-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .billing-table tr {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.6rem;
+    padding: 0.75rem;
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+    background: #fff;
+  }
+
+  .billing-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.15rem 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .billing-table td::before {
+    flex: 0 0 40%;
+    color: #57606a;
+    font-weight: 600;
+    text-align: left;
+    content: attr(data-label);
+  }
+
+  .billing-table td.billing-empty-cell {
+    display: block;
+    text-align: left;
+  }
+
+  .billing-table td.billing-empty-cell::before {
+    content: none;
+  }
 }
 
 .billing-table {

@@ -1,4 +1,5 @@
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import {
   MessageSquare,
   Home,
@@ -8,6 +9,8 @@ import {
   Archive,
   Files,
   ChevronDown,
+  Menu,
+  X,
 } from "lucide-react";
 import { UserInfo } from "./UserInfo";
 
@@ -44,6 +47,13 @@ export function Header({
   onToggleChat,
   onLogout,
 }: HeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
   return (
     <header className="app-header">
       <div className="app-header-inner">
@@ -66,6 +76,20 @@ export function Header({
             ))}
           </nav>
           <div className="app-header-right">
+            <button
+              type="button"
+              className="mobile-nav-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav-menu"
+              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? (
+                <X size={20} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Menu size={20} strokeWidth={1.8} aria-hidden="true" />
+              )}
+            </button>
             {chatPanel && (
               <button
                 type="button"
@@ -88,6 +112,24 @@ export function Header({
           </div>
         </div>
       </div>
+      <nav
+        id="mobile-nav-menu"
+        className="mobile-nav-menu"
+        aria-label="Main navigation"
+        hidden={!menuOpen}
+      >
+        {navigation.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to !== "/pages"}
+            className={({ isActive }) => (isActive ? "active" : undefined)}
+          >
+            <item.icon size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span>{item.label}</span>
+          </NavLink>
+        ))}
+      </nav>
     </header>
   );
 }

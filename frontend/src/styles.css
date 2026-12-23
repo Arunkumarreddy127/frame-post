@@ -53,6 +53,7 @@ a:hover {
 
 .shell {
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-shell {
@@ -364,6 +365,7 @@ a:hover {
   gap: 1.25rem;
   min-width: 0;
   min-height: calc(100vh - 8.5rem);
+  min-height: calc(100dvh - 8.5rem);
   padding: 1.25rem;
   border: 1px solid #d0d7de;
   border-radius: 0.5rem;
@@ -408,6 +410,7 @@ a:hover {
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 25rem);
   width: min(100%, 70rem);
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
   padding: 2rem 1.5rem;
   gap: clamp(2rem, 9vw, 8rem);
@@ -1048,6 +1051,7 @@ textarea {
   position: sticky;
   top: 3.8rem;
   height: calc(100vh - 5.3rem);
+  height: calc(100dvh - 5.3rem);
   min-width: 0;
 }
 
@@ -2631,6 +2635,7 @@ h2 {
 
   .app-main-surface {
     min-height: calc(100vh - 9rem);
+    min-height: calc(100dvh - 9rem);
     padding: 0.85rem;
   }
 
@@ -3680,6 +3685,7 @@ h2 {
   flex-direction: column;
   width: min(64rem, 100%);
   max-height: min(48rem, calc(100vh - 3rem));
+  max-height: min(48rem, calc(100dvh - 3rem));
   border: 1px solid #d0d7de;
   border-radius: 0.65rem;
   background: #fff;
@@ -3807,6 +3813,7 @@ h2 {
 
   .library-picker {
     max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
     border-radius: 0.5rem;
   }
 
@@ -3878,6 +3885,7 @@ h2 {
 @media (min-width: 1101px) {
   .app-body.has-chat .app-main-surface {
     min-height: calc(100vh - 6.5rem);
+    min-height: calc(100dvh - 6.5rem);
   }
 }
 
@@ -4253,6 +4261,7 @@ h2 {
   flex-direction: column;
   min-width: 0;
   height: calc(100vh - 8.5rem);
+  height: calc(100dvh - 8.5rem);
   min-height: 24rem;
   overflow: hidden;
   border: 1px solid #d0d7de;
@@ -4372,6 +4381,7 @@ h2 {
 
 .files-workspace-tabs + .files-editor-area {
   height: calc(100vh - 10.7rem);
+  height: calc(100dvh - 10.7rem);
   border-top: 0;
   border-radius: 0 0 0.5rem 0.5rem;
 }
@@ -4505,6 +4515,7 @@ h2 {
 @media (max-width: 720px) {
   .files-editor-area {
     height: calc(100vh - 14rem);
+    height: calc(100dvh - 14rem);
   }
 
   .app-main-surface > .workspace-tabs {
@@ -4513,6 +4524,7 @@ h2 {
 
   .files-workspace-tabs + .files-editor-area {
     height: calc(100vh - 16.2rem);
+    height: calc(100dvh - 16.2rem);
   }
 
   .sidebar-nav:has(.sidebar-files-explorer) {
