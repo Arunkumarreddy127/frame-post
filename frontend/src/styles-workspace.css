@@ -2,12 +2,34 @@
 
 /* Breadcrumb: readable, current page emphasised */
 .page-breadcrumb {
-  margin: 0 0 0.5rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: center;
+  justify-content: start;
+  gap: 0.4rem;
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
   font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.page-breadcrumb > * {
+  white-space: nowrap;
 }
 
 .page-breadcrumb a {
   font-weight: 500;
+}
+
+.page-breadcrumb-item {
+  white-space: nowrap;
+}
+
+.page-breadcrumb-item > [aria-hidden="true"] {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .page-breadcrumb [aria-current="page"] {
@@ -97,8 +119,15 @@
 }
 
 .app-main-surface > .workspace-tabs {
-  width: calc(100% + 4rem);
-  margin: -1.5rem -2rem 0;
+  width: calc(100% + (var(--surface-padding-inline, 2rem) * 2));
+  margin:
+    calc(-1 * var(--surface-padding-top, 1.5rem))
+    calc(-1 * var(--surface-padding-inline, 2rem))
+    0;
+}
+
+.app-main-surface > .page-breadcrumb + .workspace-tabs {
+  margin-top: 0;
 }
 
 /* Overview quick actions */
@@ -319,7 +348,7 @@ button.files-explorer-group-toggle {
   box-sizing: border-box;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
@@ -470,4 +499,264 @@ button.files-explorer-group-toggle {
   justify-content: flex-start;
   align-items: center;
   text-align: left;
+}
+
+/* Text floor: the smallest labels and badges render at least 12px at every width (audit G7). */
+.provider-badge,
+.generation-control-hint,
+.generation-composer-eyebrow,
+.generation-composer-step,
+.recommended-badge,
+.page-header-eyebrow,
+.home-continue-text small,
+.media-tile-duration,
+.brand-mark::before,
+.user-info-label,
+.sidebar-section-label,
+.page-workspace-label,
+.library-kind,
+.library-generation-group h3 span,
+.page-card-text small,
+.page-profile-image-actions small,
+.meta-label,
+.chat-instruction-group-label,
+.chat-history-filter,
+.chat-history-scope,
+.chat-message-action,
+.chat-retry-button,
+.chat-message-role,
+.chat-message-status,
+.chat-code-header,
+.chat-copy-status,
+.chat-token-usage,
+.tool-args,
+.tool-result,
+.chat-attachment-count,
+.chat-editing-banner,
+.chat-stop-button,
+.eyebrow,
+.workflow-cost,
+.generation-status,
+.workflow-history-copy span,
+.generation-control-label,
+.image-gen-control-label,
+.media-tile-lineage,
+.media-viewer-related-item span,
+.copy-prompt-button,
+.copy-prompt-status,
+.files-explorer-header,
+.files-explorer-group-label,
+.field-label-row small,
+.field-hint,
+.image-gen-prompt-label,
+.char-count,
+.image-gen-attachments-label,
+.image-gen-settings-title {
+  font-size: 0.75rem;
+}
+
+/* Phone page navigation: fixed bottom tab bar (audit G6). */
+@media (max-width: 767px) {
+  .app-body:not(.no-sidebar) .app-main {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  .app-sidebar {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .sidebar-back,
+  .page-workspace-card,
+  .sidebar-files-explorer {
+    display: none;
+  }
+
+  .page-workspace-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding: 0.3rem 0.25rem calc(0.3rem + env(safe-area-inset-bottom));
+    border-top: 1px solid #d0d7de;
+    background: #fff;
+    box-shadow: 0 -2px 8px rgb(31 35 40 / 8%);
+    overflow: visible;
+  }
+
+  .page-workspace-nav .sidebar-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 3.2rem;
+    padding: 0.25rem 0.1rem;
+    border-radius: 0.4rem;
+    background: none;
+    color: #57606a;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+
+  .page-workspace-nav .sidebar-link.active {
+    background: rgb(31 111 235 / 8%);
+    color: #1f6feb;
+  }
+
+  .page-workspace-nav .sidebar-link-icon {
+    display: block;
+  }
+
+  .page-workspace-nav .sidebar-link-chevron {
+    display: none;
+  }
+
+  .page-workspace-nav .sidebar-link-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Header: menu toggle sits left of the logo below 1100px (audit G1). */
+@media (max-width: 1099px) {
+  .app-header-inner,
+  .app-header-inner.has-chat {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .mobile-nav-toggle {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .brand-mark {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .app-header-main,
+  .app-header-inner.has-chat .app-header-main {
+    display: contents;
+  }
+
+  .app-header-right,
+  .app-header-inner.has-chat .app-header-right {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+/* Modals as bottom sheets on phones (audit G9). */
+@media (max-width: 767px) {
+  .confirm-layer,
+  .library-picker-layer {
+    align-items: end;
+    padding: 0;
+  }
+
+  .confirm-layer {
+    place-items: end stretch;
+  }
+
+  .confirm-dialog {
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .confirm-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .confirm-dialog-actions button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .library-picker {
+    width: 100%;
+    height: 92vh;
+    height: 92dvh;
+    max-height: 92dvh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .library-picker-footer {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+
+  .media-viewer-close {
+    top: calc(0.75rem + env(safe-area-inset-top));
+    right: calc(0.75rem + env(safe-area-inset-right));
+  }
+
+  .media-viewer-details {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Landscape phones: short viewports keep dialogs scrollable and the viewer side by side. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .confirm-layer {
+    place-items: center;
+  }
+
+  .confirm-dialog {
+    width: min(100%, 26rem);
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    border-radius: 0.65rem;
+  }
+
+  .confirm-dialog-actions {
+    flex-direction: row;
+  }
+
+  .confirm-dialog-actions button {
+    width: auto;
+  }
+
+  .library-picker-layer {
+    align-items: center;
+    padding: 0.5rem;
+  }
+
+  .library-picker {
+    height: calc(100dvh - 1rem);
+    max-height: calc(100dvh - 1rem);
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+  }
+
+  .library-picker-body {
+    min-height: 0;
+  }
+
+  .media-viewer {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 40%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .media-viewer-stage {
+    padding: 0.75rem;
+  }
 }

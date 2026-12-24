@@ -316,6 +316,11 @@ export function GenerationComposerPage({
   const [size, setSize] = useState("auto");
   const [quality, setQuality] = useState("auto");
   const [count, setCount] = useState(1);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsSummary =
+    selectedProvider?.id === "gpt-image"
+      ? [model, size, quality, `×${count}`].filter(Boolean).join(" · ")
+      : "";
   const [attachments, setAttachments] = useState<File[]>([]);
   const [libraryItems, setLibraryItems] = useState<MediaItem[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -1036,10 +1041,20 @@ export function GenerationComposerPage({
               )}
             </div>
             {settingsInputs.length > 0 && (
-              <div className="image-gen-settings-section">
+              <div className={`image-gen-settings-section${settingsOpen ? "" : " is-collapsed"}`}>
               <div className="generation-composer-settings-heading">
                 <label className="image-gen-settings-title">Output settings</label>
-                <span>Adjust the result before generating</span>
+                <span className="image-gen-settings-summary">
+                  {settingsSummary || "Adjust the result before generating"}
+                </span>
+                <button
+                  type="button"
+                  className="image-gen-settings-toggle"
+                  aria-expanded={settingsOpen}
+                  onClick={() => setSettingsOpen((open) => !open)}
+                >
+                  {settingsOpen ? "Done" : "Edit"}
+                </button>
               </div>
                 <div className="generation-controls">
                   {settingsInputs.map((input) => {

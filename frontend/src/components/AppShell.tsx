@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Maximize2, Minimize2, X } from "lucide-react";
 import { ChatPanel } from "./ChatPanel";
 import { Header } from "./Header";
 import { PageSidebar } from "./PageSidebar";
@@ -31,6 +32,36 @@ type AppShellProps = {
 };
 
 const WorkspaceShellContext = createContext(false);
+
+function getPageWorkspaceSection(pathname: string, pageId: string) {
+  const segments = pathname
+    .slice(`/pages/${pageId}`.length)
+    .split("/")
+    .filter(Boolean);
+  const section = segments[0];
+
+  if (!section) return undefined;
+  if (section === "productions" && segments.length > 1) {
+    return "Production details";
+  }
+
+  switch (section) {
+    case "create":
+      return segments.length > 1 ? "Create workflow" : "Create";
+    case "edit":
+      return "Edit page";
+    case "files":
+      return "Files";
+    case "generations":
+      return "Generations";
+    case "library":
+      return "Library";
+    case "productions":
+      return "Productions";
+    default:
+      return undefined;
+  }
+}
 
 export function WorkspaceAppShell({
   children,
@@ -96,19 +127,28 @@ function RenderedAppShell({
     // Page workspaces already have a sidebar, so start with the chat closed.
     return !pageId && window.innerWidth >= 1280;
   });
+  const [chatExpanded, setChatExpanded] = useState(false);
 
   useEffect(() => {
     window.localStorage.setItem(CHAT_OPEN_KEY, String(chatOpen));
   }, [chatOpen]);
 
   const { pathname } = useLocation();
+  const pageWorkspaceSection =
+    sidebar === "page" && pageId
+      ? getPageWorkspaceSection(pathname, pageId)
+      : undefined;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
 
   const toggleChat = () => {
     firstVisit.current = false;
-    setChatOpen((current) => !current);
+    setChatOpen((current) => {
+      const next = !current;
+      if (!next) setChatExpanded(false);
+      return next;
+    });
   };
 
   const showChat = chatPanel && chatOpen;
@@ -141,11 +181,28 @@ function RenderedAppShell({
             {sidebar === "page" && pageName && (
               <nav className="page-breadcrumb" aria-label="Breadcrumb">
                 <Link to="/pages">Pages</Link>
-                <span aria-hidden="true">&gt;</span>
                 {pageId && pathname !== `/pages/${pageId}` ? (
-                  <Link to={`/pages/${pageId}`}>{pageName}</Link>
+                  <Link
+                    className="page-breadcrumb-item"
+                    to={`/pages/${pageId}`}
+                  >
+                    <span aria-hidden="true">&gt;&nbsp;</span>
+                    {pageName}
+                  </Link>
                 ) : (
-                  <span aria-current="page">{pageName}</span>
+                  <span className="page-breadcrumb-item" aria-current="page">
+                    <span aria-hidden="true">&gt;&nbsp;</span>
+                    {pageName}
+                  </span>
+                )}
+                {pageWorkspaceSection && (
+                  <span
+                    className="page-breadcrumb-item"
+                    aria-current="page"
+                  >
+                    <span aria-hidden="true">&gt;&nbsp;</span>
+                    {pageWorkspaceSection}
+                  </span>
                 )}
               </nav>
             )}
@@ -159,17 +216,56 @@ function RenderedAppShell({
           </div>
         </main>
         {chatPanel && (
-          <aside className="app-chat" hidden={!chatOpen}>
-            <ChatPanel
-              pageId={pageId}
-              onNoHistory={() => {
-                // First visit with no chats: start collapsed.
-                if (firstVisit.current) {
-                  setChatOpen(false);
-                }
-              }}
-            />
-          </aside>
+          <>
+            {showChat && (
+              <button
+                type="button"
+                className={`app-chat-backdrop${chatExpanded ? " app-chat-backdrop-expanded" : ""}`}
+                aria-label="Close chat"
+                onClick={toggleChat}
+              />
+            )}
+            <aside
+              className={`app-chat${chatExpanded ? " app-chat-expanded" : ""}`}
+              hidden={!chatOpen}
+            >
+              <div className="app-chat-header">
+                <span>Chat</span>
+                <div className="app-chat-header-actions">
+                  <button
+                    type="button"
+                    className="app-chat-expand-button"
+                    aria-label={chatExpanded ? "Collapse chat" : "Expand chat"}
+                    aria-pressed={chatExpanded}
+                    onClick={() => setChatExpanded((current) => !current)}
+                  >
+                    {chatExpanded ? (
+                      <Minimize2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                    ) : (
+                      <Maximize2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="app-chat-close-button"
+                    aria-label="Close chat"
+                    onClick={toggleChat}
+                  >
+                    <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <ChatPanel
+                pageId={pageId}
+                onNoHistory={() => {
+                  // First visit with no chats: start collapsed.
+                  if (firstVisit.current) {
+                    setChatOpen(false);
+                  }
+                }}
+              />
+            </aside>
+          </>
         )}
       </div>
     </div>

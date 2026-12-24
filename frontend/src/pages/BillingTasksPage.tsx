@@ -65,6 +65,7 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
   const [balance, setBalance] = useState<CreditBalance | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     getCreditBalance()
@@ -233,9 +234,20 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
           </p>
         )}
 
+        {tab !== "ledger" && (
+          <button
+            type="button"
+            className="billing-filters-toggle"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {filtersOpen ? "Hide filters" : "Show filters"}
+          </button>
+        )}
+
         {tab === "tasks" && (
           <>
-            <form className="billing-filters" onSubmit={applyFilters}>
+            <form className={`billing-filters${filtersOpen ? "" : " is-collapsed"}`} onSubmit={applyFilters}>
               <input
                 type="search"
                 placeholder="Search by task ID or name"
@@ -309,19 +321,19 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
                 <tbody>
                   {result?.items.map((task) => (
                     <tr key={task.id}>
-                      <td title={task.id}>{task.id}</td>
-                      <td>{formatDate(task.startedAt)}</td>
-                      <td>{task.taskName}</td>
-                      <td title={task.error ?? undefined}>{task.status}</td>
-                      <td>{formatDuration(task.durationMs)}</td>
-                      <td>{formatDuration(task.billableDurationMs)}</td>
-                      <td>{formatCredits(task.estimatedCredits)}</td>
-                      <td>{formatCredits(task.actualCredits)}</td>
+                      <td data-label="Task ID" title={task.id}>{task.id}</td>
+                      <td data-label="Start time">{formatDate(task.startedAt)}</td>
+                      <td data-label="Task name">{task.taskName}</td>
+                      <td data-label="Status" title={task.error ?? undefined}>{task.status}</td>
+                      <td data-label="Duration">{formatDuration(task.durationMs)}</td>
+                      <td data-label="Billable duration">{formatDuration(task.billableDurationMs)}</td>
+                      <td data-label="Estimated credits">{formatCredits(task.estimatedCredits)}</td>
+                      <td data-label="Actual credits">{formatCredits(task.actualCredits)}</td>
                     </tr>
                   ))}
                   {result && result.items.length === 0 && (
                     <tr>
-                      <td colSpan={8}>No tasks found.</td>
+                      <td colSpan={8} className="billing-empty-cell">No tasks found.</td>
                     </tr>
                   )}
                 </tbody>
@@ -353,7 +365,7 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
 
         {tab === "chat" && (
           <>
-            <form className="billing-filters" onSubmit={applyChatFilters}>
+            <form className={`billing-filters${filtersOpen ? "" : " is-collapsed"}`} onSubmit={applyChatFilters}>
               <select
                 value={chatStatus}
                 onChange={(event) => setChatStatus(event.target.value)}
@@ -420,18 +432,18 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
                 <tbody>
                   {chat?.items.map((row) => (
                     <tr key={row.id}>
-                      <td>{formatDate(row.createdAt)}</td>
-                      <td title={row.conversationId}>{row.conversationId}</td>
-                      <td>{row.model}</td>
-                      <td title={row.error ?? undefined}>{row.status}</td>
-                      <td>{row.inputTokens.toLocaleString()}</td>
-                      <td>{row.outputTokens.toLocaleString()}</td>
-                      <td>{row.credits}</td>
+                      <td data-label="Time">{formatDate(row.createdAt)}</td>
+                      <td data-label="Conversation" title={row.conversationId}>{row.conversationId}</td>
+                      <td data-label="Model">{row.model}</td>
+                      <td data-label="Status" title={row.error ?? undefined}>{row.status}</td>
+                      <td data-label="Input tokens">{row.inputTokens.toLocaleString()}</td>
+                      <td data-label="Output tokens">{row.outputTokens.toLocaleString()}</td>
+                      <td data-label="Credits">{row.credits}</td>
                     </tr>
                   ))}
                   {chat && chat.items.length === 0 && (
                     <tr>
-                      <td colSpan={7}>No chat replies found.</td>
+                      <td colSpan={7} className="billing-empty-cell">No chat replies found.</td>
                     </tr>
                   )}
                 </tbody>
@@ -477,16 +489,16 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
                 <tbody>
                   {ledger?.items.map((entry, index) => (
                     <tr key={`${entry.createdAt}-${index}`}>
-                      <td>{formatDate(entry.createdAt)}</td>
-                      <td>{entry.type}</td>
-                      <td>{entry.credits > 0 ? `+${entry.credits}` : entry.credits}</td>
-                      <td>{entry.balanceAfter}</td>
-                      <td>{entry.note ?? entry.planName ?? ""}</td>
+                      <td data-label="Date">{formatDate(entry.createdAt)}</td>
+                      <td data-label="Type">{entry.type}</td>
+                      <td data-label="Credits">{entry.credits > 0 ? `+${entry.credits}` : entry.credits}</td>
+                      <td data-label="Balance after">{entry.balanceAfter}</td>
+                      <td data-label="Note">{entry.note ?? entry.planName ?? ""}</td>
                     </tr>
                   ))}
                   {ledger && ledger.items.length === 0 && (
                     <tr>
-                      <td colSpan={5}>No ledger entries yet.</td>
+                      <td colSpan={5} className="billing-empty-cell">No ledger entries yet.</td>
                     </tr>
                   )}
                 </tbody>

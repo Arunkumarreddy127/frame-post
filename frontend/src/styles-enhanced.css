@@ -670,7 +670,7 @@
   margin: 0 auto;
 }
 
-@media (max-width: 56rem) {
+@media (max-width: 1099px) {
   .generation-two-column {
     grid-template-columns: 1fr;
   }
@@ -870,7 +870,8 @@
   gap: 1.5rem;
   min-width: 0;
   min-height: calc(100vh - 8.5rem);
-  padding: 1.5rem 2rem;
+  min-height: calc(100dvh - 8.5rem);
+  padding: var(--surface-padding);
   border: 1px solid #d0d7de;
   border-radius: 0.5rem;
   background: #fff;
@@ -897,19 +898,21 @@
 .production-grid {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 /* Responsive Improvements */
-@media (max-width: 1280px) {
+@media (max-width: 1099px) {
   .app-main-surface {
     width: min(100%, 85rem);
     max-width: 85rem;
-    padding: 1.25rem 1.5rem;
+    --surface-padding: var(--space-6);
+    --surface-padding-inline: var(--surface-padding);
+    --surface-padding-top: var(--surface-padding);
   }
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 767px) {
   .generation-controls {
     grid-template-columns: 1fr;
   }
@@ -942,7 +945,9 @@
   .app-main-surface {
     width: 100%;
     max-width: 100%;
-    padding: 1rem;
+    --surface-padding: var(--space-4);
+    --surface-padding-inline: var(--surface-padding);
+    --surface-padding-top: var(--surface-padding);
     gap: 1rem;
   }
 
@@ -1040,7 +1045,7 @@ label {
 label input,
 label select,
 label textarea {
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 /* Remove focus outline from buttons with clear visual feedback */
@@ -1059,7 +1064,28 @@ button:focus-visible:not(:focus-visible) {
    Below 1100px, chat panel becomes a drawer. Add mobile navigation menu.
 */
 
-@media (max-width: 1100px) {
+.mobile-nav-toggle,
+.app-chat-header,
+.app-chat-backdrop {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .app-chat-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0 0 50% 0;
+    z-index: 25;
+    border: 0;
+    padding: 0;
+    background: rgb(20 27 31 / 35%);
+    cursor: pointer;
+  }
+
+  .app-chat-backdrop.app-chat-backdrop-expanded {
+    inset: 0 0 calc(100% - 3.5rem) 0;
+  }
+
   .app-shell {
     display: grid;
     grid-template-columns: 1fr;
@@ -1068,6 +1094,7 @@ button:focus-visible:not(:focus-visible) {
 
   .app-chat {
     position: fixed;
+    padding-bottom: env(safe-area-inset-bottom);
     bottom: 0;
     right: 0;
     left: 0;
@@ -1081,6 +1108,17 @@ button:focus-visible:not(:focus-visible) {
     background: #fff;
     box-shadow: 0 -4px 12px rgb(31 35 40 / 15%);
     animation: slideUpDrawer 0.2s ease-out;
+    transition:
+      top 0.2s ease,
+      max-height 0.2s ease,
+      border-radius 0.2s ease;
+  }
+
+  .app-chat.app-chat-expanded {
+    top: 3.5rem;
+    height: auto;
+    max-height: calc(100dvh - 3.5rem);
+    border-radius: 0;
   }
 
   .app-chat[hidden] {
@@ -1097,6 +1135,13 @@ button:focus-visible:not(:focus-visible) {
     flex-shrink: 0;
   }
 
+  .app-chat-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .app-chat-expand-button,
   .app-chat-close-button {
     display: inline-flex;
     align-items: center;
@@ -1111,6 +1156,7 @@ button:focus-visible:not(:focus-visible) {
     border-radius: 0.3rem;
   }
 
+  .app-chat-expand-button:hover,
   .app-chat-close-button:hover {
     background: #eaecf0;
     color: #1f2328;
@@ -1134,7 +1180,7 @@ button:focus-visible:not(:focus-visible) {
 }
 
 /* Mobile navigation menu */
-@media (max-width: 768px) {
+@media (max-width: 1099px) {
   .app-header {
     position: sticky;
     top: 0;
@@ -1170,8 +1216,10 @@ button:focus-visible:not(:focus-visible) {
     right: 0;
     bottom: 0;
     display: grid;
+    align-content: start;
     gap: 0.5rem;
     padding: 1rem;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     border-right: 1px solid #d0d7de;
     background: #fff;
     box-shadow: 2px 0 8px rgb(31 35 40 / 10%);
@@ -1186,19 +1234,70 @@ button:focus-visible:not(:focus-visible) {
   .mobile-nav-menu a {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-radius: 0.4rem;
+    width: min(100%, 42rem);
+    min-height: 3.25rem;
+    justify-self: center;
+    gap: 0.85rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 0.7rem;
     color: #57606a;
+    font-size: 0.95rem;
+    font-weight: 500;
     text-decoration: none;
-    transition: all 0.15s ease;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.15s ease;
   }
 
-  .mobile-nav-menu a:hover,
+  .mobile-nav-menu a > svg {
+    flex: 0 0 2.25rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0.5rem;
+    border-radius: 0.55rem;
+    background: #f1f4f8;
+    color: #57606a;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .mobile-nav-menu a:hover {
+    transform: translateX(2px);
+    border-color: #e1e7ef;
+    background: #fff;
+    color: #1f2328;
+  }
+
   .mobile-nav-menu a.active {
-    background: rgb(31 111 235 / 8%);
+    border-color: #cfe0ff;
+    background: #eff6ff;
     color: #1f6feb;
     font-weight: 600;
+    box-shadow: inset 3px 0 #1f6feb;
+  }
+
+  .mobile-nav-menu a.active > svg {
+    background: #dbeafe;
+    color: #1f6feb;
+  }
+
+  .mobile-nav-menu a:not(:last-child) {
+    position: relative;
+  }
+
+  .mobile-nav-menu a:not(:last-child)::after {
+    position: absolute;
+    right: 1rem;
+    bottom: -0.3rem;
+    left: 1rem;
+    height: 1px;
+    background: #e1e7ef;
+    content: "";
+    pointer-events: none;
   }
 }
 
@@ -1352,9 +1451,9 @@ button:focus-visible:not(:focus-visible) {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .toast-container {
-    bottom: 1rem;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
     right: 1rem;
     left: 1rem;
     max-width: 100%;
@@ -1437,14 +1536,13 @@ p a:not([class]):hover,
   top: 0;
 }
 
-@media (max-width: 768px) {
-  /* Touch targets need to be larger on mobile */
-  button,
-  a[href],
-  [role="button"],
-  [role="link"] {
-    min-height: 3rem;
-    min-width: 3rem;
+@media (max-width: 767px) {
+  /* Touch targets: ~44px on touch devices only; inline links keep their size. */
+  @media (pointer: coarse) {
+    button,
+    [role="button"] {
+      min-height: 2.75rem;
+    }
   }
 }
 
@@ -1551,7 +1649,7 @@ p a:not([class]):hover,
   margin-bottom: 0.5rem;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .workspace-tabs {
     padding: 0.4rem 0;
     gap: 0.3rem;
@@ -1677,14 +1775,17 @@ p a:not([class]):hover,
   color: #1f2328;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .image-gen-control label {
     font-size: 0.85rem;
   }
 
   .image-gen-control input,
   .image-gen-control select,
-  .image-gen-control textarea {
+  .image-gen-control textarea,
+  label input,
+  label select,
+  label textarea {
     font-size: 16px;
   }
 }
@@ -1782,7 +1883,7 @@ p a:not([class]):hover,
   flex: 0 0 auto;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .files-index-row {
     min-height: 2.8rem;
     padding: 0.6rem 0.65rem;
@@ -1874,7 +1975,7 @@ p a:not([class]):hover,
   box-shadow: 0 1px 3px rgb(31 35 40 / 12%);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .library-card-caption {
     padding: 0.6rem 0.65rem;
   }
@@ -2061,6 +2162,41 @@ p a:not([class]):hover,
   font-size: 0.78rem;
 }
 
+.image-gen-settings-toggle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .image-gen-settings-section {
+    gap: 0.5rem;
+  }
+
+  .image-gen-settings-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .image-gen-settings-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid #d0d7de;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f6feb;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .image-gen-settings-section.is-collapsed .generation-controls {
+    display: none;
+  }
+}
+
 .generation-composer .generation-controls {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
@@ -2080,7 +2216,7 @@ p a:not([class]):hover,
   border-radius: 0.75rem;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .app-main-surface .image-gen-form.generation-composer,
   .image-gen-form.generation-composer {
     margin: 0.75rem auto;
@@ -2110,6 +2246,11 @@ p a:not([class]):hover,
   .generation-composer .image-gen-prompt-actions {
     align-items: stretch;
     flex-direction: column;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 0.6rem 0 calc(0.6rem + env(safe-area-inset-bottom));
+    background: #fff;
   }
 
   .generation-composer-prompt-footer {
@@ -2119,6 +2260,67 @@ p a:not([class]):hover,
   .generation-composer .image-gen-prompt-actions button[type="submit"] {
     width: 100%;
     margin-left: 0;
+  }
+}
+
+/* ---- Tablet sidebar rail (audit G6) ---- */
+.sidebar-link-icon {
+  display: none;
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .app-body:not(.no-sidebar),
+  .app-body.has-chat:not(.no-sidebar) {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+  }
+
+  .app-sidebar {
+    min-height: auto;
+    padding: 0.4rem 0.3rem;
+  }
+
+  .page-workspace-label,
+  .page-workspace-name,
+  .sidebar-link-label,
+  .sidebar-link-chevron,
+  .sidebar-back .sidebar-link-label,
+  .sidebar-files-explorer {
+    display: none;
+  }
+
+  .sidebar-link-icon {
+    display: block;
+  }
+
+  .sidebar-link,
+  .sidebar-back,
+  .page-workspace-identity {
+    display: flex;
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* ---- Tablet grids and touch input sizing (audit G6, G7) ---- */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea,
+  label input,
+  label select,
+  label textarea {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .production-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2149,6 +2351,56 @@ p a:not([class]):hover,
   overflow-x: auto;
 }
 
+@media (max-width: 767px) {
+  .billing-table thead {
+    display: none;
+  }
+
+  .billing-table,
+  .billing-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .billing-table tr {
+    display: grid;
+    gap: 0.35rem;
+    margin-bottom: 0.6rem;
+    padding: 0.75rem;
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+    background: #fff;
+  }
+
+  .billing-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.15rem 0;
+    border: 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .billing-table td::before {
+    flex: 0 0 40%;
+    color: #57606a;
+    font-weight: 600;
+    text-align: left;
+    content: attr(data-label);
+  }
+
+  .billing-table td.billing-empty-cell {
+    display: block;
+    text-align: left;
+  }
+
+  .billing-table td.billing-empty-cell::before {
+    content: none;
+  }
+}
+
 .billing-table {
   width: 100%;
   border-collapse: collapse;
@@ -2167,6 +2419,61 @@ p a:not([class]):hover,
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   gap: 1rem;
+}
+
+.billing-filters-toggle {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .billing-filters-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f6feb;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .billing-filters.is-collapsed {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .billing-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .billing-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .pricing-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .pricing-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .billing-table th:first-child,
+  .billing-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 4px 0 6px -4px rgb(31 35 40 / 14%);
+  }
 }
 
 .pricing-plan ul {
@@ -2208,7 +2515,7 @@ p a:not([class]):hover,
 .account-content {
   min-width: 0;
 }
-@media (max-width: 800px) {
+@media (max-width: 1099px) {
   .account-layout {
     grid-template-columns: 1fr;
   }
