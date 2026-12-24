@@ -472,60 +472,58 @@ button.files-explorer-group-toggle {
   text-align: left;
 }
 
-/* Phone text floor: the smallest labels and badges render at least 12px (audit G7). */
-@media (max-width: 767px) {
-  .provider-badge,
-  .generation-control-hint,
-  .generation-composer-eyebrow,
-  .generation-composer-step,
-  .recommended-badge,
-  .page-header-eyebrow,
-  .home-continue-text small,
-  .media-tile-duration,
-  .brand-mark::before,
-  .user-info-label,
-  .sidebar-section-label,
-  .page-workspace-label,
-  .library-kind,
-  .library-generation-group h3 span,
-  .page-card-text small,
-  .page-profile-image-actions small,
-  .meta-label,
-  .chat-instruction-group-label,
-  .chat-history-filter,
-  .chat-history-scope,
-  .chat-message-action,
-  .chat-retry-button,
-  .chat-message-role,
-  .chat-message-status,
-  .chat-code-header,
-  .chat-copy-status,
-  .chat-token-usage,
-  .tool-args,
-  .tool-result,
-  .chat-attachment-count,
-  .chat-editing-banner,
-  .chat-stop-button,
-  .eyebrow,
-  .workflow-cost,
-  .generation-status,
-  .workflow-history-copy span,
-  .generation-control-label,
-  .image-gen-control-label,
-  .media-tile-lineage,
-  .media-viewer-related-item span,
-  .copy-prompt-button,
-  .copy-prompt-status,
-  .files-explorer-header,
-  .files-explorer-group-label,
-  .field-label-row small,
-  .field-hint,
-  .image-gen-prompt-label,
-  .char-count,
-  .image-gen-attachments-label,
-  .image-gen-settings-title {
-    font-size: 0.75rem;
-  }
+/* Text floor: the smallest labels and badges render at least 12px at every width (audit G7). */
+.provider-badge,
+.generation-control-hint,
+.generation-composer-eyebrow,
+.generation-composer-step,
+.recommended-badge,
+.page-header-eyebrow,
+.home-continue-text small,
+.media-tile-duration,
+.brand-mark::before,
+.user-info-label,
+.sidebar-section-label,
+.page-workspace-label,
+.library-kind,
+.library-generation-group h3 span,
+.page-card-text small,
+.page-profile-image-actions small,
+.meta-label,
+.chat-instruction-group-label,
+.chat-history-filter,
+.chat-history-scope,
+.chat-message-action,
+.chat-retry-button,
+.chat-message-role,
+.chat-message-status,
+.chat-code-header,
+.chat-copy-status,
+.chat-token-usage,
+.tool-args,
+.tool-result,
+.chat-attachment-count,
+.chat-editing-banner,
+.chat-stop-button,
+.eyebrow,
+.workflow-cost,
+.generation-status,
+.workflow-history-copy span,
+.generation-control-label,
+.image-gen-control-label,
+.media-tile-lineage,
+.media-viewer-related-item span,
+.copy-prompt-button,
+.copy-prompt-status,
+.files-explorer-header,
+.files-explorer-group-label,
+.field-label-row small,
+.field-hint,
+.image-gen-prompt-label,
+.char-count,
+.image-gen-attachments-label,
+.image-gen-settings-title {
+  font-size: 0.75rem;
 }
 
 /* Phone page navigation: fixed bottom tab bar (audit G6). */
@@ -630,5 +628,106 @@ button.files-explorer-group-toggle {
     grid-column: 3;
     grid-row: 1;
     justify-self: end;
+  }
+}
+
+/* Modals as bottom sheets on phones (audit G9). */
+@media (max-width: 767px) {
+  .confirm-layer,
+  .library-picker-layer {
+    align-items: end;
+    padding: 0;
+  }
+
+  .confirm-layer {
+    place-items: end stretch;
+  }
+
+  .confirm-dialog {
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .confirm-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .confirm-dialog-actions button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
+  .library-picker {
+    width: 100%;
+    height: 92vh;
+    height: 92dvh;
+    max-height: 92dvh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .library-picker-footer {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+
+  .media-viewer-close {
+    top: calc(0.75rem + env(safe-area-inset-top));
+    right: calc(0.75rem + env(safe-area-inset-right));
+  }
+
+  .media-viewer-details {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Landscape phones: short viewports keep dialogs scrollable and the viewer side by side. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .confirm-layer {
+    place-items: center;
+  }
+
+  .confirm-dialog {
+    width: min(100%, 26rem);
+    max-height: calc(100dvh - 1rem);
+    overflow-y: auto;
+    border-radius: 0.65rem;
+  }
+
+  .confirm-dialog-actions {
+    flex-direction: row;
+  }
+
+  .confirm-dialog-actions button {
+    width: auto;
+  }
+
+  .library-picker-layer {
+    align-items: center;
+    padding: 0.5rem;
+  }
+
+  .library-picker {
+    height: calc(100dvh - 1rem);
+    max-height: calc(100dvh - 1rem);
+    border: 1px solid #d0d7de;
+    border-radius: 0.5rem;
+  }
+
+  .library-picker-body {
+    min-height: 0;
+  }
+
+  .media-viewer {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 40%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .media-viewer-stage {
+    padding: 0.75rem;
   }
 }
