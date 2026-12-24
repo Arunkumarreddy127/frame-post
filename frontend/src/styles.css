@@ -4452,10 +4452,8 @@ h4 {
 }
 
 .app-main-surface > .workspace-tabs {
-  margin:
-    calc(-1 * var(--surface-padding-top, 1.25rem))
-    calc(-1 * var(--surface-padding-inline, 1.25rem))
-    0;
+  margin: calc(-1 * var(--surface-padding-top, 1.25rem))
+    calc(-1 * var(--surface-padding-inline, 1.25rem)) 0;
   border: 0;
   border-bottom: 1px solid #d0d7de;
   border-radius: 0.5rem 0.5rem 0 0;
@@ -4606,10 +4604,8 @@ h4 {
   }
 
   .app-main-surface > .workspace-tabs {
-    margin:
-      calc(-1 * var(--surface-padding-top, 0.85rem))
-      calc(-1 * var(--surface-padding-inline, 0.85rem))
-      0;
+    margin: calc(-1 * var(--surface-padding-top, 0.85rem))
+      calc(-1 * var(--surface-padding-inline, 0.85rem)) 0;
   }
 
   .files-workspace-tabs + .files-editor-area {
@@ -5018,7 +5014,9 @@ h4 {
 .provider-card:focus-visible {
   border-color: #1f6feb;
   outline: 0;
-  box-shadow: 0 0 0 3px rgb(31 111 235 / 15%), inset 0 0 0 1px #1f6feb;
+  box-shadow:
+    0 0 0 3px rgb(31 111 235 / 15%),
+    inset 0 0 0 1px #1f6feb;
 }
 
 .provider-card-active {
@@ -5123,7 +5121,9 @@ h4 {
 
 .image-gen-prompt:focus-within {
   border-color: #1f6feb;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 0 0 2px rgb(31 111 235 / 20%);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.04),
+    0 0 0 2px rgb(31 111 235 / 20%);
 }
 
 .image-gen-prompt textarea {
@@ -5306,7 +5306,9 @@ h4 {
   object-fit: cover;
   border: 1px solid #d0d7de;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .image-gen-attachments li:hover img,
@@ -5410,7 +5412,9 @@ h4 {
 
 .primary-button:focus-visible {
   outline: 0;
-  box-shadow: 0 0 0 3px rgb(31 111 235 / 25%), inset 0 0 0 1px #0969da;
+  box-shadow:
+    0 0 0 3px rgb(31 111 235 / 25%),
+    inset 0 0 0 1px #0969da;
 }
 
 .primary-button:disabled {
