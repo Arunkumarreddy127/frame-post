@@ -898,7 +898,7 @@
 .production-grid {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 /* Responsive Improvements */
@@ -2179,6 +2179,25 @@ p a:not([class]):hover,
   .generation-composer .image-gen-prompt-actions button[type="submit"] {
     width: 100%;
     margin-left: 0;
+  }
+}
+
+/* ---- Tablet grids and touch input sizing (audit G6, G7) ---- */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .library-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .production-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
