@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Library,
+  LayoutDashboard,
+  Sparkles,
+} from "lucide-react";
 import { SidebarFilesLink } from "./SidebarFilesLink";
 import { useFilesWorkspaceContext } from "./files/FilesWorkspaceProvider";
 
@@ -13,9 +19,9 @@ type PageSidebarProps = {
 };
 
 const navigation = [
-  { label: "Create", suffix: "create" },
-  { label: "Library", suffix: "library" },
-  { label: "Productions", suffix: "productions" },
+  { label: "Create", suffix: "create", icon: Sparkles },
+  { label: "Library", suffix: "library", icon: Library },
+  { label: "Productions", suffix: "productions", icon: Archive },
 ];
 
 export function PageSidebar({
@@ -42,7 +48,7 @@ export function PageSidebar({
           strokeWidth={1.8}
           aria-hidden="true"
         />
-        <span>All pages</span>
+        <span className="sidebar-link-label">All pages</span>
       </Link>
       <section className="page-workspace-group" aria-label="Page workspace">
         <div className="page-workspace-card">
@@ -79,11 +85,18 @@ export function PageSidebar({
           <NavLink
             to={overviewTab?.to ?? pagePath}
             end
+            aria-label="Overview"
             className={({ isActive }) =>
               isActive ? "sidebar-link active" : "sidebar-link"
             }
           >
-            Overview
+            <LayoutDashboard
+              className="sidebar-link-icon"
+              size={18}
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            <span className="sidebar-link-label">Overview</span>
           </NavLink>
           <SidebarFilesLink to={`${pagePath}/files`} explorer={filesExplorer} />
           {navigation.map((item) => {
@@ -94,11 +107,18 @@ export function PageSidebar({
               <NavLink
                 key={item.suffix}
                 to={pageTab?.to ?? `${pagePath}/${item.suffix}`}
+                aria-label={item.label}
                 className={({ isActive }) =>
                   isActive ? "sidebar-link active" : "sidebar-link"
                 }
               >
-                {item.label}
+                <item.icon
+                  className="sidebar-link-icon"
+                  size={18}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <span className="sidebar-link-label">{item.label}</span>
               </NavLink>
             );
           })}

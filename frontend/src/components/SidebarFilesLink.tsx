@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useMatch } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 
 const FILES_EXPLORER_OPEN_KEY = "framepost.filesExplorerOpen";
 
@@ -25,6 +25,7 @@ export function SidebarFilesLink({ to, explorer }: SidebarFilesLinkProps) {
       <NavLink
         to={to}
         end
+        aria-label="Instruction files"
         aria-expanded={open}
         className={({ isActive }) =>
           isActive ? "sidebar-link active" : "sidebar-link"
@@ -36,7 +37,13 @@ export function SidebarFilesLink({ to, explorer }: SidebarFilesLinkProps) {
           }
         }}
       >
-        <span>Instruction files</span>
+        <FileText
+          className="sidebar-link-icon"
+          size={18}
+          strokeWidth={1.8}
+          aria-hidden="true"
+        />
+        <span className="sidebar-link-label">Instruction files</span>
         <ChevronRight
           className={`sidebar-link-chevron${open ? " open" : ""}`}
           size={16}
