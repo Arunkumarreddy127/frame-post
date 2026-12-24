@@ -31,7 +31,7 @@ export function SidebarFilesLink({ to, explorer }: SidebarFilesLinkProps) {
           isActive ? "sidebar-link active" : "sidebar-link"
         }
         onClick={(event) => {
-          if (onFilesRoute) {
+          if (onFilesRoute && !window.matchMedia("(max-width: 767px)").matches) {
             event.preventDefault();
             setExpanded((current) => !current);
           }
