@@ -2081,6 +2081,41 @@ p a:not([class]):hover,
   font-size: 0.78rem;
 }
 
+.image-gen-settings-toggle {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .image-gen-settings-section {
+    gap: 0.5rem;
+  }
+
+  .image-gen-settings-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .image-gen-settings-toggle {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid #d0d7de;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f6feb;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .image-gen-settings-section.is-collapsed .generation-controls {
+    display: none;
+  }
+}
+
 .generation-composer .generation-controls {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
