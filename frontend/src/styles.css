@@ -5680,7 +5680,7 @@ img.user-avatar {
   align-items: center;
   gap: 0.5rem;
   padding: 0.2rem 0.45rem 0.2rem 0.2rem;
-  border: 1px solid transparent;
+  border: 1px solid #d0d7de;
   border-radius: 999px;
   background: transparent;
   cursor: pointer;
@@ -5688,8 +5688,16 @@ img.user-avatar {
 
 .user-menu-trigger:hover,
 .user-menu-trigger[aria-expanded="true"] {
-  border-color: #d0d7de;
   background: #f6f8fa;
+}
+
+.user-menu-chevron {
+  color: #57606a;
+  transition: transform 0.15s ease;
+}
+
+.user-menu-chevron.open {
+  transform: rotate(180deg);
 }
 
 .user-menu {

@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CircleHelp, CreditCard, LogOut, ReceiptText, UserRound } from "lucide-react";
+import {
+  ChevronDown,
+  CircleHelp,
+  CreditCard,
+  LogOut,
+  ReceiptText,
+  UserRound,
+} from "lucide-react";
 import { getCreditBalance } from "../billingApi";
 import {
   ONBOARDING_DISMISS_KEY,
@@ -95,6 +102,12 @@ export function UserInfo({
       >
         <UserAvatar username={username} profileImageUrl={profileImageUrl} />
         <strong>{username}</strong>
+        <ChevronDown
+          size={16}
+          strokeWidth={1.8}
+          className={`user-menu-chevron${open ? " open" : ""}`}
+          aria-hidden="true"
+        />
       </button>
       {open && (
         <div className="user-menu" role="menu">
