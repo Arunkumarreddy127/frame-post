@@ -57,6 +57,20 @@ export function Header({
   return (
     <header className="app-header">
       <div className="app-header-inner">
+        <button
+          type="button"
+          className="mobile-nav-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-nav-menu"
+          aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? (
+            <X size={20} strokeWidth={1.8} aria-hidden="true" />
+          ) : (
+            <Menu size={20} strokeWidth={1.8} aria-hidden="true" />
+          )}
+        </button>
         <LinkBrand />
         <div className="app-header-main">
           <nav className="header-nav" aria-label="Main navigation">
@@ -76,20 +90,6 @@ export function Header({
             ))}
           </nav>
           <div className="app-header-right">
-            <button
-              type="button"
-              className="mobile-nav-toggle"
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav-menu"
-              aria-label={menuOpen ? "Close navigation" : "Open navigation"}
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? (
-                <X size={20} strokeWidth={1.8} aria-hidden="true" />
-              ) : (
-                <Menu size={20} strokeWidth={1.8} aria-hidden="true" />
-              )}
-            </button>
             {chatPanel && (
               <button
                 type="button"

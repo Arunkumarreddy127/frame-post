@@ -601,3 +601,34 @@ button.files-explorer-group-toggle {
     white-space: nowrap;
   }
 }
+
+/* Header: menu toggle sits left of the logo below 1100px (audit G1). */
+@media (max-width: 1099px) {
+  .app-header-inner,
+  .app-header-inner.has-chat {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .mobile-nav-toggle {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .brand-mark {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .app-header-main,
+  .app-header-inner.has-chat .app-header-main {
+    display: contents;
+  }
+
+  .app-header-right,
+  .app-header-inner.has-chat .app-header-right {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
