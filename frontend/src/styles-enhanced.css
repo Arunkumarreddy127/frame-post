@@ -1082,6 +1082,10 @@ button:focus-visible:not(:focus-visible) {
     cursor: pointer;
   }
 
+  .app-chat-backdrop.app-chat-backdrop-expanded {
+    inset: 0 0 calc(100% - 3.5rem) 0;
+  }
+
   .app-shell {
     display: grid;
     grid-template-columns: 1fr;
@@ -1104,6 +1108,16 @@ button:focus-visible:not(:focus-visible) {
     background: #fff;
     box-shadow: 0 -4px 12px rgb(31 35 40 / 15%);
     animation: slideUpDrawer 0.2s ease-out;
+    transition:
+      top 0.2s ease,
+      max-height 0.2s ease,
+      border-radius 0.2s ease;
+  }
+
+  .app-chat.app-chat-expanded {
+    top: 3.5rem;
+    max-height: calc(100dvh - 3.5rem);
+    border-radius: 0;
   }
 
   .app-chat[hidden] {
@@ -1120,6 +1134,13 @@ button:focus-visible:not(:focus-visible) {
     flex-shrink: 0;
   }
 
+  .app-chat-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .app-chat-expand-button,
   .app-chat-close-button {
     display: inline-flex;
     align-items: center;
@@ -1134,6 +1155,7 @@ button:focus-visible:not(:focus-visible) {
     border-radius: 0.3rem;
   }
 
+  .app-chat-expand-button:hover,
   .app-chat-close-button:hover {
     background: #eaecf0;
     color: #1f2328;

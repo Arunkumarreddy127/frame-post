@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { X } from "lucide-react";
+import { Maximize2, Minimize2, X } from "lucide-react";
 import { ChatPanel } from "./ChatPanel";
 import { Header } from "./Header";
 import { PageSidebar } from "./PageSidebar";
@@ -97,6 +97,7 @@ function RenderedAppShell({
     // Page workspaces already have a sidebar, so start with the chat closed.
     return !pageId && window.innerWidth >= 1280;
   });
+  const [chatExpanded, setChatExpanded] = useState(false);
 
   useEffect(() => {
     window.localStorage.setItem(CHAT_OPEN_KEY, String(chatOpen));
@@ -109,7 +110,11 @@ function RenderedAppShell({
 
   const toggleChat = () => {
     firstVisit.current = false;
-    setChatOpen((current) => !current);
+    setChatOpen((current) => {
+      const next = !current;
+      if (!next) setChatExpanded(false);
+      return next;
+    });
   };
 
   const showChat = chatPanel && chatOpen;
@@ -164,22 +169,40 @@ function RenderedAppShell({
             {showChat && (
               <button
                 type="button"
-                className="app-chat-backdrop"
+                className={`app-chat-backdrop${chatExpanded ? " app-chat-backdrop-expanded" : ""}`}
                 aria-label="Close chat"
                 onClick={toggleChat}
               />
             )}
-            <aside className="app-chat" hidden={!chatOpen}>
+            <aside
+              className={`app-chat${chatExpanded ? " app-chat-expanded" : ""}`}
+              hidden={!chatOpen}
+            >
               <div className="app-chat-header">
                 <span>Chat</span>
-                <button
-                  type="button"
-                  className="app-chat-close-button"
-                  aria-label="Close chat"
-                  onClick={toggleChat}
-                >
-                  <X size={18} strokeWidth={1.8} aria-hidden="true" />
-                </button>
+                <div className="app-chat-header-actions">
+                  <button
+                    type="button"
+                    className="app-chat-expand-button"
+                    aria-label={chatExpanded ? "Collapse chat" : "Expand chat"}
+                    aria-pressed={chatExpanded}
+                    onClick={() => setChatExpanded((current) => !current)}
+                  >
+                    {chatExpanded ? (
+                      <Minimize2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                    ) : (
+                      <Maximize2 size={18} strokeWidth={1.8} aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="app-chat-close-button"
+                    aria-label="Close chat"
+                    onClick={toggleChat}
+                  >
+                    <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
               <ChatPanel
                 pageId={pageId}
