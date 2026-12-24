@@ -2279,6 +2279,61 @@ p a:not([class]):hover,
   gap: 1rem;
 }
 
+.billing-filters-toggle {
+  display: none;
+}
+
+@media (max-width: 1099px) {
+  .billing-filters-toggle {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 0.35rem 0.8rem;
+    border: 1px solid #d0d7de;
+    border-radius: 999px;
+    background: #fff;
+    color: #1f6feb;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .billing-filters.is-collapsed {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .billing-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .billing-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .pricing-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .pricing-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .billing-table th:first-child,
+  .billing-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 4px 0 6px -4px rgb(31 35 40 / 14%);
+  }
+}
+
 .pricing-plan ul {
   margin: 0;
   padding-left: 1.2rem;

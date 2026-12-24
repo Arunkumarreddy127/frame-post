@@ -65,6 +65,7 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
   const [balance, setBalance] = useState<CreditBalance | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     getCreditBalance()
@@ -233,9 +234,20 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
           </p>
         )}
 
+        {tab !== "ledger" && (
+          <button
+            type="button"
+            className="billing-filters-toggle"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            {filtersOpen ? "Hide filters" : "Show filters"}
+          </button>
+        )}
+
         {tab === "tasks" && (
           <>
-            <form className="billing-filters" onSubmit={applyFilters}>
+            <form className={`billing-filters${filtersOpen ? "" : " is-collapsed"}`} onSubmit={applyFilters}>
               <input
                 type="search"
                 placeholder="Search by task ID or name"
@@ -353,7 +365,7 @@ export function BillingTasksPage({ user, onLogout }: ShellRouteProps) {
 
         {tab === "chat" && (
           <>
-            <form className="billing-filters" onSubmit={applyChatFilters}>
+            <form className={`billing-filters${filtersOpen ? "" : " is-collapsed"}`} onSubmit={applyChatFilters}>
               <select
                 value={chatStatus}
                 onChange={(event) => setChatStatus(event.target.value)}
