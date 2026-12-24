@@ -733,7 +733,7 @@ textarea {
   font-weight: 400;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .library-panel {
     gap: 1rem;
     padding-top: 0;
@@ -2611,7 +2611,7 @@ h2 {
   max-width: 28rem;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .app-header-inner {
     grid-template-columns: 1fr auto;
     padding: 0.6rem 0.3rem;
@@ -2695,7 +2695,7 @@ h2 {
   }
 }
 
-@media (max-width: 440px) {
+@media (max-width: 480px) {
   .app-header {
     gap: 0.6rem;
   }
@@ -2879,7 +2879,7 @@ h2 {
   line-height: 1.55;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .instruction-proposal-diff {
     grid-template-columns: 1fr;
   }
@@ -3662,7 +3662,7 @@ h2 {
   border-radius: 0.3rem;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 1099px) {
   .image-gen-layout {
     grid-template-columns: 1fr;
   }
@@ -3773,7 +3773,7 @@ h2 {
   background: #fff;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .media-viewer-layer {
     padding: 0;
   }
@@ -3806,7 +3806,7 @@ h2 {
   font-weight: 650;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
   .library-picker-layer {
     padding: 0.5rem;
   }
@@ -3856,7 +3856,7 @@ h2 {
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1099px) {
   .app-header-inner.has-chat {
     grid-template-columns: 11.5rem minmax(0, 1fr);
     width: min(100%, 76rem);
@@ -3882,14 +3882,14 @@ h2 {
   }
 }
 
-@media (min-width: 1101px) {
+@media (min-width: 1100px) {
   .app-body.has-chat .app-main-surface {
     min-height: calc(100vh - 6.5rem);
     min-height: calc(100dvh - 6.5rem);
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .app-body.has-chat {
     grid-template-columns: 1fr;
   }
@@ -4512,7 +4512,7 @@ h2 {
   font-size: 0.82rem;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .files-editor-area {
     height: calc(100vh - 14rem);
     height: calc(100dvh - 14rem);
@@ -4815,7 +4815,7 @@ h2 {
   background: #a40e26;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .page-card {
     display: flex;
     padding-right: 0.5rem;
@@ -4862,7 +4862,7 @@ h2 {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1099px) {
   .app-header-inner.has-chat {
     grid-template-columns: 1fr auto;
     width: min(100%, 76rem);
@@ -5454,7 +5454,7 @@ h2 {
   color: #424a53;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .provider-cards {
     grid-template-columns: 1fr;
   }
