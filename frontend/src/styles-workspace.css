@@ -2,12 +2,34 @@
 
 /* Breadcrumb: readable, current page emphasised */
 .page-breadcrumb {
-  margin: 0 0 0.5rem;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  align-items: center;
+  justify-content: start;
+  gap: 0.4rem;
+  margin: 0;
+  min-width: 0;
+  overflow-x: auto;
   font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.page-breadcrumb > * {
+  white-space: nowrap;
 }
 
 .page-breadcrumb a {
   font-weight: 500;
+}
+
+.page-breadcrumb-item {
+  white-space: nowrap;
+}
+
+.page-breadcrumb-item > [aria-hidden="true"] {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .page-breadcrumb [aria-current="page"] {
@@ -102,6 +124,10 @@
     calc(-1 * var(--surface-padding-top, 1.5rem))
     calc(-1 * var(--surface-padding-inline, 2rem))
     0;
+}
+
+.app-main-surface > .page-breadcrumb + .workspace-tabs {
+  margin-top: 0;
 }
 
 /* Overview quick actions */

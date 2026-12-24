@@ -33,6 +33,36 @@ type AppShellProps = {
 
 const WorkspaceShellContext = createContext(false);
 
+function getPageWorkspaceSection(pathname: string, pageId: string) {
+  const segments = pathname
+    .slice(`/pages/${pageId}`.length)
+    .split("/")
+    .filter(Boolean);
+  const section = segments[0];
+
+  if (!section) return undefined;
+  if (section === "productions" && segments.length > 1) {
+    return "Production details";
+  }
+
+  switch (section) {
+    case "create":
+      return segments.length > 1 ? "Create workflow" : "Create";
+    case "edit":
+      return "Edit page";
+    case "files":
+      return "Files";
+    case "generations":
+      return "Generations";
+    case "library":
+      return "Library";
+    case "productions":
+      return "Productions";
+    default:
+      return undefined;
+  }
+}
+
 export function WorkspaceAppShell({
   children,
   user,
@@ -104,6 +134,10 @@ function RenderedAppShell({
   }, [chatOpen]);
 
   const { pathname } = useLocation();
+  const pageWorkspaceSection =
+    sidebar === "page" && pageId
+      ? getPageWorkspaceSection(pathname, pageId)
+      : undefined;
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -147,11 +181,28 @@ function RenderedAppShell({
             {sidebar === "page" && pageName && (
               <nav className="page-breadcrumb" aria-label="Breadcrumb">
                 <Link to="/pages">Pages</Link>
-                <span aria-hidden="true">&gt;</span>
                 {pageId && pathname !== `/pages/${pageId}` ? (
-                  <Link to={`/pages/${pageId}`}>{pageName}</Link>
+                  <Link
+                    className="page-breadcrumb-item"
+                    to={`/pages/${pageId}`}
+                  >
+                    <span aria-hidden="true">&gt;&nbsp;</span>
+                    {pageName}
+                  </Link>
                 ) : (
-                  <span aria-current="page">{pageName}</span>
+                  <span className="page-breadcrumb-item" aria-current="page">
+                    <span aria-hidden="true">&gt;&nbsp;</span>
+                    {pageName}
+                  </span>
+                )}
+                {pageWorkspaceSection && (
+                  <span
+                    className="page-breadcrumb-item"
+                    aria-current="page"
+                  >
+                    <span aria-hidden="true">&gt;&nbsp;</span>
+                    {pageWorkspaceSection}
+                  </span>
                 )}
               </nav>
             )}
