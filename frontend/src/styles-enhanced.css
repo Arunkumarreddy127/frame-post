@@ -1284,6 +1284,21 @@ button:focus-visible:not(:focus-visible) {
     background: #dbeafe;
     color: #1f6feb;
   }
+
+  .mobile-nav-menu a:not(:last-child) {
+    position: relative;
+  }
+
+  .mobile-nav-menu a:not(:last-child)::after {
+    position: absolute;
+    right: 1rem;
+    bottom: -0.3rem;
+    left: 1rem;
+    height: 1px;
+    background: #e1e7ef;
+    content: "";
+    pointer-events: none;
+  }
 }
 
 /* ============================================================================
