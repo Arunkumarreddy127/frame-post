@@ -1116,6 +1116,7 @@ button:focus-visible:not(:focus-visible) {
 
   .app-chat.app-chat-expanded {
     top: 3.5rem;
+    height: auto;
     max-height: calc(100dvh - 3.5rem);
     border-radius: 0;
   }
@@ -1233,19 +1234,55 @@ button:focus-visible:not(:focus-visible) {
   .mobile-nav-menu a {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    border-radius: 0.4rem;
+    width: min(100%, 42rem);
+    min-height: 3.25rem;
+    justify-self: center;
+    gap: 0.85rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid transparent;
+    border-radius: 0.7rem;
     color: #57606a;
+    font-size: 0.95rem;
+    font-weight: 500;
     text-decoration: none;
-    transition: all 0.15s ease;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      transform 0.15s ease;
   }
 
-  .mobile-nav-menu a:hover,
+  .mobile-nav-menu a > svg {
+    flex: 0 0 2.25rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0.5rem;
+    border-radius: 0.55rem;
+    background: #f1f4f8;
+    color: #57606a;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .mobile-nav-menu a:hover {
+    transform: translateX(2px);
+    border-color: #e1e7ef;
+    background: #fff;
+    color: #1f2328;
+  }
+
   .mobile-nav-menu a.active {
-    background: rgb(31 111 235 / 8%);
+    border-color: #cfe0ff;
+    background: #eff6ff;
     color: #1f6feb;
     font-weight: 600;
+    box-shadow: inset 3px 0 #1f6feb;
+  }
+
+  .mobile-nav-menu a.active > svg {
+    background: #dbeafe;
+    color: #1f6feb;
   }
 }
 
