@@ -97,8 +97,11 @@
 }
 
 .app-main-surface > .workspace-tabs {
-  width: calc(100% + 4rem);
-  margin: -1.5rem -2rem 0;
+  width: calc(100% + (var(--surface-padding-inline, 2rem) * 2));
+  margin:
+    calc(-1 * var(--surface-padding-top, 1.5rem))
+    calc(-1 * var(--surface-padding-inline, 2rem))
+    0;
 }
 
 /* Overview quick actions */

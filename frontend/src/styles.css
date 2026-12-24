@@ -7,6 +7,32 @@
     sans-serif;
   color: #1f2328;
   background: #f5f6f7;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --line-height-heading: 1.2;
+  --line-height-ui: 1.4;
+  --line-height-body: 1.5;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-pill: 999px;
+  --control-height-compact: 2.25rem;
+  --control-height-default: 2.5rem;
+  --control-height-touch: 2.75rem;
+  --surface-padding: var(--space-8);
+  --surface-padding-inline: var(--surface-padding);
+  --surface-padding-top: var(--surface-padding);
   scrollbar-gutter: stable;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -20,6 +46,7 @@ body {
   min-width: 320px;
   margin: 0;
   background: #f5f6f7;
+  line-height: var(--line-height-body);
 }
 
 button,
@@ -366,7 +393,7 @@ a:hover {
   min-width: 0;
   min-height: calc(100vh - 8.5rem);
   min-height: calc(100dvh - 8.5rem);
-  padding: 1.25rem;
+  padding: var(--surface-padding);
   border: 1px solid #d0d7de;
   border-radius: 0.5rem;
   background: #fff;
@@ -425,9 +452,9 @@ a:hover {
 .panel {
   display: grid;
   gap: 1.25rem;
-  padding: 1.5rem;
+  padding: var(--space-6);
   border: 1px solid #d0d7de;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 4%);
 }
@@ -465,23 +492,25 @@ a:hover {
 
 label {
   display: grid;
-  gap: 0.45rem;
+  gap: var(--space-2);
   color: #57606a;
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--line-height-ui);
 }
 
 input,
 textarea,
 select {
   width: 100%;
+  min-height: var(--control-height-default);
   padding: 0.55rem 0.65rem;
   border: 1px solid #d0d7de;
   border-radius: 0.35rem;
   background: #fff;
   color: #1f2328;
-  font-size: 0.9rem;
-  line-height: 1.4;
+  font-size: 0.9375rem;
+  line-height: var(--line-height-ui);
 }
 
 input:focus,
@@ -502,7 +531,7 @@ textarea {
   align-items: center;
   justify-content: center;
   width: fit-content;
-  min-height: 2.1rem;
+  min-height: var(--control-height-default);
   padding: 0.45rem 0.75rem;
   border: 1px solid #d0d7de;
   border-radius: 0.35rem;
@@ -543,7 +572,7 @@ textarea {
 }
 
 .small-button {
-  min-height: 1.9rem;
+  min-height: var(--control-height-compact);
   padding: 0.32rem 0.6rem;
   font-size: 0.78rem;
 }
@@ -2137,17 +2166,29 @@ h3,
 h4 {
   margin: 0;
   color: #1f2328;
-  line-height: 1.2;
+  line-height: var(--line-height-heading);
 }
 
 h1 {
-  font-size: clamp(2rem, 5vw, 3rem);
+  font-size: var(--text-xl);
   letter-spacing: -0.025em;
 }
 
 h2 {
   font-size: 1.25rem;
   letter-spacing: -0.01em;
+}
+
+h3 {
+  font-size: var(--text-lg);
+}
+
+h4 {
+  font-size: var(--text-base);
+}
+
+.auth-shell h1 {
+  font-size: clamp(var(--text-2xl), 4vw, 2.5rem);
 }
 
 .app-main-surface .app-page-title {
@@ -2636,7 +2677,18 @@ h2 {
   .app-main-surface {
     min-height: calc(100vh - 9rem);
     min-height: calc(100dvh - 9rem);
-    padding: 0.85rem;
+    --surface-padding: var(--space-4);
+    --surface-padding-inline: var(--surface-padding);
+    --surface-padding-top: var(--surface-padding);
+  }
+
+  input,
+  select,
+  textarea,
+  label input,
+  label select,
+  label textarea {
+    font-size: var(--text-base);
   }
 
   .app-sidebar {
@@ -2692,6 +2744,21 @@ h2 {
 
   .workflow-result-card {
     min-height: auto;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .app-main-surface {
+    --surface-padding: var(--space-6);
+    --surface-padding-inline: var(--surface-padding);
+    --surface-padding-top: var(--surface-padding);
+  }
+}
+
+@media (max-width: 899px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
   }
 }
 
@@ -4381,7 +4448,10 @@ h2 {
 }
 
 .app-main-surface > .workspace-tabs {
-  margin: -1.25rem -1.25rem 0;
+  margin:
+    calc(-1 * var(--surface-padding-top, 1.25rem))
+    calc(-1 * var(--surface-padding-inline, 1.25rem))
+    0;
   border: 0;
   border-bottom: 1px solid #d0d7de;
   border-radius: 0.5rem 0.5rem 0 0;
@@ -4532,7 +4602,10 @@ h2 {
   }
 
   .app-main-surface > .workspace-tabs {
-    margin: -0.85rem -0.85rem 0;
+    margin:
+      calc(-1 * var(--surface-padding-top, 0.85rem))
+      calc(-1 * var(--surface-padding-inline, 0.85rem))
+      0;
   }
 
   .files-workspace-tabs + .files-editor-area {
@@ -4851,11 +4924,16 @@ h2 {
   .sidebar-back,
   .page-workspace-identity,
   .icon-button {
-    min-height: 2.75rem;
+    min-height: var(--control-height-touch);
   }
 
   .icon-button {
-    min-width: 2.75rem;
+    min-width: var(--control-height-touch);
+  }
+
+  .password-toggle {
+    width: var(--control-height-touch);
+    height: var(--control-height-touch);
   }
 
   .image-gen-icon-button {

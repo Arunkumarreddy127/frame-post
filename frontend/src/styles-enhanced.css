@@ -871,7 +871,7 @@
   min-width: 0;
   min-height: calc(100vh - 8.5rem);
   min-height: calc(100dvh - 8.5rem);
-  padding: 1.5rem 2rem;
+  padding: var(--surface-padding);
   border: 1px solid #d0d7de;
   border-radius: 0.5rem;
   background: #fff;
@@ -902,11 +902,13 @@
 }
 
 /* Responsive Improvements */
-@media (max-width: 1280px) {
+@media (max-width: 1099px) {
   .app-main-surface {
     width: min(100%, 85rem);
     max-width: 85rem;
-    padding: 1.25rem 1.5rem;
+    --surface-padding: var(--space-6);
+    --surface-padding-inline: var(--surface-padding);
+    --surface-padding-top: var(--surface-padding);
   }
 }
 
@@ -943,7 +945,9 @@
   .app-main-surface {
     width: 100%;
     max-width: 100%;
-    padding: 1rem;
+    --surface-padding: var(--space-4);
+    --surface-padding-inline: var(--surface-padding);
+    --surface-padding-top: var(--surface-padding);
     gap: 1rem;
   }
 
@@ -1041,7 +1045,7 @@ label {
 label input,
 label select,
 label textarea {
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 /* Remove focus outline from buttons with clear visual feedback */
@@ -1704,7 +1708,10 @@ p a:not([class]):hover,
 
   .image-gen-control input,
   .image-gen-control select,
-  .image-gen-control textarea {
+  .image-gen-control textarea,
+  label input,
+  label select,
+  label textarea {
     font-size: 16px;
   }
 }
@@ -2225,7 +2232,10 @@ p a:not([class]):hover,
 @media (max-width: 767px) {
   input,
   select,
-  textarea {
+  textarea,
+  label input,
+  label select,
+  label textarea {
     font-size: 16px;
   }
 }
