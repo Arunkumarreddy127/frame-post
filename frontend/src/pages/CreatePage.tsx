@@ -17,7 +17,7 @@ type TypeItem = CatalogGenerationType & {
 const TYPE_DESCRIPTIONS: Record<string, string> = {
   image: "Turn a text description into images, optionally guided by reference images.",
   video: "Animate a prompt or an image into a short video clip.",
-  upscale: "Increase the resolution of an existing video.",
+  upscale: "Increase the resolution of an existing image or video.",
 };
 
 function getIconForType(typeId: string): ReactNode {

@@ -24,7 +24,7 @@ public record ContentGeneration(
         List<String> inputIds, List<String> outputIds, ProviderMetadata providerMetadata,
         Status status, String error, Instant createdAt, String parentGenerationId, String parentResultKey
 ) {
-    public enum Provider { OPENAI, RUNNINGHUB }
+    public enum Provider { OPENAI, RUNNINGHUB, BROWSER }
     public enum MediaType { IMAGE, VIDEO }
     public enum Status { PROCESSING, COMPLETED, FAILED }
     public record ProviderMetadata(

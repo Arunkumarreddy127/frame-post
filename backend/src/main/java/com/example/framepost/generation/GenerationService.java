@@ -210,6 +210,11 @@ public class GenerationService {
             }
         }
 
+        // Runs in the user's browser, so it is not a server workflow. Listed after them to keep their default.
+        workflowProviders.computeIfAbsent("upscale", ignored -> new ArrayList<>())
+                .add(BrowserUpscaleService.catalogProvider());
+        workflowMediaTypes.putIfAbsent("upscale", "VIDEO");
+
         // Build generation types
         List<GenerationType> types = new ArrayList<>();
         types.add(new GenerationType("image", "Image", "IMAGE", imageProviders));

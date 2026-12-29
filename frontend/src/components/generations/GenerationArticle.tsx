@@ -72,10 +72,10 @@ export function GenerationArticle({
                 className="image-gen-parent-link"
                 onClick={() => onShowParent(generation)}
               >
-                View original image
+                View original {generation.mediaType === "VIDEO" ? "video" : "image"}
               </button>
             ) : (
-              <p className="status">Original image is unavailable.</p>
+              <p className="status">The original is unavailable.</p>
             ))}
           {!prompt && generation.inputFiles.length > 0 && (
             <p className="status">

@@ -1,5 +1,6 @@
 package com.example.framepost.generation;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,6 +59,7 @@ public class GenerationController {
     private final CreditService credits;
     private final CreditConversion conversion;
     private final MarkupService markup;
+    private final BrowserUpscaleService browserUpscales;
 
     public GenerationController(
             GenerationService service,
@@ -67,8 +69,10 @@ public class GenerationController {
             R2Properties r2Properties,
             CreditService credits,
             CreditConversion conversion,
-            MarkupService markup
+            MarkupService markup,
+            BrowserUpscaleService browserUpscales
     ) {
+        this.browserUpscales = browserUpscales;
         this.service = service;
         this.events = events;
         this.authService = authService;
@@ -244,6 +248,28 @@ public class GenerationController {
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(started);
         }
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "provider must be openai or runninghub");
+    }
+
+    /** Saves a file upscaled in the browser. The body is the raw file, so multipart size limits do not apply. */
+    @PostMapping(
+            value = {"/generations/upscaled", "/pages/{pageId}/generations/upscaled"},
+            consumes = {MediaType.IMAGE_PNG_VALUE, "video/mp4"})
+    public ResponseEntity<GenerationResponse> saveUpscaled(
+            @PathVariable(required = false) String pageId,
+            @RequestParam int scale,
+            @RequestParam String model,
+            @RequestParam(required = false) String sourceName,
+            @RequestParam int width,
+            @RequestParam int height,
+            @RequestParam(required = false) Long durationSeconds,
+            @RequestParam(required = false) String sourceKey,
+            HttpServletRequest request
+    ) throws IOException {
+        User user = currentUser(request);
+        String id = browserUpscales.save(user, pageId, new BrowserUpscaleService.Upload(
+                request.getContentType(), scale, model, sourceName, width, height, durationSeconds, sourceKey),
+                request.getInputStream());
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.get(user, pageId, id));
     }
 
     @DeleteMapping({"/generations/{id}", "/pages/{pageId}/generations/{id}"})
