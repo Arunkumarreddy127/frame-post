@@ -146,13 +146,13 @@ export function GenerationFeed({
       const parent = await getGeneration(generation.parentGenerationId, generation.pageId ?? undefined);
       const source = parent.outputs.find((item) => item.key === generation.parentResultKey);
       if (!source) {
-        setError("The original image is no longer available.");
+        setError("The original is no longer available.");
         return;
       }
       showMedia(source, false);
     } catch (caught) {
       setError(
-        caught instanceof Error ? caught.message : "Unable to open the original image",
+        caught instanceof Error ? caught.message : "Unable to open the original",
       );
     }
   }

@@ -18,6 +18,10 @@ function settingsLine(generation: Generation) {
     const { model, size, quality } = generation.inputs;
     return [model, size, quality].filter(Boolean).join(" · ");
   }
+  if (generation.provider === "BROWSER") {
+    const { model, scale } = generation.inputs;
+    return `Browser upscale · ${scale}x · ${model}`;
+  }
   const { prompt: _prompt, ...settings } = generation.inputs;
   return [
     generation.workflowKey ?? "Workflow",
@@ -303,7 +307,8 @@ export function MediaViewer({
                   </dl>
                 </section>
               )}
-              {isOutput && sourceItem && (
+              {isOutput && sourceItem &&
+                !generation.inputFiles.some((file) => file.key === sourceItem.key) && (
                 <section className="media-viewer-section">
                   <h3>Parent result</h3>
                   <button

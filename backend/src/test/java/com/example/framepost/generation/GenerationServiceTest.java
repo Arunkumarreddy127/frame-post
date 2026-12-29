@@ -155,6 +155,9 @@ class GenerationServiceTest {
         assertThat(catalog.generationTypes()).extracting(GenerationService.GenerationType::id)
                 .containsExactly("image", "upscale");
         assertThat(catalog.generationTypes().get(1).mediaType()).isEqualTo("VIDEO");
+        assertThat(catalog.generationTypes().get(1).providers())
+                .extracting(GenerationService.GenerationProvider::id)
+                .containsExactly("seedvr2-video-upscale", "browser-upscale");
         assertThat(catalog.generationTypes())
                 .flatMap(GenerationService.GenerationType::providers)
                 .filteredOn(p -> p.id().equals("qwen-image-2-1"))

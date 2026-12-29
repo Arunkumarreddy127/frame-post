@@ -185,6 +185,34 @@ export function startWorkflowGeneration(
   });
 }
 
+export type SaveUpscaledInput = {
+  blob: Blob;
+  scale: number;
+  model: string;
+  sourceName: string;
+  /** Library key of the source, so the result is linked to it. */
+  sourceKey?: string;
+  width: number;
+  height: number;
+  durationSeconds: number | null;
+};
+
+/** Sends the raw file as the body so large videos are not limited by multipart settings. */
+export function saveUpscaled(
+  { blob, durationSeconds, ...params }: SaveUpscaledInput,
+  pageId?: string,
+) {
+  return request<Generation>(
+    scoped(pageId, "/generations/upscaled") +
+      query({
+        ...params,
+        durationSeconds:
+          durationSeconds === null ? undefined : Math.round(durationSeconds),
+      }),
+    { method: "POST", headers: { "Content-Type": blob.type }, body: blob },
+  );
+}
+
 export async function deleteGeneration(id: string, pageId?: string) {
   const response = await fetch(
     `${API_BASE_URL}${scoped(pageId, `/generations/${id}`)}`,

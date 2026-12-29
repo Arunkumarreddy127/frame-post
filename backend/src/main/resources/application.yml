@@ -24,6 +24,8 @@ management:
       show-details: never
 
 framepost:
+  upscale:
+    max-upload-size: ${UPSCALE_MAX_UPLOAD_SIZE:500MB}
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   google:
     client-id: ${GOOGLE_CLIENT_ID:}

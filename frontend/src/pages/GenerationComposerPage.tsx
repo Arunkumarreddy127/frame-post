@@ -38,6 +38,7 @@ import { PromptHelpers } from "../components/PromptHelpers";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
+import { BrowserUpscalerPanel } from "../components/generations/BrowserUpscalerPanel";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { MediaSourcePicker } from "../components/library/MediaSourcePicker";
 import {
@@ -60,6 +61,7 @@ import type {
   MediaItem,
   GenerationEstimate,
   ShellRouteProps,
+  Generation,
   WorkflowInput,
   InstanceType,
 } from "../types";
@@ -306,6 +308,7 @@ export function GenerationComposerPage({
   // State for catalog data
   const [generationType, setGenerationType] = useState<CatalogGenerationType | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<CatalogGenerationProvider | null>(null);
+  const isBrowserUpscale = selectedProvider?.id === "browser-upscale";
   const [catalog, setCatalog] = useState<{ generationTypes: CatalogGenerationType[] } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -390,7 +393,7 @@ export function GenerationComposerPage({
   } = useGenerationPages(
     {
       pageId: activePageId,
-      provider: selectedProvider?.id === "gpt-image" ? "OPENAI" : "RUNNINGHUB",
+      provider: selectedProvider?.id === "gpt-image" ? "OPENAI" : isBrowserUpscale ? "BROWSER" : "RUNNINGHUB",
       workflowKey:
         selectedProvider?.id !== "gpt-image" ? selectedProvider?.id : undefined,
     },
@@ -440,7 +443,7 @@ export function GenerationComposerPage({
   }, [selectedProvider]);
 
   useEffect(() => {
-    if (!selectedProvider) {
+    if (!selectedProvider || selectedProvider.id === "browser-upscale") {
       setEstimate(null);
       setEstimateLoading(false);
       return;
@@ -827,25 +830,94 @@ export function GenerationComposerPage({
     else setWorkflowValues((current) => ({ ...current, prompt: append(current.prompt ?? "") }));
   }
 
-  const form = (
+  async function addUpscaled(generation: Generation) {
+    if (productionId && activePageId) {
+      try {
+        await addProductionItem(activePageId, productionId, generation.id);
+        if (onGenerationAdded) onGenerationAdded();
+        else navigate(backPath);
+        return;
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? `Saved, but could not add it to the Production: ${caught.message}`
+            : "Saved, but could not add it to the Production",
+        );
+      }
+    }
+    prepend(generation);
+  }
+
+  const composerHeader = (
+    <header className="generation-composer-header">
+      <div className="generation-composer-heading">
+        <span className="generation-composer-eyebrow">
+          <Sparkles size={15} aria-hidden="true" />
+          {generationType.label} studio
+        </span>
+        <h2 className="generation-composer-title">
+          {isBrowserUpscale ? "Upscale image or video" : `Create ${mediaLabel}`}
+        </h2>
+        <p className="generation-composer-description">
+          {generationDescription}
+        </p>
+      </div>
+      <span className="generation-composer-provider">
+        {selectedProvider?.label}
+      </span>
+    </header>
+  );
+
+  const providerSection = generationType.providers.length > 1 && (
+    <section className="image-gen-section">
+      <h3>Provider <small>(optional)</small></h3>
+      <label className="generation-control">
+        <span className="generation-control-label">Provider</span>
+        <span className="generation-select-wrapper">
+          <select
+            className="generation-control-field"
+            value={selectedProvider?.id ?? ""}
+            onChange={(event) => {
+              const provider = generationType.providers.find(
+                (p) => p.id === event.target.value
+              );
+              if (provider) {
+                setError("");
+                setSelectedProvider(provider);
+              }
+            }}
+            disabled={generating}
+          >
+            {generationType.providers.map((provider) => (
+              <option key={provider.id} value={provider.id}>
+                {provider.label}{provider.id === generationType.providers[0].id ? " (Recommended)" : ""}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="image-gen-select-icon"
+            size={14}
+            aria-hidden="true"
+          />
+        </span>
+      </label>
+    </section>
+  );
+
+  const form = isBrowserUpscale ? (
+    <div className="panel image-gen-form generation-composer">
+      {composerHeader}
+      {providerSection}
+      <BrowserUpscalerPanel pageId={activePageId} onSaved={addUpscaled} />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  ) : (
     <form className="panel image-gen-form generation-composer" onSubmit={submit}>
-          <header className="generation-composer-header">
-            <div className="generation-composer-heading">
-              <span className="generation-composer-eyebrow">
-                <Sparkles size={15} aria-hidden="true" />
-                {generationType.label} studio
-              </span>
-              <h2 className="generation-composer-title">
-                Create {mediaLabel}
-              </h2>
-              <p className="generation-composer-description">
-                {generationDescription}
-              </p>
-            </div>
-            <span className="generation-composer-provider">
-              {selectedProvider?.label}
-            </span>
-          </header>
+          {composerHeader}
 
           <section className="image-gen-section">
             <div className="generation-composer-section-heading">
@@ -1175,38 +1247,7 @@ export function GenerationComposerPage({
             </div>
           </section>
 
-          {generationType.providers.length > 1 && (
-            <section className="image-gen-section">
-              <h3>Provider <small>(optional)</small></h3>
-              <label className="generation-control">
-                <span className="generation-control-label">Provider</span>
-                <span className="generation-select-wrapper">
-                  <select
-                    className="generation-control-field"
-                    value={selectedProvider?.id ?? ""}
-                    onChange={(event) => {
-                      const provider = generationType.providers.find(
-                        (p) => p.id === event.target.value
-                      );
-                      if (provider) setSelectedProvider(provider);
-                    }}
-                    disabled={generating}
-                  >
-                    {generationType.providers.map((provider) => (
-                      <option key={provider.id} value={provider.id}>
-                        {provider.label}{provider.id === generationType.providers[0].id ? " (Recommended)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    className="image-gen-select-icon"
-                    size={14}
-                    aria-hidden="true"
-                  />
-                </span>
-              </label>
-            </section>
-          )}
+          {providerSection}
 
           {error && (
             <p className="error" role="alert">

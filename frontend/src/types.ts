@@ -97,7 +97,7 @@ export type InstructionFileProposal =
   | InstructionProposal
   | InstructionCreationProposal;
 
-export type GenerationProvider = "OPENAI" | "RUNNINGHUB";
+export type GenerationProvider = "OPENAI" | "RUNNINGHUB" | "BROWSER";
 export type GenerationStatus = "PROCESSING" | "COMPLETED" | "FAILED";
 
 export type GenerationEstimate = {

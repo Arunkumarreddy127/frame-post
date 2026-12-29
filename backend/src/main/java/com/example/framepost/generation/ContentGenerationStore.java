@@ -180,6 +180,14 @@ public class ContentGenerationStore {
     public record LibraryEntry(String contentType, String name, MediaMetadata metadata) {
     }
 
+    /** The generated file stored under {@code key}, if it is an output rather than an uploaded input. */
+    public Optional<ContentOutput> findOutput(String userId, String pageId, String key) {
+        List<Criteria> criteria = scope(userId, pageId, false);
+        criteria.add(Criteria.where("key").is(key));
+        Query query = new Query(new Criteria().andOperator(criteria.toArray(new Criteria[0]))).limit(1);
+        return Optional.ofNullable(mongo.findOne(query, ContentOutput.class));
+    }
+
     /** True when a generation other than {@code generationId} still uses the stored object. */
     public boolean isKeyUsedElsewhere(String key, String generationId) {
         Query query = new Query(new Criteria().andOperator(
