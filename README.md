@@ -42,6 +42,12 @@ Completion is driven by RunningHub webhooks when `RUNNINGHUB_WEBHOOK_BASE_URL` (
 
 Image generation at `/create/gpt-image-gen` reuses `OPENAI_API_KEY` and the `OPENAI_IMAGE_ALLOWED_MODELS` allowlist (default `gpt-image-2.5-sunburst,gpt-image-2.5-flare`). Generated images and attachments are stored in R2 and metadata is kept in `content_generations` with provider `OPENAI`.
 
+## Admin price catalogue sync
+
+The separate `admin-frontend/` console lets an authenticated admin preview completed-generation prices in the `content_generations` collection and selectively save them to the cost catalogue as estimates. GPT Image observations are averaged per output image (falling back to the requested image count); RunningHub observations are averaged per completed generation and grouped by workflow dimensions. Observed prices and ranges are rounded half-up to three decimal places. Accurate catalogue prices are protected unless the admin explicitly enables overwriting them.
+
+The preview supports all-time, 90-day, 30-day, and 7-day windows. Its authenticated API routes are `GET /api/admin/cost-catalog/catalogs/{key}/observed` and `POST /api/admin/cost-catalog/catalogs/{key}/sync`. See the Confluence Admin API Reference and Admin Frontend pages for the request/response contract and UI behavior.
+
 ## Shared generation persistence
 
 Both providers use `content_generations`, with each generation's files in `content_inputs` and `content_outputs` (linked by `inputIds`/`outputIds` and each file's `generationId`). All generation traffic goes through one API: `GET|POST /api/generations`, `GET|DELETE /api/generations/{id}`, `GET /api/generations/{id}/events` (SSE), `GET /api/generations/media/{inputs|outputs}`, `GET /api/generations/catalog` and `GET /api/generations/download?key=`, each also under `/api/pages/{pageId}`. Lists take `limit`, `before` (the previous `nextCursor`), `provider`, `workflowKey` and `globalOnly`, and return `{items, nextCursor}`. Provider-specific repository adapters keep the execution services separate while reading and writing through one store:

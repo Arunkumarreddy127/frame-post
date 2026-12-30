@@ -7,8 +7,10 @@ import {
   AlertCircle,
   ChevronRight,
   ArrowLeft,
+  RefreshCw,
 } from "lucide-react";
 import { errorMessage, request } from "./api";
+import { PriceSyncPanel, PriceSyncApplyResult } from "./PriceSyncPanel";
 
 type CostDimension = { name: string; label: string; values: string[] };
 
@@ -106,6 +108,7 @@ export function CostCatalogPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [syncOpen, setSyncOpen] = useState(false);
 
   const catalog = catalogs.find((item) => item.key === selectedKey);
 
@@ -136,6 +139,7 @@ export function CostCatalogPage() {
     setDrafts({});
     setFilters({});
     setOnlyUnpriced(false);
+    setSyncOpen(false);
     setMessage("");
     setError("");
     loadEntries(selectedKey).catch((caught: unknown) =>
@@ -239,6 +243,7 @@ export function CostCatalogPage() {
   }
 
   function updateAmount(row: CostRow, value: string) {
+    setSyncOpen(false);
     setDrafts((current) => ({
       ...current,
       [row.key]: {
@@ -251,6 +256,7 @@ export function CostCatalogPage() {
   }
 
   function updateAccuracy(row: CostRow, accuracy: PriceAccuracy) {
+    setSyncOpen(false);
     setDrafts((current) => ({
       ...current,
       [row.key]: { amount: amountOf(row), accuracy },
@@ -387,6 +393,14 @@ export function CostCatalogPage() {
               </label>
             ))}
           </div>
+          <button
+            className="secondary-button"
+            onClick={() => setSyncOpen(true)}
+            disabled={dirtyRows.length > 0 || busy}
+          >
+            <RefreshCw size={15} />
+            Sync observed prices
+          </button>
           <label className="toggle-label">
             <input
               type="checkbox"
@@ -396,6 +410,23 @@ export function CostCatalogPage() {
             Unpriced only
           </label>
         </div>
+
+        {syncOpen && (
+          <PriceSyncPanel
+            catalogKey={catalog.key}
+            unitLabel={catalog.countMultiplier ? "image" : "generation"}
+            hasUnsavedChanges={dirtyRows.length > 0}
+            onClose={() => setSyncOpen(false)}
+            onApplied={async (result: PriceSyncApplyResult) => {
+              await Promise.all([loadEntries(catalog.key), reloadCatalogs()]);
+              setDrafts({});
+              setSyncOpen(false);
+              setMessage(
+                `Applied ${result.applied} price${result.applied === 1 ? "" : "s"}; ignored ${result.ignoredUnknown} unknown and ${result.ignoredUnobserved} unobserved selection${result.ignoredUnobserved === 1 ? "" : "s"}.`,
+              );
+            }}
+          />
+        )}
 
         {catalog.countMultiplier && (
           <p className="muted cost-note">
@@ -507,6 +538,7 @@ export function CostCatalogPage() {
                             placeholder="TBD"
                             aria-label={`Price for ${cell.key}`}
                             value={value}
+                            disabled={syncOpen || busy}
                             onChange={(event) =>
                               updateAmount(cell, event.target.value)
                             }
@@ -522,7 +554,7 @@ export function CostCatalogPage() {
                                   : "ACCURATE",
                               )
                             }
-                            disabled={isEmpty}
+                            disabled={isEmpty || syncOpen || busy}
                             aria-label={`Toggle accuracy for ${cell.key}: currently ${accuracy}`}
                             title={
                               isEmpty
@@ -568,7 +600,7 @@ export function CostCatalogPage() {
             <button
               className="secondary-button"
               onClick={() => setDrafts({})}
-              disabled={dirtyRows.length === 0 || busy}
+              disabled={dirtyRows.length === 0 || busy || syncOpen}
             >
               <Undo2 size={15} /> Discard
             </button>
@@ -576,7 +608,7 @@ export function CostCatalogPage() {
               className="primary"
               onClick={() => void save()}
               disabled={
-                dirtyRows.length === 0 || invalidRows.length > 0 || busy
+                dirtyRows.length === 0 || invalidRows.length > 0 || busy || syncOpen
               }
             >
               <Save size={15} />
