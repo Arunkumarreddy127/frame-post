@@ -20,6 +20,7 @@ import { GenerationDefinitionsPage } from "./GenerationDefinitionsPage";
 import { PlansPage } from "./PlansPage";
 import { SubscriptionRequestsPage } from "./SubscriptionRequestsPage";
 import { BillingPage } from "./BillingPage";
+import { HomepageSettingsPage } from "./HomepageSettingsPage";
 import "./styles.css";
 
 type Admin = { username: string };
@@ -157,6 +158,12 @@ function AdminSidebar({ path }: { path: string }) {
           onClick={() => goTo("/")}
         >
           <Home size={15} /> Home
+        </button>
+        <button
+          className={`sidebar-link${path.startsWith("/homepage") ? " active" : ""}`}
+          onClick={() => goTo("/homepage")}
+        >
+          <Home size={15} /> Homepage
         </button>
         <button
           className={`sidebar-link${path.startsWith("/generation-definitions") ? " active" : ""}`}
@@ -319,6 +326,8 @@ function AuthenticatedApp({
     <PageFrame admin={admin} onLogout={onLogout} path={path}>
       {path.startsWith("/generation-definitions") ? (
         <GenerationDefinitionsPage />
+      ) : path.startsWith("/homepage") ? (
+        <HomepageSettingsPage />
       ) : path.startsWith("/cost-catalog") ? (
         <CostCatalogPage />
       ) : path.startsWith("/markup") ? (

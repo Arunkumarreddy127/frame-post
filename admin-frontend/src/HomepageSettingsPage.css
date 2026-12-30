@@ -1,0 +1,123 @@
+.homepage-settings-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.homepage-settings-header {
+  margin-bottom: 0.25rem;
+}
+
+.homepage-settings-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.homepage-settings-row {
+  display: grid;
+  grid-template-columns: auto minmax(12rem, 0.8fr) minmax(12rem, 1.2fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border, #dce1e8);
+  border-radius: 0.75rem;
+  background: var(--surface, #fff);
+}
+
+.homepage-settings-order {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.homepage-settings-order button {
+  min-width: 2rem;
+  padding: 0.45rem;
+}
+
+.homepage-settings-toggle,
+.homepage-settings-title {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.homepage-settings-toggle {
+  grid-template-columns: 1.5rem 2.5rem 1fr;
+  align-items: center;
+  font-weight: 600;
+}
+
+.homepage-settings-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.homepage-settings-switch {
+  position: relative;
+  width: 2.5rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  background: #98a2b3;
+  transition: background-color 150ms ease;
+}
+
+.homepage-settings-switch::after {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transition: transform 150ms ease;
+}
+
+.homepage-settings-toggle input:checked + .homepage-settings-switch {
+  background: #2672e8;
+}
+
+.homepage-settings-toggle input:checked + .homepage-settings-switch::after {
+  transform: translateX(1.1rem);
+}
+
+.homepage-settings-toggle input:focus-visible + .homepage-settings-switch {
+  outline: 2px solid #175cd3;
+  outline-offset: 2px;
+}
+
+.homepage-settings-toggle input:disabled + .homepage-settings-switch {
+  opacity: 0.55;
+}
+
+.homepage-settings-title > span {
+  font-size: 0.8rem;
+  color: var(--muted, #667085);
+}
+
+.homepage-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.homepage-settings-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.homepage-settings-message {
+  color: var(--success, #16804a);
+}
+
+@media (max-width: 700px) {
+  .homepage-settings-row {
+    grid-template-columns: 1fr;
+  }
+
+  .homepage-settings-order {
+    order: 2;
+  }
+}
