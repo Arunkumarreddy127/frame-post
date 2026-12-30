@@ -56,9 +56,19 @@ class CostCatalogServiceTest {
 
     @Test
     void estimateRejectsValuesOutsideTheCatalogue() {
-        assertThatThrownBy(() -> service.estimate(GPT_KEY, withParam(GPT_PARAMS, "quality", "max")))
+        assertThatThrownBy(() -> service.estimate(GPT_KEY, withParam(GPT_PARAMS, "quality", "ultra")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Unsupported quality");
+    }
+
+    @Test
+    void gptImageCatalogueIncludesMediumAndMaxQuality() {
+        CostCatalogDefinition definition = CostCatalogRegistry.find(GPT_KEY).orElseThrow();
+
+        assertThat(definition.combinationCount()).isEqualTo(96);
+        assertThat(definition.dimensions().stream()
+                .filter(dimension -> dimension.name().equals("quality"))
+                .findFirst().orElseThrow().values()).contains("medium", "max");
     }
 
     @Test

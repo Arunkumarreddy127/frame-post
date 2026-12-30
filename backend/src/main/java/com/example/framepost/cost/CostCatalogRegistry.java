@@ -24,7 +24,7 @@ public final class CostCatalogRegistry {
                     List.of(
                             new Dimension("model", "Model", List.of("gpt-image-2.5-sunburst", "gpt-image-2.5-flare")),
                             new Dimension("size", "Size", List.of("auto", "1024x1024", "1024x1536", "1536x1024")),
-                            new Dimension("quality", "Quality", List.of("auto", "low", "high", "xhigh")),
+                            new Dimension("quality", "Quality", List.of("auto", "low", "medium", "high", "max", "xhigh")),
                             new Dimension("hasAttachment", "Reference image", List.of("false", "true"))),
                     true),
             videoCatalog("minimax-h3-ff-image-to-video", "Minimax H3 - FF Image to Video"),

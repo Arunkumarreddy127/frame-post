@@ -291,6 +291,20 @@ textarea { resize: vertical; line-height: 1.45; }
   width: auto;
   margin: 0;
 }
+.price-sync-panel { display: grid; gap: .85rem; margin: 1rem 0; padding: 1rem; border: 1px solid #d8dee4; border-radius: .4rem; background: #f6f8fa; }
+.price-sync-heading, .price-sync-controls, .price-sync-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.price-sync-heading h2 { margin: 0; font-size: 1rem; }
+.price-sync-heading p, .price-sync-summary { margin: .25rem 0 0; font-size: .78rem; }
+.price-sync-controls label { display: grid; gap: .35rem; min-width: 10rem; color: #57606a; font-size: .78rem; }
+.price-sync-controls .toggle-label { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; }
+.price-sync-controls .toggle-label input { width: auto; margin: 0; }
+.price-sync-table-wrap { max-height: 45vh; overflow: auto; border: 1px solid #d8dee4; border-radius: .35rem; background: #fff; }
+.price-sync-table { width: 100%; border-collapse: collapse; font-size: .75rem; }
+.price-sync-table th, .price-sync-table td { padding: .5rem .6rem; border-bottom: 1px solid #eaeef2; text-align: left; white-space: nowrap; }
+.price-sync-table th { position: sticky; top: 0; z-index: 1; background: #f6f8fa; color: #57606a; }
+.price-sync-table td:nth-child(2) { white-space: normal; min-width: 15rem; }
+.price-sync-table input { width: auto; margin: 0; }
+.price-sync-footer { padding-top: .2rem; }
 .cost-column-filters { display: contents; }
 .cost-column-filters label { display: grid; min-width: 9rem; gap: .4rem; }
 .cost-column-filters select { min-width: 9rem; }
