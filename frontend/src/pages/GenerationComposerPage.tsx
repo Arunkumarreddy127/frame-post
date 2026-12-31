@@ -319,7 +319,6 @@ export function GenerationComposerPage({
   const [size, setSize] = useState("auto");
   const [quality, setQuality] = useState("auto");
   const [count, setCount] = useState(1);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsSummary =
     selectedProvider?.id === "gpt-image"
       ? [model, size, quality, `×${count}`].filter(Boolean).join(" · ")
@@ -869,8 +868,7 @@ export function GenerationComposerPage({
   );
 
   const providerSection = generationType.providers.length > 1 && (
-    <section className="image-gen-section">
-      <h3>Provider <small>(optional)</small></h3>
+    <div className="generation-composer-provider-select">
       <label className="generation-control">
         <span className="generation-control-label">Provider</span>
         <span className="generation-select-wrapper">
@@ -901,7 +899,7 @@ export function GenerationComposerPage({
           />
         </span>
       </label>
-    </section>
+    </div>
   );
 
   const form = isBrowserUpscale ? (
@@ -918,6 +916,7 @@ export function GenerationComposerPage({
   ) : (
     <form className="panel image-gen-form generation-composer" onSubmit={submit}>
           {composerHeader}
+          {providerSection}
 
           <section className="image-gen-section">
             <div className="generation-composer-section-heading">
@@ -1113,20 +1112,12 @@ export function GenerationComposerPage({
               )}
             </div>
             {settingsInputs.length > 0 && (
-              <div className={`image-gen-settings-section${settingsOpen ? "" : " is-collapsed"}`}>
+              <div className="image-gen-settings-section">
               <div className="generation-composer-settings-heading">
                 <label className="image-gen-settings-title">Output settings</label>
                 <span className="image-gen-settings-summary">
                   {settingsSummary || "Adjust the result before generating"}
                 </span>
-                <button
-                  type="button"
-                  className="image-gen-settings-toggle"
-                  aria-expanded={settingsOpen}
-                  onClick={() => setSettingsOpen((open) => !open)}
-                >
-                  {settingsOpen ? "Done" : "Edit"}
-                </button>
               </div>
                 <div className="generation-controls">
                   {settingsInputs.map((input) => {
@@ -1246,8 +1237,6 @@ export function GenerationComposerPage({
               </button>
             </div>
           </section>
-
-          {providerSection}
 
           {error && (
             <p className="error" role="alert">
