@@ -80,16 +80,6 @@
             "input": "negativePrompt",
             "nodeId": "459_452",
             "fieldName": "negative_prompt"
-        },
-        {
-            "input": "steps",
-            "nodeId": "459_458",
-            "fieldName": "steps"
-        },
-        {
-            "input": "cfg",
-            "nodeId": "459_458",
-            "fieldName": "cfg"
         }
     ],
     "transforms": [

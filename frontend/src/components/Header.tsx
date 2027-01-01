@@ -34,6 +34,7 @@ type HeaderProps = {
   profileImageUrl?: string | null;
   chatPanel: boolean;
   chatOpen: boolean;
+  chatAttention?: boolean;
   onToggleChat: () => void;
   onLogout: () => Promise<void>;
 };
@@ -44,6 +45,7 @@ export function Header({
   profileImageUrl,
   chatPanel,
   chatOpen,
+  chatAttention,
   onToggleChat,
   onLogout,
 }: HeaderProps) {
@@ -101,6 +103,13 @@ export function Header({
               >
                 <MessageSquare size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>{chatOpen ? "Hide" : "Show"} Chat</span>
+                {chatAttention && (
+                  <span
+                    className="attention-dot"
+                    role="status"
+                    aria-label="An agent task needs you"
+                  />
+                )}
               </button>
             )}
             <UserInfo

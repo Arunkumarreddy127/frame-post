@@ -42,6 +42,10 @@ Completion is driven by RunningHub webhooks when `RUNNINGHUB_WEBHOOK_BASE_URL` (
 
 Image generation at `/create/gpt-image-gen` reuses `OPENAI_API_KEY` and the `OPENAI_IMAGE_ALLOWED_MODELS` allowlist (default `gpt-image-2.5-sunburst,gpt-image-2.5-flare`). Generated images and attachments are stored in R2 and metadata is kept in `content_generations` with provider `OPENAI`.
 
+## Framepost Agent
+
+With `FRAMEPOST_AGENT_ENABLED=true`, the chat panel offers two agent modes next to normal chat: **ask each time** (every paid generation needs approval) and **plan with budget** (approve a credit maximum once). Tasks run on the backend, so they survive a page reload or a server restart. The agent can create and fill productions, generate images and videos (video only inside a page), and propose instruction file changes. Restrict access with `FRAMEPOST_AGENT_ALLOWED_USERS` / `FRAMEPOST_AGENT_EXCLUDED_USERS`. Run limits default to the `FRAMEPOST_AGENT_MAX_*` variables and can be changed on the admin **Agent limits** page.
+
 ## Admin price catalogue sync
 
 The separate `admin-frontend/` console lets an authenticated admin preview completed-generation prices in the `content_generations` collection and selectively save them to the cost catalogue as estimates. GPT Image observations are averaged per output image (falling back to the requested image count); RunningHub observations are averaged per completed generation and grouped by workflow dimensions. Observed prices and ranges are rounded half-up to three decimal places. Accurate catalogue prices are protected unless the admin explicitly enables overwriting them.

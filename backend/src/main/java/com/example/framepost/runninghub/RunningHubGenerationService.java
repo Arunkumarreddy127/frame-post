@@ -127,6 +127,41 @@ public class RunningHubGenerationService {
     public GenerationResponse start(User user, String pageId, String workflowKey,
             Map<String, String> textValues, Map<String, MultipartFile> files,
             Map<String, LibraryFile> libraryFiles, String instanceType) {
+        return start(UUID.randomUUID().toString(), user, pageId, workflowKey, textValues, files, libraryFiles,
+                instanceType);
+    }
+
+    /** Runs every check {@code start} runs, without charging, storing or submitting anything. */
+    public void validate(User user, String pageId, String workflowKey, Map<String, String> textValues,
+            Map<String, MultipartFile> files, Map<String, LibraryFile> libraryFiles, String instanceType) {
+        prepare(user, pageId, workflowKey, textValues, files, libraryFiles, instanceType);
+    }
+
+    /** Starts under a caller-assigned id, so a caller can find the generation again after a crash. */
+    public GenerationResponse start(String id, User user, String pageId, String workflowKey,
+            Map<String, String> textValues, Map<String, MultipartFile> files,
+            Map<String, LibraryFile> libraryFiles, String instanceType) {
+        Prepared prepared = prepare(user, pageId, workflowKey, textValues, files, libraryFiles, instanceType);
+        reserveCredits(id, user, workflowKey, prepared.definition(), prepared.values(), prepared.instanceType());
+        try {
+            return startReserved(id, user, pageId, workflowKey, prepared.instanceType(), prepared.definition(),
+                    prepared.workflowId(), prepared.nodes(), prepared.uploads(), prepared.references(),
+                    prepared.values());
+        } catch (RuntimeException exception) {
+            if (billing != null) {
+                billing.fail(id, failureMessage(exception));
+            }
+            throw exception;
+        }
+    }
+
+    private record Prepared(WorkflowDefinition definition, String workflowId, String instanceType,
+            List<NodeInfo> nodes, Map<String, FileUpload> uploads, Map<String, LibraryFile> references,
+            Map<String, String> values) {
+    }
+
+    private Prepared prepare(User user, String pageId, String workflowKey, Map<String, String> textValues,
+            Map<String, MultipartFile> files, Map<String, LibraryFile> libraryFiles, String instanceType) {
         validateScope(user, pageId);
         WorkflowDefinition definition = definition(workflowKey);
         String workflowId = registry.workflowId(definition).orElseThrow(() ->
@@ -190,16 +225,21 @@ public class RunningHubGenerationService {
             nodes.addAll(applyTransform(definition, transform, values, uploads));
         }
 
-        String id = UUID.randomUUID().toString();
-        reserveCredits(id, user, workflowKey, definition, values, instanceType);
-        try {
-            return startReserved(id, user, pageId, workflowKey, instanceType, definition, workflowId, nodes, uploads,
-                    references, values);
-        } catch (RuntimeException exception) {
-            if (billing != null) {
-                billing.fail(id, failureMessage(exception));
+        return new Prepared(definition, workflowId, instanceType, nodes, uploads, references, values);
+    }
+
+    /**
+     * Status-only check of videos still processing, for polls lost to a restart. It never submits a task.
+     */
+    @org.springframework.scheduling.annotation.Scheduled(initialDelay = 60_000, fixedDelay = 300_000)
+    public void recheckProcessing() {
+        if (isBlank(properties.apiKey())) {
+            return;
+        }
+        for (RunningHubGeneration generation : repository.findProcessingBefore(Instant.now().minus(Duration.ofMinutes(5)))) {
+            if (generation.runningHubTaskId() != null) {
+                executor.execute(() -> checkTask(generation, generation.runningHubTaskId()));
             }
-            throw exception;
         }
     }
 

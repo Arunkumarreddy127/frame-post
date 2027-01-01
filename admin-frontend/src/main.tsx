@@ -16,6 +16,7 @@ import {
 import { request } from "./api";
 import { CostCatalogPage } from "./CostCatalogPage";
 import { MarkupPage } from "./MarkupPage";
+import { AgentLimitsPage } from "./AgentLimitsPage";
 import { GenerationDefinitionsPage } from "./GenerationDefinitionsPage";
 import { PlansPage } from "./PlansPage";
 import { SubscriptionRequestsPage } from "./SubscriptionRequestsPage";
@@ -183,6 +184,12 @@ function AdminSidebar({ path }: { path: string }) {
         >
           <Coins size={15} /> Markup settings
         </button>
+        <button
+          className={`sidebar-link${path.startsWith("/agent-limits") ? " active" : ""}`}
+          onClick={() => goTo("/agent-limits")}
+        >
+          <WandSparkles size={15} /> Agent limits
+        </button>
         <p className="sidebar-section-label">Billing</p>
         <button
           className={`sidebar-link${path.startsWith("/plans") ? " active" : ""}`}
@@ -330,6 +337,8 @@ function AuthenticatedApp({
         <HomepageSettingsPage />
       ) : path.startsWith("/cost-catalog") ? (
         <CostCatalogPage />
+      ) : path.startsWith("/agent-limits") ? (
+        <AgentLimitsPage />
       ) : path.startsWith("/markup") ? (
         <MarkupPage />
       ) : path.startsWith("/plans") ? (

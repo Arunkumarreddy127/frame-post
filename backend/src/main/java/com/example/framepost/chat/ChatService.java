@@ -26,13 +26,6 @@ import com.example.framepost.page.PageService;
 import com.example.framepost.generation.LibraryFile;
 import com.example.framepost.generation.LibraryFileResolver;
 import com.example.framepost.storage.StorageService;
-import com.example.framepost.chat.agent.AgentLoopClient;
-import com.example.framepost.chat.agent.AgentLoopLimits;
-import com.example.framepost.chat.agent.ToolRegistry;
-import com.example.framepost.chat.agent.InstructionToolFactory;
-import com.example.framepost.chat.agent.AgentLoopClient.ToolCall;
-import com.example.framepost.chat.agent.AgentEventRepository;
-import com.example.framepost.chat.agent.AgentEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -66,15 +59,130 @@ public class ChatService {
     private final StorageService storage;
     private final LibraryFileResolver libraryFiles;
     private final GlobalRulesProvider globalRules;
-    private final AgentLoopClient agentLoopClient;
-    private final AgentResponseService agentResponseService;
-    private final InstructionToolHandler instructionToolHandler;
-    private final AgentEventRepository agentEvents;
     private ChatBillingService billing;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setBilling(ChatBillingService billing) {
         this.billing = billing;
+    }
+
+    private ChatRunHooks runHooks;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRunHooks(@org.springframework.context.annotation.Lazy ChatRunHooks runHooks) {
+        this.runHooks = runHooks;
+    }
+
+    /** A stored user turn, ready for a background agent run. */
+    public record AgentPrompt(
+            ChatConversation conversation,
+            String model,
+            String userMessageId,
+            List<ChatMessage> context,
+            List<String> instructionFileIds
+    ) {
+    }
+
+    /**
+     * Applies a send, edit ({@code editMessageId}) or retry ({@code retryMessageId}) exactly as live chat
+     * does, without starting a reply. {@code beforeSave} runs after every check and before anything changes.
+     */
+    public AgentPrompt prepareAgentPrompt(
+            User user,
+            String pageId,
+            String conversationId,
+            SendMessageRequest request,
+            List<MultipartFile> uploads,
+            List<String> libraryKeys,
+            String editMessageId,
+            String retryMessageId,
+            Runnable beforeSave
+    ) {
+        validateScope(user, pageId);
+        ChatConversation conversation = findConversation(user, pageId, conversationId);
+        requireCredits(user.id());
+        if (retryMessageId != null) {
+            List<ChatMessage> history = messages.findByConversationIdOrderByCreatedAtAsc(conversation.id());
+            int index = messageIndex(history, retryMessageId);
+            ChatMessage failed = history.get(index);
+            if (failed.role() != ChatRole.ASSISTANT || failed.status() != ChatMessageStatus.FAILED) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only failed assistant responses can be retried");
+            }
+            ChatMessage prompt = history.subList(0, index).stream()
+                    .filter(message -> message.role() == ChatRole.USER)
+                    .reduce((first, second) -> second)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "There is no user message to retry"));
+            String model = validateModel(failed.model());
+            beforeSave.run();
+            truncate(conversation, history.subList(index, history.size()));
+            return agentPrompt(conversation.with(conversation.title(), model, Instant.now()), model, prompt.id(),
+                    resolveInstructions(user, pageId, conversation));
+        }
+        String model = validateModel(request.model());
+        if (editMessageId != null) {
+            List<ChatMessage> history = messages.findByConversationIdOrderByCreatedAtAsc(conversation.id());
+            int index = messageIndex(history, editMessageId);
+            ChatMessage original = history.get(index);
+            if (original.role() != ChatRole.USER) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only user messages can be edited");
+            }
+            String content = validateEditedContent(request.content(), original.attachments());
+            beforeSave.run();
+            truncate(conversation, history.subList(index + 1, history.size()));
+            messages.save(new ChatMessage(original.id(), original.conversationId(), original.role(), content,
+                    original.model(), ChatMessageStatus.COMPLETED, original.createdAt(), original.attachments()));
+            return agentPrompt(conversation.with(conversation.title(), model, Instant.now()), model, original.id(),
+                    resolveInstructions(user, pageId, conversation));
+        }
+        String content = validateContent(request.content(), uploads, libraryKeys);
+        List<InstructionFile> instructionFiles = instructionService.getAllForScope(user.id(), pageId);
+        beforeSave.run();
+        String messageId = UUID.randomUUID().toString();
+        List<ChatAttachment> attachments = persistAttachments(user, conversation, messageId, uploads, libraryKeys);
+        Instant now = Instant.now();
+        try {
+            messages.save(new ChatMessage(messageId, conversation.id(), ChatRole.USER, content, null,
+                    ChatMessageStatus.COMPLETED, now, attachments));
+        } catch (RuntimeException exception) {
+            attachments.forEach(file -> storage.delete(file.storageKey()));
+            throw exception;
+        }
+        ChatConversation updated = updateConversationForPrompt(
+                conversation, model, content.isBlank() ? "Image conversation" : content, now);
+        return agentPrompt(updated, model, messageId, instructionFiles);
+    }
+
+    private List<InstructionFile> resolveInstructions(User user, String pageId, ChatConversation conversation) {
+        return instructionService.resolveSelected(user.id(), pageId, conversation.instructionFileIds());
+    }
+
+    private AgentPrompt agentPrompt(ChatConversation conversation, String model, String userMessageId,
+            List<InstructionFile> instructionFiles) {
+        ChatConversation saved = conversations.save(conversation);
+        return new AgentPrompt(saved == null ? conversation : saved, model, userMessageId,
+                contextForConversation(conversation.id()),
+                instructionFiles.stream().map(InstructionFile::id).toList());
+    }
+
+    /** Appends a message written by or during a background run. */
+    public ChatMessage appendMessage(String conversationId, ChatRole role, String content, String model,
+            ChatMessageStatus status) {
+        return messages.save(new ChatMessage(UUID.randomUUID().toString(), conversationId, role, content, model,
+                status, Instant.now()));
+    }
+
+    /** Adds a background run's usage to the conversation totals. */
+    public void recordAgentUsage(String conversationId, ChatUsage usage, String model) {
+        conversations.findById(conversationId)
+                .ifPresent(conversation -> conversations.save(conversation.addUsage(usage, model, Instant.now())));
+    }
+
+    private void truncate(ChatConversation conversation, List<ChatMessage> removed) {
+        if (runHooks != null && !removed.isEmpty()) {
+            runHooks.historyTruncated(conversation.id(), removed.stream().map(ChatMessage::id).toList());
+        }
+        deleteMessages(removed);
     }
 
     public ChatService(
@@ -87,11 +195,7 @@ public class ChatService {
             InstructionFileService instructionService,
             StorageService storage,
             LibraryFileResolver libraryFiles,
-            GlobalRulesProvider globalRules,
-            AgentLoopClient agentLoopClient,
-            AgentResponseService agentResponseService,
-            InstructionToolHandler instructionToolHandler,
-            AgentEventRepository agentEvents
+            GlobalRulesProvider globalRules
     ) {
         this.conversations = conversations;
         this.messages = messages;
@@ -103,10 +207,6 @@ public class ChatService {
         this.storage = storage;
         this.libraryFiles = libraryFiles;
         this.globalRules = globalRules;
-        this.agentLoopClient = agentLoopClient;
-        this.agentResponseService = agentResponseService;
-        this.instructionToolHandler = instructionToolHandler;
-        this.agentEvents = agentEvents;
     }
 
     public List<ChatConversationSummary> list(User user, String pageId) {
@@ -200,6 +300,9 @@ public class ChatService {
     public void delete(User user, String pageId, String conversationId) {
         validateScope(user, pageId);
         ChatConversation conversation = findConversation(user, pageId, conversationId);
+        if (runHooks != null) {
+            runHooks.conversationDeleted(conversation.id());
+        }
         List<ChatMessage> conversationMessages = messages.findByConversationIdOrderByCreatedAtAsc(conversation.id());
         conversationMessages.stream().flatMap(message -> message.attachments().stream())
             .forEach(attachment -> storage.delete(attachment.storageKey()));
@@ -273,7 +376,7 @@ public class ChatService {
         }
         String content = validateEditedContent(request.content(), original.attachments());
 
-        deleteMessages(history.subList(messageIndex + 1, history.size()));
+        truncate(conversation, history.subList(messageIndex + 1, history.size()));
         messages.save(new ChatMessage(
                 original.id(),
                 original.conversationId(),
@@ -305,6 +408,10 @@ public class ChatService {
         }
 
         String model = validateModel(failedMessage.model());
+        if (runHooks != null) {
+            runHooks.historyTruncated(conversation.id(),
+                    history.subList(messageIndex, history.size()).stream().map(ChatMessage::id).toList());
+        }
         deleteMessages(history.subList(messageIndex + 1, history.size()));
         ChatConversation updatedConversation = conversations.save(
                 conversation.with(conversation.title(), model, Instant.now()));
@@ -629,265 +736,6 @@ public class ChatService {
         }
     }
 
-    public SseEmitter streamAgentResponse(
-            User user,
-            String pageId,
-            String conversationId,
-            SendMessageRequest request
-    ) {
-        return streamAgentResponse(user, pageId, conversationId, request, List.of(), List.of());
-    }
-
-    public SseEmitter streamAgentResponse(
-            User user,
-            String pageId,
-            String conversationId,
-            SendMessageRequest request,
-            List<MultipartFile> uploads,
-            List<String> libraryKeys
-    ) {
-        validateScope(user, pageId);
-        ChatConversation conversation = findConversation(user, pageId, conversationId);
-        requireCredits(user.id());
-        String content = validateContent(request.content(), uploads, libraryKeys);
-        String model = validateModel(request.model());
-        Page page = pageId == null ? null : pageService.get(user, pageId);
-        List<InstructionFile> instructionFiles = instructionService.resolveSelected(
-                user.id(),
-                pageId,
-                conversation.instructionFileIds()
-        );
-
-        String messageId = UUID.randomUUID().toString();
-        List<ChatAttachment> persistedAttachments = persistAttachments(user, conversation, messageId, uploads, libraryKeys);
-        Instant now = Instant.now();
-        try {
-            messages.save(new ChatMessage(
-                    messageId,
-                    conversation.id(),
-                    ChatRole.USER,
-                    content,
-                    null,
-                    ChatMessageStatus.COMPLETED,
-                    now,
-                    persistedAttachments
-            ));
-        } catch (RuntimeException exception) {
-            persistedAttachments.forEach(file -> storage.delete(file.storageKey()));
-            throw exception;
-        }
-
-        ChatConversation updatedConversation = updateConversationForPrompt(
-                conversation, model, content.isBlank() ? "Image conversation" : content, now);
-        List<ChatMessage> context = contextForConversation(updatedConversation.id());
-
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MILLIS);
-        startAgentResponse(emitter, updatedConversation, instructionFiles, context, model, null);
-        return emitter;
-    }
-
-    private void startAgentResponse(
-            SseEmitter emitter,
-            ChatConversation conversation,
-            List<InstructionFile> instructionFiles,
-            List<ChatMessage> context,
-            String model,
-            String retryMessageId
-    ) {
-        Thread worker = Thread.ofVirtual()
-                .name("agent-stream-" + conversation.id())
-                .unstarted(() -> executeAgentLoop(
-                        emitter, conversation, instructionFiles, context, model, retryMessageId));
-        
-        Runnable cancel = () -> {
-            if (worker.isAlive()) {
-                worker.interrupt();
-            }
-        };
-        emitter.onCompletion(cancel);
-        emitter.onTimeout(cancel);
-        emitter.onError(ignored -> cancel.run());
-        worker.start();
-    }
-
-    private void executeAgentLoop(
-            SseEmitter emitter,
-            ChatConversation conversation,
-            List<InstructionFile> instructionFiles,
-            List<ChatMessage> context,
-            String model,
-            String retryMessageId
-    ) {
-        StringBuilder reply = new StringBuilder();
-        List<InstructionFileProposal> proposals = new ArrayList<>();
-        ChatUsage usage = ChatUsage.zero();
-        
-        try {
-            ToolRegistry toolRegistry = new ToolRegistry();
-            if (!instructionFiles.isEmpty()) {
-                toolRegistry.register(InstructionToolFactory.readInstructionTool());
-                toolRegistry.register(InstructionToolFactory.updateInstructionTool());
-                toolRegistry.register(InstructionToolFactory.createInstructionTool());
-            }
-
-            usage = agentLoopClient.runAgent(
-                    model,
-                    developerInstructions(null, instructionFiles),
-                    context,
-                    toolRegistry,
-                    AgentLoopLimits.defaults(),
-                    new AgentResponseCallbacks(this, conversation.id(), emitter, reply, proposals, instructionFiles, instructionToolHandler),
-                    call -> executeInstructionTool(call, instructionFiles, proposals)
-            );
-
-            if (reply.isEmpty() && !proposals.isEmpty()) {
-                String note = proposals.stream()
-                        .map(p -> {
-                            if (p instanceof InstructionProposal update) {
-                                return "I proposed an update to " + update.fileName();
-                            } else if (p instanceof InstructionCreationProposal create) {
-                                return "I proposed a new instruction file: " + create.name();
-                            }
-                            return "I proposed a change";
-                        })
-                        .collect(Collectors.joining(". ")) + ". Review it and apply it if it looks right.";
-                reply.append(note);
-                send(emitter, "delta", Map.of("text", note));
-            }
-
-            if (reply.isEmpty()) {
-                throw new AgentLoopClient.AgentLoopException("Agent returned an empty response");
-            }
-
-            ChatMessage assistantMessage = messages.save(new ChatMessage(
-                    null,
-                    conversation.id(),
-                    ChatRole.ASSISTANT,
-                    reply.toString(),
-                    model,
-                    ChatMessageStatus.COMPLETED,
-                    Instant.now()
-            ));
-
-            if (retryMessageId != null) {
-                messages.deleteById(retryMessageId);
-            }
-
-            usage = chargeBilling(conversation, model, usage);
-            ChatConversation updated = conversations.save(
-                    conversation.addUsage(usage, model, Instant.now())
-            );
-
-            send(emitter, "usage", updated.tokenUsage().asSseData());
-            send(emitter, "complete", Map.of(
-                    "conversation", ChatConversationSummary.from(updated, pageName(updated)),
-                    "message", ChatMessageResponse.from(assistantMessage)
-            ));
-            emitter.complete();
-        } catch (Exception exception) {
-            failBilling(conversation, model, usage, exception);
-            if (Thread.currentThread().isInterrupted()) {
-                return;
-            }
-
-            if (retryMessageId == null) {
-                messages.save(new ChatMessage(
-                        null,
-                        conversation.id(),
-                        ChatRole.ASSISTANT,
-                        "Unable to complete the response.",
-                        model,
-                        ChatMessageStatus.FAILED,
-                        Instant.now()
-                ));
-            } else {
-                ChatMessage retryMessage = messages.findById(retryMessageId).orElseThrow();
-                messages.save(new ChatMessage(
-                        retryMessage.id(),
-                        retryMessage.conversationId(),
-                        ChatRole.ASSISTANT,
-                        "Unable to complete the response.",
-                        model,
-                        ChatMessageStatus.FAILED,
-                        retryMessage.createdAt(),
-                        retryMessage.attachments()
-                ));
-            }
-
-            send(emitter, "error", Map.of("message", errorMessage(exception)));
-            emitter.complete();
-        }
-    }
-
-    private String executeInstructionTool(ToolCall call, List<InstructionFile> instructionFiles, List<InstructionFileProposal> proposals) {
-        InstructionToolHandler.ToolCallResult result = instructionToolHandler.handleInstructionTool(call, instructionFiles);
-        proposals.addAll(result.proposals());
-        
-        try {
-            return new ObjectMapper().writeValueAsString(result.output());
-        } catch (IOException exception) {
-            throw new IllegalStateException("Unable to encode tool result", exception);
-        }
-    }
-
-    private record AgentResponseCallbacks(
-            ChatService service,
-            String conversationId,
-            SseEmitter emitter,
-            StringBuilder reply,
-            List<InstructionFileProposal> proposals,
-            List<InstructionFile> instructionFiles,
-            InstructionToolHandler handler
-    ) implements com.example.framepost.chat.agent.AgentLoopCallbacks {
-        @Override
-        public void onThinking(String text) {
-            try {
-                service.agentEvents.save(AgentEvent.thinking(conversationId, text));
-                service.send(emitter, "thinking", Map.of("text", text));
-            } catch (Exception ignored) {}
-        }
-
-        @Override
-        public void onContentDelta(String text) {
-            reply.append(text);
-            try {
-                service.agentEvents.save(AgentEvent.contentDelta(conversationId, text));
-                service.send(emitter, "delta", Map.of("text", text));
-            } catch (Exception ignored) {}
-        }
-
-        @Override
-        public void onToolCall(ToolCallEvent event) {
-            try {
-                service.agentEvents.save(AgentEvent.toolCall(conversationId, event.callId(), event.toolName(), event.arguments()));
-                service.send(emitter, "tool_call", Map.of(
-                        "call_id", event.callId(),
-                        "tool_name", event.toolName(),
-                        "arguments", event.arguments()
-                ));
-            } catch (Exception ignored) {}
-        }
-
-        @Override
-        public void onToolResult(ToolResultEvent event) {
-            try {
-                service.agentEvents.save(AgentEvent.toolResult(conversationId, event.callId(), event.result()));
-                service.send(emitter, "tool_result", Map.of(
-                        "call_id", event.callId(),
-                        "result", event.result()
-                ));
-            } catch (Exception ignored) {}
-        }
-
-        @Override
-        public void onError(String message) {
-            try {
-                service.agentEvents.save(AgentEvent.error(conversationId, message));
-                service.send(emitter, "error", Map.of("message", message));
-            } catch (Exception ignored) {}
-        }
-    }
-
     private ChatConversation updateConversationForPrompt(
             ChatConversation conversation,
             String model,
@@ -987,7 +835,7 @@ public class ChatService {
         return trimmed;
     }
 
-    String developerInstructions(Page page, List<InstructionFile> instructionFiles) {
+    public String developerInstructions(Page page, List<InstructionFile> instructionFiles) {
         StringBuilder text = new StringBuilder();
         if (!globalRules.text().isEmpty()) {
             text.append("""

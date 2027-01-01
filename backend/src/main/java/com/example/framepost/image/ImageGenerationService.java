@@ -151,43 +151,44 @@ public class ImageGenerationService {
             String parentGenerationId,
             String parentResultKey
     ) {
+        return generate(UUID.randomUUID().toString(), user, pageId, prompt, model, size, quality, count, attachments,
+                libraryFiles, parentGenerationId, parentResultKey);
+    }
+
+    /** Checks every setting without storing or submitting anything. */
+    public void validate(User user, String pageId, String prompt, String model, String size, String quality,
+            int count, int attachmentCount) {
+        validateScope(user, pageId);
+        validateSettings(definition(), prompt, model, size, quality, count, attachmentCount);
+    }
+
+    /** Runs a generation under a caller-assigned id, so a caller can find it again after a crash. */
+    public ImageGenerationResponse generate(
+            String id,
+            User user,
+            String pageId,
+            String prompt,
+            String model,
+            String size,
+            String quality,
+            int count,
+            List<MultipartFile> attachments,
+            List<LibraryFile> libraryFiles,
+            String parentGenerationId,
+            String parentResultKey
+    ) {
         validateScope(user, pageId);
         validateParent(user, pageId, parentGenerationId, parentResultKey);
-        GenerationDefinitionDocument definition = definitions == null
-                ? legacyDefinition()
-                : definitions.requireEnabled("gpt-image");
-        Map<String, com.example.framepost.runninghub.WorkflowDefinition.InputDefinition> definitionInputs =
-                new LinkedHashMap<>();
-        definition.inputs().forEach(input -> definitionInputs.put(input.name(), input));
-        String cleanPrompt = prompt == null ? "" : prompt.trim();
-        int maxPromptLength = definitionInputs.get("prompt").maxLength() == null
-                ? MAX_PROMPT_LENGTH : definitionInputs.get("prompt").maxLength();
-        if (cleanPrompt.isEmpty() || cleanPrompt.length() > maxPromptLength) {
-            throw badRequest("Enter a prompt of up to " + maxPromptLength + " characters");
-        }
-        if (model == null || !options(definitionInputs, "model").contains(model)) {
-            throw badRequest("The selected model is not available");
-        }
-        if (size == null || !options(definitionInputs, "size").contains(size)) {
-            throw badRequest("The selected size is not available");
-        }
-        if (quality == null || !options(definitionInputs, "quality").contains(quality)) {
-            throw badRequest("The selected quality is not available");
-        }
-        if (count < 1 || !options(definitionInputs, "count").contains(String.valueOf(count))) {
-            throw badRequest("Number of images must be between 1 and " + MAX_IMAGES);
-        }
+        GenerationDefinitionDocument definition = definition();
         List<MultipartFile> files = attachments == null
                 ? List.of()
                 : attachments.stream().filter(file -> !file.isEmpty()).toList();
         List<LibraryFile> library = libraryFiles == null ? List.of() : libraryFiles;
-        if (files.size() + library.size() > MAX_ATTACHMENTS) {
-            throw badRequest("Attach up to " + MAX_ATTACHMENTS + " images");
-        }
+        String cleanPrompt = validateSettings(definition, prompt, model, size, quality, count,
+                files.size() + library.size());
         List<InputImage> inputs = readAttachments(files);
         library.forEach(file -> inputs.add(readLibraryFile(file, inputs.size())));
 
-        String id = UUID.randomUUID().toString();
         if (billing != null) {
             billing.begin(new GenerationBillingService.BeginRequest(id, user.id(),
                     com.example.framepost.generation.ContentGeneration.Provider.OPENAI, "gpt-image",
@@ -266,6 +267,39 @@ public class ImageGenerationService {
             }
         }
         return ImageGenerationResponse.from(saved, storage::publicUrl);
+    }
+
+    private GenerationDefinitionDocument definition() {
+        return definitions == null ? legacyDefinition() : definitions.requireEnabled("gpt-image");
+    }
+
+    private String validateSettings(GenerationDefinitionDocument definition, String prompt, String model,
+            String size, String quality, int count, int attachmentCount) {
+        Map<String, com.example.framepost.runninghub.WorkflowDefinition.InputDefinition> definitionInputs =
+                new LinkedHashMap<>();
+        definition.inputs().forEach(input -> definitionInputs.put(input.name(), input));
+        String cleanPrompt = prompt == null ? "" : prompt.trim();
+        int maxPromptLength = definitionInputs.get("prompt").maxLength() == null
+                ? MAX_PROMPT_LENGTH : definitionInputs.get("prompt").maxLength();
+        if (cleanPrompt.isEmpty() || cleanPrompt.length() > maxPromptLength) {
+            throw badRequest("Enter a prompt of up to " + maxPromptLength + " characters");
+        }
+        if (model == null || !options(definitionInputs, "model").contains(model)) {
+            throw badRequest("The selected model is not available");
+        }
+        if (size == null || !options(definitionInputs, "size").contains(size)) {
+            throw badRequest("The selected size is not available");
+        }
+        if (quality == null || !options(definitionInputs, "quality").contains(quality)) {
+            throw badRequest("The selected quality is not available");
+        }
+        if (count < 1 || !options(definitionInputs, "count").contains(String.valueOf(count))) {
+            throw badRequest("Number of images must be between 1 and " + MAX_IMAGES);
+        }
+        if (attachmentCount > MAX_ATTACHMENTS) {
+            throw badRequest("Attach up to " + MAX_ATTACHMENTS + " images");
+        }
+        return cleanPrompt;
     }
 
     private void failBilling(String id, String message) {

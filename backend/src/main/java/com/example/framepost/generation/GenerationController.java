@@ -31,9 +31,8 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import com.example.framepost.auth.AuthService;
 import com.example.framepost.auth.User;
-import com.example.framepost.billing.CreditConversion;
+import com.example.framepost.billing.CreditEstimator;
 import com.example.framepost.billing.CreditService;
-import com.example.framepost.billing.MarkupService;
 import com.example.framepost.config.R2Properties;
 import com.example.framepost.generation.GenerationService.Catalog;
 import com.example.framepost.generation.GenerationService.ImageRequest;
@@ -57,8 +56,7 @@ public class GenerationController {
     private final S3Client s3Client;
     private final R2Properties r2Properties;
     private final CreditService credits;
-    private final CreditConversion conversion;
-    private final MarkupService markup;
+    private final CreditEstimator estimator;
     private final BrowserUpscaleService browserUpscales;
 
     public GenerationController(
@@ -68,8 +66,7 @@ public class GenerationController {
             S3Client s3Client,
             R2Properties r2Properties,
             CreditService credits,
-            CreditConversion conversion,
-            MarkupService markup,
+            CreditEstimator estimator,
             BrowserUpscaleService browserUpscales
     ) {
         this.browserUpscales = browserUpscales;
@@ -79,8 +76,7 @@ public class GenerationController {
         this.s3Client = s3Client;
         this.r2Properties = r2Properties;
         this.credits = credits;
-        this.conversion = conversion;
-        this.markup = markup;
+        this.estimator = estimator;
     }
 
     @GetMapping("/generations/catalog")
@@ -125,11 +121,10 @@ public class GenerationController {
     }
 
     private CreditEstimate toCredits(User user, GenerationService.GenerationEstimate usd) {
-        var markupPercent = markup.percentFor(usd.workflowKey());
-        return new CreditEstimate(usd.workflowKey(), usd.instanceType(), 
-                conversion.creditsForUsd(usd.estimatedUsd(), markupPercent),
-                conversion.creditsForUsd(usd.minimumUsd(), markupPercent), 
-                conversion.creditsForUsd(usd.maximumUsd(), markupPercent),
+        return new CreditEstimate(usd.workflowKey(), usd.instanceType(),
+                estimator.credits(usd.workflowKey(), usd.estimatedUsd()),
+                estimator.credits(usd.workflowKey(), usd.minimumUsd()),
+                estimator.credits(usd.workflowKey(), usd.maximumUsd()),
                 usd.sampleCount(), usd.basis(), usd.message(), credits.balance(user.id()));
     }
 

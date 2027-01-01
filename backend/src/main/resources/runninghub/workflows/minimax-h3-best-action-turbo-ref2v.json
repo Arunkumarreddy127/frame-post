@@ -17,7 +17,7 @@
       "name": "environmentReference",
       "type": "image",
       "label": "Reference image 1",
-      "required": false,
+      "required": true,
       "accept": [
         "image/png",
         "image/jpeg",

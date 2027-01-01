@@ -48,7 +48,7 @@ public class BrowserUpscaleService {
     }
 
     /** How the upscaler appears under the "upscale" type of the generation catalog. */
-    static GenerationService.GenerationProvider catalogProvider() {
+    public static GenerationService.GenerationProvider catalogProvider() {
         return new GenerationService.GenerationProvider(
                 WORKFLOW_KEY,
                 "Browser GPU Upscaler",

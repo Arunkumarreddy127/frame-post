@@ -128,6 +128,7 @@ function RenderedAppShell({
     return !pageId && window.innerWidth >= 1280;
   });
   const [chatExpanded, setChatExpanded] = useState(false);
+  const [chatAttention, setChatAttention] = useState(false);
 
   useEffect(() => {
     window.localStorage.setItem(CHAT_OPEN_KEY, String(chatOpen));
@@ -161,6 +162,7 @@ function RenderedAppShell({
         profileImageUrl={user.profileImageUrl}
         chatPanel={chatPanel}
         chatOpen={showChat}
+        chatAttention={chatAttention}
         onToggleChat={toggleChat}
         onLogout={onLogout}
       />
@@ -257,6 +259,7 @@ function RenderedAppShell({
               </div>
               <ChatPanel
                 pageId={pageId}
+                onAttentionChange={setChatAttention}
                 onNoHistory={() => {
                   // First visit with no chats: start collapsed.
                   if (firstVisit.current) {

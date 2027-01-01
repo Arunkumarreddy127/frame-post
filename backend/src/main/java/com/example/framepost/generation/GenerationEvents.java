@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.springframework.stereotype.Component;
@@ -22,6 +23,12 @@ public class GenerationEvents {
     }
 
     private final Map<String, List<Listener>> listeners = new ConcurrentHashMap<>();
+    private final List<Consumer<String>> observers = new CopyOnWriteArrayList<>();
+
+    /** Server-side notification of every published change, independent of open browser streams. */
+    public void onPublish(Consumer<String> observer) {
+        observers.add(observer);
+    }
 
     /**
      * Opens a stream and sends the current state. The listener is registered before the state is read,
@@ -40,6 +47,13 @@ public class GenerationEvents {
 
     /** Re-reads the generation for every open stream and sends it. */
     public void publish(String id) {
+        observers.forEach(observer -> {
+            try {
+                observer.accept(id);
+            } catch (RuntimeException ignored) {
+                // A failing observer must not affect the generation; scheduled checks cover it.
+            }
+        });
         List<Listener> open = listeners.get(id);
         if (open == null) {
             return;

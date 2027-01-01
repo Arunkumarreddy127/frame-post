@@ -91,6 +91,11 @@ public class RunningHubGenerationRepository {
                                 .map(this::toRunningHub);
         }
 
+        public List<RunningHubGeneration> findProcessingBefore(java.time.Instant createdBefore) {
+                return toRunningHubs(repository.findByProviderAndStatusAndCreatedAtBefore(
+                                RUNNINGHUB, ContentGeneration.Status.PROCESSING, createdBefore));
+        }
+
         public List<RunningHubGeneration> findByUserIdOrderByCreatedAtDesc(String userId) {
                 return toRunningHubs(repository.findByProviderAndUserIdOrderByCreatedAtDesc(RUNNINGHUB, userId));
         }

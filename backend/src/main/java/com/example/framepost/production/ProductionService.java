@@ -75,10 +75,21 @@ public class ProductionService {
     }
 
     public ProductionResponse create(User user, String pageId, ProductionRequest request) {
+        return create(user, pageId, request, null);
+    }
+
+    /** With a caller-supplied id, repeating the call returns the production already created. */
+    public ProductionResponse create(User user, String pageId, ProductionRequest request, String id) {
         validateScope(user, pageId);
+        if (id != null) {
+            var existing = productions.findByIdAndUserId(id, user.id());
+            if (existing.isPresent()) {
+                return toResponse(existing.get(), null);
+            }
+        }
         Instant now = Instant.now();
         Production saved = productions.save(new Production(
-                null,
+                id,
                 user.id(),
                 pageId,
                 requiredText(request.name(), "Name", MAX_NAME_LENGTH),
@@ -127,62 +138,27 @@ public class ProductionService {
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Generation not found"));
         
-        if (production.generationIds().contains(generationId)) {
+        if (production.generationIds().contains(generationId)
+                || productions.appendGeneration(production.id(), generationId, Instant.now()) == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Generation is already in this production");
         }
-        
-        List<String> updated = new java.util.ArrayList<>(production.generationIds());
-        updated.add(generationId);
-        
-        productions.save(new Production(
-                production.id(),
-                production.userId(),
-                production.pageId(),
-                production.name(),
-                production.description(),
-                updated,
-                production.createdAt(),
-                Instant.now()));
-        
+
         return new ProductionItemResponse(generationId, generation);
     }
 
     public void removeItem(User user, String pageId, String id, String generationId) {
         Production production = load(user, pageId, id);
         generationId = requiredText(generationId, "Generation", MAX_ID_LENGTH);
-        
-        List<String> updated = new java.util.ArrayList<>(production.generationIds());
-        if (!updated.remove(generationId)) {
+
+        if (productions.dropGeneration(production.id(), generationId, Instant.now()) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Generation not in this production");
         }
-        
-        productions.save(new Production(
-                production.id(),
-                production.userId(),
-                production.pageId(),
-                production.name(),
-                production.description(),
-                updated,
-                production.createdAt(),
-                Instant.now()));
     }
 
     /** Removes generationId from all productions. Called when a generation is deleted. */
     public void removeGenerationFromAll(String generationId) {
-        List<Production> affected = productions.findByGenerationIdsContains(generationId);
-        affected.forEach(production -> {
-            List<String> updated = new java.util.ArrayList<>(production.generationIds());
-            updated.remove(generationId);
-            productions.save(new Production(
-                    production.id(),
-                    production.userId(),
-                    production.pageId(),
-                    production.name(),
-                    production.description(),
-                    updated,
-                    production.createdAt(),
-                    Instant.now()));
-        });
+        productions.findByGenerationIdsContains(generationId)
+                .forEach(production -> productions.dropGeneration(production.id(), generationId, Instant.now()));
     }
 
     public Production load(User user, String pageId, String id) {

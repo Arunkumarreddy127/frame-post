@@ -71,6 +71,91 @@ export type ChatConversation = ChatConversationSummary & {
   messages: ChatMessage[];
 };
 
+export type AgentRunStatus =
+  | "QUEUED"
+  | "RUNNING"
+  | "WAITING_APPROVAL"
+  | "WAITING_INPUT"
+  | "WAITING_GENERATION"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type AgentMode = "ASK" | "BUDGET";
+
+export type AgentActionStatus =
+  | "PENDING"
+  | "EXECUTING"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "EXPIRED";
+
+export type AgentAction = {
+  id: string;
+  toolName: string;
+  status: AgentActionStatus;
+  approved: boolean;
+  workflowKey: string | null;
+  params: Record<string, unknown>;
+  estimatedCredits: number | null;
+  actualCredits: number | null;
+  productionId: string | null;
+  generationId: string;
+  error: string | null;
+  expiresAt: string;
+  generation: {
+    outputs: Array<{
+      key: string;
+      name: string;
+      url: string;
+      contentType: string;
+      mediaType: string;
+    }>;
+  } | null;
+};
+
+export type AgentFollowUp = { id: string; content: string; createdAt: string };
+
+export type AgentBudgetStep = {
+  description: string;
+  tool: string;
+  workflowKey: string | null;
+  estimatedCredits: number | null;
+};
+
+export type AgentRun = {
+  id: string;
+  conversationId: string;
+  status: AgentRunStatus;
+  mode: AgentMode;
+  model: string;
+  productionId: string | null;
+  userMessageId: string | null;
+  replyMessageId: string | null;
+  replyText: string;
+  plan: Array<{ text: string; status: string }>;
+  activity: string[];
+  question: { callId: string; text: string; choices: string[] | null } | null;
+  budgetRequest: {
+    callId: string;
+    steps: AgentBudgetStep[];
+    totalCredits: number | null;
+  } | null;
+  budget: { maxCredits: number; committed: number } | null;
+  proposals: Array<Record<string, string>>;
+  steering: AgentFollowUp[];
+  queued: AgentFollowUp[];
+  limitReached: string | null;
+  error: string | null;
+  lastEventSequence: number;
+  createdAt: string;
+  finishedAt: string | null;
+  actions: AgentAction[];
+  balanceCredits: number;
+};
+
 export type InstructionFile = {
   id: string;
   pageId: string | null;

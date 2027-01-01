@@ -6,7 +6,6 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.HttpStatus;
@@ -159,7 +158,7 @@ class ProductionServiceTest {
     }
 
     @Test
-    void addItem_persistsUpdatedGenerationIds() {
+    void addItem_appendsAtomically() {
         Production existing = new Production(
                 "id1", "user1", null, "Test", null, List.of("gen1"), Instant.now(), Instant.now());
         GenerationResponse generation = new GenerationResponse(
@@ -168,29 +167,25 @@ class ProductionServiceTest {
                 .thenReturn(Optional.of(existing));
         when(generationService.getMany(testUser, null, List.of("gen2")))
                 .thenReturn(List.of(generation));
-        when(productionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productionRepository.appendGeneration(eq("id1"), eq("gen2"), any())).thenReturn(1L, 0L);
 
-        ProductionService.ProductionItemResponse response =
-                service.addItem(testUser, null, "id1", "gen2");
-
-        ArgumentCaptor<Production> saved = ArgumentCaptor.forClass(Production.class);
-        verify(productionRepository).save(saved.capture());
-        assertEquals(List.of("gen1", "gen2"), saved.getValue().generationIds());
-        assertEquals("gen2", response.generationId());
+        assertEquals("gen2", service.addItem(testUser, null, "id1", "gen2").generationId());
+        // A concurrent duplicate loses the conditional update instead of overwriting the list.
+        assertThrows(ResponseStatusException.class, () -> service.addItem(testUser, null, "id1", "gen2"));
+        verify(productionRepository, never()).save(any());
     }
 
     @Test
-    void removeItem_persistsUpdatedGenerationIds() {
+    void removeItem_dropsAtomically() {
         Production existing = new Production(
                 "id1", "user1", null, "Test", null, List.of("gen1", "gen2"), Instant.now(), Instant.now());
         when(productionRepository.findByIdAndUserId("id1", "user1"))
                 .thenReturn(Optional.of(existing));
+        when(productionRepository.dropGeneration(eq("id1"), eq("gen2"), any())).thenReturn(1L);
 
         service.removeItem(testUser, null, "id1", "gen2");
 
-        ArgumentCaptor<Production> saved = ArgumentCaptor.forClass(Production.class);
-        verify(productionRepository).save(saved.capture());
-        assertEquals(List.of("gen1"), saved.getValue().generationIds());
+        verify(productionRepository).dropGeneration(eq("id1"), eq("gen2"), any());
     }
 
     @Test
@@ -204,7 +199,19 @@ class ProductionServiceTest {
 
         service.removeGenerationFromAll("gen1");
 
-        verify(productionRepository, times(2)).save(any());
+        verify(productionRepository).dropGeneration(eq("id1"), eq("gen1"), any());
+        verify(productionRepository).dropGeneration(eq("id2"), eq("gen1"), any());
+    }
+
+    @Test
+    void create_withSuppliedIdDoesNotOverwriteAnExistingProduction() {
+        Production existing = new Production(
+                "fixed", "user1", null, "Kept", null, List.of("gen1"), Instant.now(), Instant.now());
+        when(productionRepository.findByIdAndUserId("fixed", "user1")).thenReturn(Optional.of(existing));
+
+        ProductionResponse response = service.create(testUser, null, new ProductionRequest("New", null), "fixed");
+
+        assertEquals("Kept", response.name());
+        verify(productionRepository, never()).save(any());
     }
 }
-

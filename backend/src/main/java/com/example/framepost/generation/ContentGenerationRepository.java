@@ -18,5 +18,7 @@ public interface ContentGenerationRepository extends MongoRepository<ContentGene
     Optional<ContentGeneration> findByProviderAndIdAndUserIdAndPageIdAndWorkflowKey(
             Provider provider, String id, String userId, String pageId, String workflowKey);
     Optional<ContentGeneration> findByProviderAndProviderMetadataRunningHubTaskId(Provider provider, String taskId);
+    List<ContentGeneration> findByProviderAndStatusAndCreatedAtBefore(
+            Provider provider, ContentGeneration.Status status, java.time.Instant createdBefore);
     void deleteByProviderAndId(Provider provider, String id);
 }

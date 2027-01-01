@@ -7,7 +7,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUp,
@@ -35,7 +35,19 @@ import {
   updateConversationInstructions,
   updateConversationTitle,
 } from "../chatApi";
+import {
+  cancelRun,
+  isActiveRun,
+  needsAttention,
+  sendRunMessage,
+  startRun,
+  type AgentSendMode,
+  type StartRunRequest,
+} from "../agentApi";
 import { API_BASE_URL } from "../api";
+import { AgentRunCard } from "./agent/AgentRunCard";
+import { InstructionProposalCard } from "./agent/InstructionProposalCard";
+import { useAgentAvailability, useAgentRuns } from "./agent/useAgentRuns";
 import { ChatInstructionPicker } from "./ChatInstructionPicker";
 import { ChatMarkdown, ChatMessageCopyButton } from "./ChatMarkdown";
 import { useConfirm } from "./ConfirmDialog";
@@ -45,6 +57,7 @@ import {
   updateInstructionFile,
 } from "../instructionApi";
 import type {
+  AgentRun,
   ChatConversation,
   ChatConversationSummary,
   ChatMessage,
@@ -59,7 +72,13 @@ import type {
 type ChatPanelProps = {
   pageId?: string;
   onNoHistory?: () => void;
+  /** Reports whether an agent task is waiting for the user. */
+  onAttentionChange?: (waiting: boolean) => void;
 };
+
+const AGENT_MODE_KEY = "framepost.chat.agentMode";
+
+type ChatMode = "chat" | "ASK" | "BUDGET";
 
 const SUGGESTED_PROMPTS = [
   "Help me write a detailed prompt for a product photo",
@@ -96,7 +115,11 @@ const CHAT_ATTACHMENT_TYPES = [
 const MAX_CHAT_ATTACHMENTS = 4;
 const MAX_CHAT_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
-export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
+export function ChatPanel({
+  pageId,
+  onNoHistory,
+  onAttentionChange,
+}: ChatPanelProps) {
   const activePageId = pageId;
   const [view, setView] = useState<ChatView>("list");
   const [showAllOlder, setShowAllOlder] = useState(false);
@@ -136,6 +159,42 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
   const transcript = useRef<HTMLDivElement>(null);
   const streamController = useRef<AbortController | null>(null);
   const requestedConversationId = searchParams.get("conversation");
+  const { pathname } = useLocation();
+  const openConversationId = useRef<string | undefined>(undefined);
+  openConversationId.current = conversation?.id;
+
+  const [chatMode, setChatMode] = useState<ChatMode>(() => {
+    const stored = window.localStorage.getItem(AGENT_MODE_KEY);
+    return stored === "ASK" || stored === "BUDGET" ? stored : "chat";
+  });
+  const agent = useAgentAvailability();
+  const {
+    runs,
+    activeRun,
+    currentStep,
+    loadError: runsError,
+    upsert: upsertRun,
+    reload: reloadRuns,
+  } = useAgentRuns(conversation?.id, activePageId, (conversationId) => {
+    void refreshOpenConversation(conversationId);
+  });
+  const useAgent = agent.enabled && chatMode !== "chat";
+  // While a task runs, the composer stays open so the user can steer it.
+  const steering = Boolean(activeRun);
+  const waitingConversationIds = new Set(
+    agent.activeRuns
+      .filter(needsAttention)
+      .map((run) => run.conversationId)
+      .filter((id) => id !== conversation?.id),
+  );
+  if (activeRun && needsAttention(activeRun)) {
+    waitingConversationIds.add(activeRun.conversationId);
+  }
+  const attention = waitingConversationIds.size > 0;
+
+  useEffect(() => {
+    onAttentionChange?.(attention);
+  }, [attention]);
 
   const isPageChat = Boolean(activePageId);
   const attachmentCount = attachmentFiles.length + libraryImages.length;
@@ -297,11 +356,106 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
       }
       setProposals((current) => current.filter((item) => item !== proposal));
       notifyInstructionFilesChanged();
+      return true;
     } catch (requestError) {
       setError(
         messageFrom(requestError, "Unable to apply the instruction proposal"),
       );
+      return false;
     }
+  }
+
+  /** Picks up messages saved by a background task without disturbing the composer. */
+  async function refreshOpenConversation(conversationId: string) {
+    try {
+      const [loaded] = await Promise.all([
+        getConversation(conversationId, activePageId),
+        refreshConversations(),
+      ]);
+      if (openConversationId.current !== conversationId) return;
+      setConversation(loaded);
+      setTokenUsage(loaded.tokenUsage);
+    } catch (requestError) {
+      setError(messageFrom(requestError, "Unable to refresh conversation"));
+    }
+  }
+
+  function changeChatMode(mode: ChatMode) {
+    setChatMode(mode);
+    window.localStorage.setItem(AGENT_MODE_KEY, mode);
+  }
+
+  function currentProductionId() {
+    if (!activePageId) return undefined;
+    const match = pathname.match(/^\/pages\/[^/]+\/productions\/([^/]+)/);
+    return match && match[1] !== "new" ? match[1] : undefined;
+  }
+
+  /** Starts a background task and reports whether the server accepted it. */
+  async function startAgentTask(
+    target: ChatConversation,
+    request: Omit<StartRunRequest, "model" | "productionId" | "mode"> & {
+      mode?: StartRunRequest["mode"];
+    },
+  ) {
+    try {
+      const run = await startRun(
+        target.id,
+        {
+          ...request,
+          model,
+          mode: request.mode ?? (chatMode === "BUDGET" ? "BUDGET" : "ASK"),
+          productionId: currentProductionId(),
+        },
+        activePageId,
+      );
+      openConversationId.current = target.id;
+      upsertRun(run);
+      await Promise.all([
+        refreshOpenConversation(target.id),
+        reloadRuns(target.id),
+      ]);
+      return true;
+    } catch (requestError) {
+      setError(messageFrom(requestError, "Unable to start the agent task"));
+      return false;
+    }
+  }
+
+  async function sendFollowUp(mode: AgentSendMode) {
+    const content = draft.trim();
+    if (!activeRun || !content || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      upsertRun(await sendRunMessage(activeRun.id, content, mode));
+      setDraft("");
+      if (mode === "STOP_AND_SEND") {
+        await refreshOpenConversation(activeRun.conversationId);
+        await reloadRuns(activeRun.conversationId);
+      }
+    } catch (requestError) {
+      setError(messageFrom(requestError, "Unable to send message"));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function stopTask() {
+    if (!activeRun) return;
+    try {
+      upsertRun(await cancelRun(activeRun.id));
+    } catch (requestError) {
+      setError(messageFrom(requestError, "Unable to stop the agent task"));
+    }
+  }
+
+  async function continueTask(mode: StartRunRequest["mode"]) {
+    if (!conversation || sending) return;
+    setSending(true);
+    setError("");
+    await startAgentTask(conversation, { content: "Continue", mode });
+    setSending(false);
   }
 
   async function loadConversation(
@@ -502,6 +656,10 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (steering) {
+      await sendFollowUp("STEER");
+      return;
+    }
     const content = draft.trim();
     const messageToEdit = editingMessageId
       ? conversation?.messages.find((message) => message.id === editingMessageId)
@@ -545,6 +703,25 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
       }
 
       if (controller.signal.aborted) return;
+
+      if (useAgent) {
+        const started = await startAgentTask(selectedConversation, {
+          content,
+          editMessageId: messageToEdit?.id,
+          attachments: messageToEdit ? [] : attachmentFiles,
+          attachmentKeys: messageToEdit
+            ? []
+            : libraryImages.map((item) => item.key),
+        });
+        if (!started) {
+          setDraft(content);
+          setEditingMessageId(messageToEdit?.id ?? null);
+        } else if (!messageToEdit) {
+          setAttachmentFiles([]);
+          setLibraryImages([]);
+        }
+        return;
+      }
 
       if (messageToEdit) {
         const messageIndex =
@@ -692,11 +869,22 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
   }
 
   async function retryFailedReply(message: ChatMessage) {
-    if (!conversation || sending) return;
+    if (!conversation || sending || activeRun) return;
     const failedIndex = conversation.messages.findIndex(
       (entry) => entry.id === message.id,
     );
     if (failedIndex < 0) return;
+
+    if (useAgent) {
+      setSending(true);
+      setError("");
+      await startAgentTask(conversation, {
+        content: "",
+        retryMessageId: message.id,
+      });
+      setSending(false);
+      return;
+    }
 
     setSending(true);
     setError("");
@@ -750,7 +938,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
 
   const composer = (
     <form
-      className={`chat-composer${attachmentCount > 0 || selectedInstructionFiles.length > 0 ? " has-attachments" : ""}${editingMessageId ? " is-editing" : ""}`}
+      className={`chat-composer${attachmentCount > 0 || selectedInstructionFiles.length > 0 ? " has-attachments" : ""}${editingMessageId || activeRun ? " is-editing" : ""}`}
       onSubmit={submit}
       aria-busy={sending}
     >
@@ -828,6 +1016,34 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
           )}
         </div>
       )}
+      {activeRun && (
+        <div className="chat-agent-banner">
+          <span>Task running. Send adds to the next step.</span>
+          <button
+            type="button"
+            className="secondary-button small-button"
+            disabled={sending || !draft.trim()}
+            onClick={() => void sendFollowUp("QUEUE")}
+          >
+            Queue
+          </button>
+          <button
+            type="button"
+            className="secondary-button small-button"
+            disabled={sending || !draft.trim()}
+            onClick={() => void sendFollowUp("STOP_AND_SEND")}
+          >
+            Stop and send
+          </button>
+          <button
+            type="button"
+            className="secondary-button small-button danger-button"
+            onClick={() => void stopTask()}
+          >
+            Stop task
+          </button>
+        </div>
+      )}
       <label className="sr-only" htmlFor="chat-message">
         Message
       </label>
@@ -842,7 +1058,9 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
         maxLength={8000}
         disabled={sending}
       />
-      <div className="chat-composer-toolbar">
+      <div
+        className={`chat-composer-toolbar${agent.enabled ? " has-mode" : ""}`}
+      >
         <div className="chat-attachment-actions">
           <input
             ref={fileInput}
@@ -860,6 +1078,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
             title="Attach images or PDFs"
             disabled={
               sending ||
+              steering ||
               Boolean(editingMessageId) ||
               attachmentCount >= MAX_CHAT_ATTACHMENTS
             }
@@ -874,6 +1093,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
             title="Browse Library"
             disabled={
               sending ||
+              steering ||
               Boolean(editingMessageId) ||
               attachmentCount >= MAX_CHAT_ATTACHMENTS
             }
@@ -901,7 +1121,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
             <select
               value={model}
               title="Fast models reply quickly; most capable models handle harder tasks"
-              disabled={sending || chatModels.length === 0}
+              disabled={sending || steering || chatModels.length === 0}
               onChange={(event) => setModel(event.target.value)}
             >
               {chatModels.map((chatModel) => (
@@ -918,7 +1138,32 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
             />
           </span>
         </label>
-        {sending ? (
+        {agent.enabled && (
+          <label className="chat-model-control">
+            <span className="sr-only">Mode</span>
+            <span className="chat-model-select">
+              <select
+                value={chatMode}
+                title="Agent modes run in the background and can create media"
+                disabled={sending || steering}
+                onChange={(event) =>
+                  changeChatMode(event.target.value as ChatMode)
+                }
+              >
+                <option value="chat">Chat</option>
+                <option value="ASK">Agent: ask each time</option>
+                <option value="BUDGET">Agent: plan with budget</option>
+              </select>
+              <ChevronDown
+                className="chat-model-chevron"
+                size={14}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </span>
+          </label>
+        )}
+        {sending && !useAgent && !steering ? (
           <button
             className="chat-stop-button"
             type="button"
@@ -935,6 +1180,8 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
             type="submit"
             aria-label="Send message"
             disabled={
+              sending ||
+              (steering && !draft.trim()) ||
               !draft.trim() &&
               attachmentCount === 0 &&
               !messageBeingEdited?.attachments.length
@@ -946,6 +1193,24 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
       </div>
     </form>
   );
+
+  function renderRun(run: AgentRun) {
+    const canContinue =
+      agent.enabled && !activeRun && run.id === runs[runs.length - 1]?.id;
+    return (
+      <AgentRunCard
+        key={run.id}
+        run={run}
+        pageId={activePageId}
+        currentStep={run.id === activeRun?.id ? currentStep : null}
+        onRun={upsertRun}
+        onContinue={
+          canContinue ? () => void continueTask(run.mode) : undefined
+        }
+        onApplyProposal={applyProposal}
+      />
+    );
+  }
 
   const OLDER_LIMIT = 8;
   const olderConversations = conversations.filter(
@@ -1005,6 +1270,9 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
                     onClick={() => void selectConversation(item)}
                   >
                     <span>{item.title}</span>
+                    {waitingConversationIds.has(item.id) && (
+                      <span className="attention-badge">Needs you</span>
+                    )}
                     {showAllChats && (
                       <span
                         className={`chat-history-scope ${scopeColorClass(item.pageId)}`}
@@ -1077,7 +1345,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
                 <button
                   className="secondary-button small-button danger-button"
                   type="button"
-                  disabled={sending}
+                  disabled={sending || steering}
                   onClick={() => void removeConversation()}
                 >
                   Delete
@@ -1110,11 +1378,11 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
             ) : (
               <>
                 {conversation?.messages.map((message) => (
+                  <Fragment key={message.id}>
                   <article
                     className={`chat-message ${message.role} ${
                       message.status === "failed" ? "failed" : ""
                     }`}
-                    key={message.id}
                   >
                     <div className="chat-message-header">
                       <span className="chat-message-role">{message.role}</span>
@@ -1132,7 +1400,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
                                 ? "Remove pending attachments before editing"
                                 : "Edit and resend"
                             }
-                            disabled={sending || attachmentCount > 0}
+                            disabled={sending || steering || attachmentCount > 0}
                             onClick={() => beginMessageEdit(message)}
                           >
                             <Pencil size={14} aria-hidden="true" />
@@ -1178,7 +1446,7 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
                           <button
                             className="chat-retry-button"
                             type="button"
-                            disabled={sending}
+                            disabled={sending || steering}
                             onClick={() => void retryFailedReply(message)}
                           >
                             <RotateCcw size={13} aria-hidden="true" />
@@ -1188,64 +1456,36 @@ export function ChatPanel({ pageId, onNoHistory }: ChatPanelProps) {
                       </div>
                     )}
                   </article>
+                  {runs
+                    .filter(
+                      (run) =>
+                        run.userMessageId === message.id && !isActiveRun(run),
+                    )
+                    .map(renderRun)}
+                  </Fragment>
                 ))}
-                {proposals.map((proposal) => {
-                  const key =
-                    "fileId" in proposal
-                      ? `${proposal.fileId}-${proposal.proposedContent}`
-                      : `create-${proposal.name}`;
-                  const isUpdate = "fileId" in proposal;
-                  const title = isUpdate
-                    ? `Proposed update: ${proposal.fileName}`
-                    : `Proposed new file: ${proposal.name}`;
-
-                  return (
-                    <article
-                      className="chat-message assistant instruction-proposal"
-                      key={key}
-                    >
-                      <span className="chat-message-role">{title}</span>
-                      {isUpdate && (
-                        <div className="instruction-proposal-diff">
-                          <div>
-                            <strong>Current</strong>
-                            <pre>{proposal.currentContent}</pre>
-                          </div>
-                          <div>
-                            <strong>Proposed</strong>
-                            <pre>{proposal.proposedContent}</pre>
-                          </div>
-                        </div>
-                      )}
-                      {!isUpdate && (
-                        <div className="instruction-proposal-content">
-                          <strong>Content</strong>
-                          <pre>{proposal.content}</pre>
-                        </div>
-                      )}
-                      <div className="instruction-editor-actions">
-                        <button
-                          className="secondary-button small-button"
-                          type="button"
-                          onClick={() => void applyProposal(proposal)}
-                        >
-                          Apply
-                        </button>
-                        <button
-                          className="secondary-button small-button"
-                          type="button"
-                          onClick={() =>
-                            setProposals((current) =>
-                              current.filter((item) => item !== proposal),
-                            )
-                          }
-                        >
-                          Dismiss
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
+                {activeRun && renderRun(activeRun)}
+                {runsError && (
+                  <p className="error" role="alert">
+                    {runsError}
+                  </p>
+                )}
+                {proposals.map((proposal) => (
+                  <InstructionProposalCard
+                    key={
+                      "fileId" in proposal
+                        ? `${proposal.fileId}-${proposal.proposedContent}`
+                        : `create-${proposal.name}`
+                    }
+                    proposal={proposal}
+                    onApply={applyProposal}
+                    onDismiss={() =>
+                      setProposals((current) =>
+                        current.filter((item) => item !== proposal),
+                      )
+                    }
+                  />
+                ))}
                 {showThinking && thinkingText && (
                   <article className="chat-message assistant thinking">
                     <span className="chat-message-role">thinking</span>

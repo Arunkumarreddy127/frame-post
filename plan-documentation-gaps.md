@@ -8,7 +8,7 @@ Audience: new developers and AI agents. Pages are ordered by learning priority.
 This file is the single place to track documentation work. Update it in the same change as the Confluence edit.
 Status: `[ ]` not started, `[~]` in progress, `[x]` done, `[!]` blocked (add a note).
 
-**Progress: 5 / 35 done** (update the count when you tick a box)
+**Progress: 8 / 40 done** (update the count when you tick a box)
 
 ### Done so far
 
@@ -20,6 +20,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done, `[!]` blocked (add a n
 - [x] S.5 Admin Frontend hub filled (supersedes 3.2)
 - [~] S.6 Start Here (`295220`) admin reading path added to draft; Frontend Overview (`65656`) has no links to correct; draft awaits publication
 - [x] S.7 Fix `admin-frontend/README.md` (`VITE_API_BASE_URL` documented as `http://localhost:8080`, code default is empty) - code change, needs approval
+- [x] S.8 Update Framepost Agent architecture, API, data model, frontend and security documentation; record user-started background-run scope in the Documentation Index
 
 ### Phase 0 - Accuracy audit
 
@@ -82,6 +83,7 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done, `[!]` blocked (add a n
 | 2026-12-10 | Index lists full hierarchy; `AGENTS.md` added; plan converted to tracker                              | `589972`, `AGENTS.md`, this file                                                              |
 | 2026-12-10 | Admin docs added across sections 04, 05, 06, 09, 10; Admin Frontend hub rewritten; Index now 57 pages | `3211265`, `3047426`, `2490397`, `3080197`, `3244033`, `295275`, `589946`, `557081`, `589972` |
 | 2026-12-10 | Added admin contributor reading path to the Start Here draft; Frontend Overview has no stale links | `295220`, `65656` |
+| 2027-01-01 | Updated Framepost Agent architecture, API, data model, frontend and security docs; documented user-started background-run scope and rollout status | `720921`, `688141`, `917505`, `229383`, `557081`, `1114113`, `589972` |
 
 ## Rules for every item
 
@@ -132,7 +134,7 @@ Several generated pages describe infrastructure that may not exist in this repo.
 | --- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | 0.1 | Environment Variables Reference (`950273`)                         | Cache, Email, Analytics & Monitoring, Database Performance variables                | `.env.example`, `backend/.../config/*Properties.java`, `application*.yml` |
 | 0.2 | Deployment & Infrastructure Guide (`786445`)                       | Kubernetes, HPA, Ingress, Prometheus, ELK, GitHub Actions pipeline, Dockerfiles     | `compose.yaml`, `.github/`, repo for Dockerfiles                          |
-| 0.3 | Tool Registration & Integration Guide (`295301`)                   | "Built-in tools" (database query, file ops, web search, API call, image generation) | `chat/agent/ToolRegistry.java`, `InstructionToolHandler.java`             |
+| 0.3 | Tool Registration & Integration Guide (`295301`)                   | "Built-in tools" (database query, file ops, web search, API call, image generation) | `agent/AgentToolRegistry.java`, `AgentTool.java`, `PaidTool.java`, tool implementations |
 | 0.4 | MongoDB Database Schemas (`917505`) vs Data Model (`295246`)       | Collection list, field names, TTL policies                                          | `@Document` classes, `*Indexes.java`                                      |
 | 0.5 | Performance & Scaling Guide (`1081345`)                            | Numeric limits and caching claims                                                   | Properties classes, services                                              |
 | 0.6 | Testing & Debugging Guide (`1146881`), Troubleshooting (`1179649`) | Duplicate "Troubleshooting Common Issues" sections; test commands                   | `backend/src/test`, `frontend` test scripts; keep one copy and link       |

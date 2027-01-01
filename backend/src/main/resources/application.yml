@@ -6,6 +6,10 @@ server:
 spring:
   application:
     name: framepost-backend
+  task:
+    scheduling:
+      pool:
+        size: 4
   servlet:
     multipart:
       max-file-size: 60MB
@@ -103,3 +107,15 @@ framepost:
     reservation-timeout-minutes: ${CREDIT_RESERVATION_TIMEOUT_MINUTES:120}
     renewal-grace-days: ${SUBSCRIPTION_RENEWAL_GRACE_DAYS:7}
     default-markup-percent: ${FRAMEPOST_DEFAULT_MARKUP_PERCENT:40}
+  agent:
+    enabled: ${FRAMEPOST_AGENT_ENABLED:false}
+    # Usernames or user ids, comma separated. Empty allows everyone who is not excluded.
+    allowed-users: ${FRAMEPOST_AGENT_ALLOWED_USERS:}
+    excluded-users: ${FRAMEPOST_AGENT_EXCLUDED_USERS:}
+    limits:
+      model-steps: ${FRAMEPOST_AGENT_MAX_MODEL_STEPS:30}
+      active-minutes: ${FRAMEPOST_AGENT_MAX_ACTIVE_MINUTES:10}
+      tokens: ${FRAMEPOST_AGENT_MAX_TOKENS:}
+      paid-calls: ${FRAMEPOST_AGENT_MAX_PAID_CALLS:10}
+      retries: ${FRAMEPOST_AGENT_MAX_RETRIES:2}
+      active-runs-per-user: ${FRAMEPOST_AGENT_MAX_ACTIVE_RUNS_PER_USER:2}

@@ -149,6 +149,47 @@ public class OpenAiClient {
         }
     }
 
+    /** One model response: its raw output items (for replay), tool calls, text and priced usage. */
+    public record ModelTurn(List<String> outputItems, List<ToolCall> toolCalls, String text, ChatUsage usage) {
+    }
+
+    /**
+     * Runs a single model step over a caller-owned transcript. Nothing is stored at OpenAI, so reasoning
+     * items are returned encrypted and must be replayed with the rest of the output.
+     */
+    public ModelTurn completeTurn(String model, ArrayNode input, ArrayNode tools, Consumer<String> onDelta) {
+        requireConfigured();
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("model", model);
+        payload.put("stream", true);
+        payload.put("store", false);
+        payload.putArray("include").add("reasoning.encrypted_content");
+        payload.set("input", input);
+        if (tools != null && !tools.isEmpty()) {
+            payload.set("tools", tools);
+        }
+        StringBuilder text = new StringBuilder();
+        try {
+            StreamResult result = send(objectMapper.writeValueAsString(payload), delta -> {
+                text.append(delta);
+                onDelta.accept(delta);
+            });
+            return new ModelTurn(result.outputItems(), result.toolCalls(), text.toString(),
+                    OpenAiCostCalculator.priceUsage(model, result.usage(), properties.pricing()));
+        } catch (IOException exception) {
+            throw new OpenAiRequestException("Unable to reach OpenAI", exception, true);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new OpenAiRequestException("OpenAI request was interrupted", exception);
+        }
+    }
+
+    private void requireConfigured() {
+        if (properties.apiKey() == null || properties.apiKey().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "OpenAI is not configured");
+        }
+    }
+
     private static long elapsedMillis(long startNanos) {
         return (System.nanoTime() - startNanos) / 1_000_000;
     }
@@ -169,34 +210,7 @@ public class OpenAiClient {
             input.addObject()
                     .put("role", "developer")
                     .put("content", developerInstructions);
-            for (ChatMessage message : messages) {
-                ObjectNode item = input.addObject();
-                item.put("role", message.role() == ChatRole.USER ? "user" : "assistant");
-                if (message.attachments().isEmpty()) {
-                    item.put("content", message.content());
-                } else {
-                    ArrayNode content = item.putArray("content");
-                    if (!message.content().isBlank()) {
-                        content.addObject().put("type", "input_text").put("text", message.content());
-                    }
-                    for (ChatAttachment attachment : message.attachments()) {
-                        if (storage == null) {
-                            throw new OpenAiRequestException("Chat attachments are not available");
-                        }
-                            if ("application/pdf".equals(attachment.contentType())) {
-                                content.addObject()
-                                        .put("type", "input_text")
-                                        .put("text", "PDF attachment \"" + attachment.name() + "\":\n\n"
-                                                + extractPdfText(attachment, storage.read(attachment.storageKey())));
-                            } else {
-                                String encoded = Base64.getEncoder()
-                                        .encodeToString(storage.read(attachment.storageKey()));
-                                content.addObject().put("type", "input_image").put("image_url",
-                                        "data:" + attachment.contentType() + ";base64," + encoded);
-                        }
-                    }
-                }
-            }
+            messages.forEach(message -> input.add(inputItem(message)));
         } else {
             payload.put("previous_response_id", previousResponseId);
             for (ToolOutput output : toolOutputs) {
@@ -255,6 +269,36 @@ public class OpenAiClient {
         }
     }
 
+    /** A stored chat message as a model input item, including its image and PDF attachments. */
+    public ObjectNode inputItem(ChatMessage message) {
+        ObjectNode item = objectMapper.createObjectNode();
+        item.put("role", message.role() == ChatRole.USER ? "user" : "assistant");
+        if (message.attachments().isEmpty()) {
+            item.put("content", message.content());
+            return item;
+        }
+        ArrayNode content = item.putArray("content");
+        if (!message.content().isBlank()) {
+            content.addObject().put("type", "input_text").put("text", message.content());
+        }
+        for (ChatAttachment attachment : message.attachments()) {
+            if (storage == null) {
+                throw new OpenAiRequestException("Chat attachments are not available");
+            }
+            if ("application/pdf".equals(attachment.contentType())) {
+                content.addObject()
+                        .put("type", "input_text")
+                        .put("text", "PDF attachment \"" + attachment.name() + "\":\n\n"
+                                + extractPdfText(attachment, storage.read(attachment.storageKey())));
+            } else {
+                String encoded = Base64.getEncoder().encodeToString(storage.read(attachment.storageKey()));
+                content.addObject().put("type", "input_image").put("image_url",
+                        "data:" + attachment.contentType() + ";base64," + encoded);
+            }
+        }
+        return item;
+    }
+
     private String extractPdfText(ChatAttachment attachment, byte[] bytes) {
         try (PDDocument document = Loader.loadPDF(bytes)) {
             String text = new PDFTextStripper().getText(document).strip();
@@ -277,21 +321,25 @@ public class OpenAiClient {
             List<ToolOutput> toolOutputs,
             Consumer<String> onDelta
     ) throws IOException, InterruptedException {
+        return send(requestBody(model, developerInstructions, messages, offerInstructionTool, previousResponseId,
+                toolOutputs), onDelta);
+    }
+
+    private StreamResult send(String body, Consumer<String> onDelta) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(responsesUri)
                 .timeout(Duration.ofSeconds(properties.requestTimeoutSeconds()))
                 .header("Authorization", "Bearer " + properties.apiKey())
                 .header("Content-Type", "application/json")
                 .header("Accept", "text/event-stream")
-                .POST(HttpRequest.BodyPublishers.ofString(
-                        requestBody(model, developerInstructions, messages, offerInstructionTool, previousResponseId, toolOutputs)
-                ))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         HttpResponse<Stream<String>> response = httpClient.send(request, HttpResponse.BodyHandlers.ofLines());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             log.warn("OpenAI chat request returned an error: status={}", response.statusCode());
             try (Stream<String> lines = response.body()) {
-                String body = lines.reduce("", (current, line) -> current + line);
-                throw new OpenAiRequestException(providerError(body));
+                String error = lines.reduce("", (current, line) -> current + line);
+                throw new OpenAiRequestException(providerError(error), null,
+                        response.statusCode() == 429 || response.statusCode() >= 500);
             }
         }
         try (Stream<String> lines = response.body()) {
@@ -335,14 +383,17 @@ public class OpenAiClient {
                 onDelta.accept(event.path("delta").asText());
             } else if ("response.completed".equals(type)) {
                 result.usage = ChatUsage.from(event.path("response").path("usage"));
-            } else if ("response.output_item.done".equals(type)
-                    && "function_call".equals(event.path("item").path("type").asText())) {
+            } else if ("response.output_item.done".equals(type)) {
                 JsonNode item = event.path("item");
-                String callId = item.path("call_id").asText();
-                if (callId.isBlank()) {
-                    throw new OpenAiRequestException("OpenAI returned a tool call without a call id");
+                result.outputItems.add(item.toString());
+                if ("function_call".equals(item.path("type").asText())) {
+                    String callId = item.path("call_id").asText();
+                    if (callId.isBlank()) {
+                        throw new OpenAiRequestException("OpenAI returned a tool call without a call id");
+                    }
+                    result.toolCalls.add(
+                            new ToolCall(callId, item.path("name").asText(), item.path("arguments").asText()));
                 }
-                result.toolCalls.add(new ToolCall(callId, item.path("name").asText(), item.path("arguments").asText()));
             } else if ("error".equals(type) || "response.failed".equals(type)) {
                 throw new OpenAiRequestException(providerError(event));
             }
@@ -378,27 +429,41 @@ public class OpenAiClient {
     private record ToolOutput(String callId, String output) {
     }
 
-    private record StreamResult(String responseId, List<ToolCall> toolCalls, ChatUsage usage) {
+    private record StreamResult(String responseId, List<ToolCall> toolCalls, ChatUsage usage,
+            List<String> outputItems) {
     }
 
     private static class StreamResultBuilder {
         private String responseId;
         private final List<ToolCall> toolCalls = new ArrayList<>();
+        private final List<String> outputItems = new ArrayList<>();
         private ChatUsage usage = ChatUsage.zero();
 
         private StreamResult build() {
-            return new StreamResult(responseId, List.copyOf(toolCalls), usage);
+            return new StreamResult(responseId, List.copyOf(toolCalls), usage, List.copyOf(outputItems));
         }
     }
 
     public static class OpenAiRequestException extends RuntimeException {
 
+        private final boolean temporary;
+
         OpenAiRequestException(String message) {
-            super(message);
+            this(message, null, false);
         }
 
         OpenAiRequestException(String message, Throwable cause) {
+            this(message, cause, false);
+        }
+
+        public OpenAiRequestException(String message, Throwable cause, boolean temporary) {
             super(message, cause);
+            this.temporary = temporary;
+        }
+
+        /** True when the same request may succeed if retried. */
+        public boolean temporary() {
+            return temporary;
         }
     }
 }

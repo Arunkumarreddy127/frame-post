@@ -24,6 +24,7 @@ import type {
   ShellRouteProps,
 } from "../types";
 import { GenerationComposerPage } from "./GenerationComposerPage";
+import { PRODUCTION_UPDATED_EVENT } from "../components/agent/useAgentRuns";
 
 type ProductionDetailPageProps = ShellRouteProps & {
   pageId?: string;
@@ -89,6 +90,29 @@ export function ProductionDetailPage({
 
   useEffect(() => {
     void loadProduction();
+  }, [activePageId, productionId]);
+
+  // The agent adds items in the background. Edit fields are left as the user has them.
+  useEffect(() => {
+    if (!productionId) return;
+    let active = true;
+    const refresh = () => {
+      Promise.all([
+        getProduction(activePageId, productionId),
+        listProductionItems(activePageId, productionId),
+      ])
+        .then(([data, itemsData]) => {
+          if (!active) return;
+          setProduction(data);
+          setItems(itemsData);
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener(PRODUCTION_UPDATED_EVENT, refresh);
+    return () => {
+      active = false;
+      window.removeEventListener(PRODUCTION_UPDATED_EVENT, refresh);
+    };
   }, [activePageId, productionId]);
 
   const hasProcessingItems = items.some(
