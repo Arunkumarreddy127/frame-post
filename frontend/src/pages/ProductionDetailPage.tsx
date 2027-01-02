@@ -362,7 +362,7 @@ export function ProductionDetailPage({
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
 
       <ProductionBrief
-        key={production.id}
+        key={`brief-${production.id}`}
         pageId={activePageId}
         production={production}
         onSaved={setProduction}
@@ -378,7 +378,7 @@ export function ProductionDetailPage({
 
       {activePageId && (
         <ClipBoard
-          key={production.id}
+          key={`clips-${production.id}`}
           pageId={activePageId}
           productionId={production.id}
           onGenerated={reloadItems}
