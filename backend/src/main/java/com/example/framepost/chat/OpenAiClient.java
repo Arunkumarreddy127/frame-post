@@ -168,6 +168,26 @@ public class OpenAiClient {
         if (tools != null && !tools.isEmpty()) {
             payload.set("tools", tools);
         }
+        return turn(model, payload, onDelta);
+    }
+
+    /** Runs one request whose reply must be JSON matching the schema. Nothing is stored at OpenAI. */
+    public ModelTurn completeJson(String model, ArrayNode input, String schemaName, ObjectNode schema) {
+        requireConfigured();
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("model", model);
+        payload.put("stream", true);
+        payload.put("store", false);
+        payload.set("input", input);
+        ObjectNode format = payload.putObject("text").putObject("format");
+        format.put("type", "json_schema");
+        format.put("name", schemaName);
+        format.put("strict", true);
+        format.set("schema", schema);
+        return turn(model, payload, delta -> { });
+    }
+
+    private ModelTurn turn(String model, ObjectNode payload, Consumer<String> onDelta) {
         StringBuilder text = new StringBuilder();
         try {
             StreamResult result = send(objectMapper.writeValueAsString(payload), delta -> {

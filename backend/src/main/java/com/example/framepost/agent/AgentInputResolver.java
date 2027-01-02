@@ -1,11 +1,5 @@
 package com.example.framepost.agent;
 
-import java.io.ByteArrayInputStream;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,6 +12,7 @@ import com.example.framepost.chat.ChatMessageRepository;
 import com.example.framepost.generation.LibraryFile;
 import com.example.framepost.generation.LibraryFileResolver;
 import com.example.framepost.storage.StorageService;
+import com.example.framepost.storage.StoredUpload;
 
 /**
  * Turns an input reference from the model into a file the run's user may use: either an attachment of the
@@ -64,48 +59,5 @@ public class AgentInputResolver {
 
     private static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Input file not found");
-    }
-
-    private record StoredUpload(String filename, String contentType, byte[] bytes) implements MultipartFile {
-
-        @Override
-        public String getName() {
-            return filename;
-        }
-
-        @Override
-        public String getOriginalFilename() {
-            return filename;
-        }
-
-        @Override
-        public String getContentType() {
-            return contentType;
-        }
-
-        @Override
-        public boolean isEmpty() {
-            return bytes.length == 0;
-        }
-
-        @Override
-        public long getSize() {
-            return bytes.length;
-        }
-
-        @Override
-        public byte[] getBytes() {
-            return bytes;
-        }
-
-        @Override
-        public InputStream getInputStream() {
-            return new ByteArrayInputStream(bytes);
-        }
-
-        @Override
-        public void transferTo(File destination) throws IOException {
-            Files.write(destination.toPath(), bytes);
-        }
     }
 }

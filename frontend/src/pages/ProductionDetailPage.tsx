@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Clapperboard, Image, Paperclip } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { useConfirm } from "../components/ConfirmDialog";
+import { ClipBoard } from "../components/creative/ClipBoard";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { MediaTile } from "../components/media/MediaTile";
 import { MediaViewer } from "../components/media/MediaViewer";
@@ -143,6 +144,13 @@ export function ProductionDetailPage({
       window.clearInterval(timer);
     };
   }, [activePageId, hasProcessingItems, productionId]);
+
+  const reloadItems = useCallback(() => {
+    if (!productionId) return;
+    listProductionItems(activePageId, productionId)
+      .then(setItems)
+      .catch(() => undefined);
+  }, [activePageId, productionId]);
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault();
@@ -355,6 +363,15 @@ export function ProductionDetailPage({
       </form>
 
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
+
+      {activePageId && (
+        <ClipBoard
+          key={production.id}
+          pageId={activePageId}
+          productionId={production.id}
+          onGenerated={reloadItems}
+        />
+      )}
 
       <div className="production-outlet">
         {composerType ? (

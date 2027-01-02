@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,6 +27,7 @@ public class PageService {
     private final PageRepository pageRepository;
     private final InstructionFileRepository instructionFiles;
     private final StorageService storage;
+    private ApplicationEventPublisher events;
 
     public PageService(
             PageRepository pageRepository,
@@ -81,7 +84,8 @@ public class PageService {
                 normalizeText(request.bio(), "Bio", 2000),
                 existing.profileImageKey(),
                 existing.createdAt(),
-                Instant.now()
+                Instant.now(),
+                existing.styleBible()
         );
         return pageRepository.save(updated);
     }
@@ -132,7 +136,8 @@ public class PageService {
                 bio,
                 profileImageKey,
                 existing.createdAt(),
-                Instant.now()
+                Instant.now(),
+                existing.styleBible()
         );
         try {
             updated = pageRepository.save(updated);
@@ -153,6 +158,14 @@ public class PageService {
         instructionFiles.deleteByUserIdAndPageId(user.id(), id);
         pageRepository.delete(page);
         deleteProfileImage(page.profileImageKey());
+        if (events != null) {
+            events.publishEvent(new PageDeletedEvent(user.id(), id));
+        }
+    }
+
+    @Autowired
+    public void setEvents(ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     private String storeProfileImage(User user, MultipartFile profileImage) {

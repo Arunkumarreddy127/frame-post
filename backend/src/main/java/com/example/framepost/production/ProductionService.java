@@ -114,7 +114,8 @@ public class ProductionService {
                 optionalText(request.description(), "Description", MAX_DESCRIPTION_LENGTH),
                 existing.generationIds(),
                 existing.createdAt(),
-                Instant.now()));
+                Instant.now(),
+                existing.creative()));
         return toResponses(user, pageId, List.of(updated)).get(0);
     }
 

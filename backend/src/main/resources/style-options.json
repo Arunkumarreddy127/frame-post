@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "artStyle": [
+    { "id": "vivid-anime", "name": "Vivid anime", "prompt": "Vivid anime style, clean line art, saturated colours, crisp cel shading" },
+    { "id": "soft-anime", "name": "Soft anime", "prompt": "Soft anime style, gentle line art, pastel colours, diffuse light" },
+    { "id": "inked-manga", "name": "Inked manga", "prompt": "Inked manga style, bold black linework, screentone shading, high contrast" },
+    { "id": "hand-drawn-muted", "name": "Hand-drawn muted (manhwa)", "prompt": "Hand-drawn manhwa style, fine linework, muted earthy colours, soft painterly shading" },
+    { "id": "chibi", "name": "Chibi", "prompt": "Chibi style, small rounded bodies with large heads, simple shapes, bright colours" },
+    { "id": "3d-animated", "name": "3D animated", "prompt": "Stylised 3D animation, smooth rounded models, soft global illumination" },
+    { "id": "photoreal-cinematic", "name": "Photoreal cinematic", "prompt": "Photorealistic cinematic look, natural skin and materials, filmic lighting, shallow depth of field" },
+    { "id": "flat-editorial", "name": "Flat editorial illustration", "prompt": "Flat editorial illustration, simple geometric shapes, limited palette, subtle paper texture" }
+  ],
+  "movement": [
+    { "id": "slice-of-life", "name": "Slice of life", "prompt": "unhurried everyday movement, small natural gestures, steady camera" },
+    { "id": "emotional-drama", "name": "Emotional drama", "prompt": "slow deliberate movement, lingering close-ups, gentle push-ins on faces" },
+    { "id": "romantic", "name": "Romantic", "prompt": "soft flowing movement, slow dolly and orbit around the subjects" },
+    { "id": "comedy", "name": "Comedy", "prompt": "snappy timing, exaggerated reactions, quick push-ins on the payoff" },
+    { "id": "action-fight", "name": "Action and fight", "prompt": "fast dynamic movement, clear impact beats, tracking and whip-pan camera" },
+    { "id": "dance", "name": "Dance", "prompt": "rhythmic full-body movement on the beat, camera that keeps the whole body in frame" },
+    { "id": "atmospheric", "name": "Atmospheric", "prompt": "minimal character movement, drifting camera, moving light, weather and particles" },
+    { "id": "cinematic-fantasy", "name": "Cinematic fantasy", "prompt": "sweeping camera moves, large sense of scale, flowing cloth, hair and magical effects" }
+  ],
+  "mood": [
+    { "id": "warm", "name": "Warm", "prompt": "Warm, friendly and comforting" },
+    { "id": "funny", "name": "Funny", "prompt": "Light and funny, playful, no cruelty" },
+    { "id": "dramatic", "name": "Dramatic", "prompt": "Dramatic and tense, high emotional stakes" },
+    { "id": "calm", "name": "Calm", "prompt": "Calm, quiet and reflective" },
+    { "id": "epic", "name": "Epic", "prompt": "Epic and awe-inspiring" }
+  ],
+  "frame": [
+    { "id": "9:16", "name": "9:16 (vertical)", "prompt": "9:16" },
+    { "id": "16:9", "name": "16:9 (wide)", "prompt": "16:9" },
+    { "id": "1:1", "name": "1:1 (square)", "prompt": "1:1" }
+  ]
+}

@@ -27,7 +27,7 @@ type FilesWorkspaceContextValue = {
 
 export type WorkspacePageTab = {
   key: string;
-  label: "Home" | "Overview" | "Create" | "Library" | "Pages" | "Productions";
+  label: "Home" | "Overview" | "Create" | "Library" | "Pages" | "Productions" | "Direction";
   pageId?: string;
   to: string;
 };
@@ -149,7 +149,7 @@ function getPageTab(
     };
   }
 
-  for (const label of ["Create", "Library", "Productions"] as const) {
+  for (const label of ["Create", "Library", "Productions", "Direction"] as const) {
     const route = label.toLowerCase();
     const basePath = `${pageBase}/${route}`;
     if (pathname === basePath || pathname.startsWith(`${basePath}/`)) {

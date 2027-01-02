@@ -175,6 +175,9 @@ export function PageDetailPage({ user, onLogout }: ShellRouteProps) {
           <Link to={`/pages/${pageId}/create`} className="primary-button small-button">
             Create
           </Link>
+          <Link to={`/pages/${pageId}/direction`} className="secondary-button small-button">
+            Direction
+          </Link>
           <Link to={`/pages/${pageId}/library`} className="secondary-button small-button">
             Open Library
           </Link>

@@ -2,7 +2,15 @@ import { FormEvent, useContext, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { API_BASE_URL, buildPageForm } from "../api";
 import { AppShell } from "../components/AppShell";
+import { StyleChoiceFields } from "../components/creative/StyleChoiceFields";
 import { PageWorkspaceUpdateContext } from "../components/PageWorkspaceContext";
+import {
+  AUTO_CHOICES,
+  getStyleOptions,
+  saveDirection,
+  type StyleCatalog,
+  type StyleChoices,
+} from "../creativeApi";
 import type { Page, PageFormState, ShellRouteProps } from "../types";
 
 type PageEditorPageProps = ShellRouteProps & {
@@ -24,6 +32,14 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
   const [profileImage, setProfileImage] = useState<File | null>(null);
   const [removeProfileImage, setRemoveProfileImage] = useState(false);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<StyleCatalog | null>(null);
+  const [choices, setChoices] = useState<StyleChoices>(AUTO_CHOICES);
+
+  useEffect(() => {
+    if (mode !== "new") return;
+    // The dropdowns are optional, so the form still works if they cannot be loaded.
+    getStyleOptions().then(setCatalog).catch(() => undefined);
+  }, [mode]);
 
   useEffect(() => {
     if (!profileImage) {
@@ -92,7 +108,15 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
       }
       const page: Page = await response.json();
       updatePageIdentity?.(page);
-      navigate(`/pages/${page.id}`);
+      if (mode === "edit") {
+        navigate(`/pages/${page.id}`);
+        return;
+      }
+      if (JSON.stringify(choices) !== JSON.stringify(AUTO_CHOICES)) {
+        // The page exists now; a failure here only loses the dropdown picks, which setup offers again.
+        await saveDirection(page.id, { version: 0, choices }).catch(() => undefined);
+      }
+      navigate(`/pages/${page.id}/direction`);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -238,6 +262,12 @@ export function PageEditorPage({ mode, user, onLogout }: PageEditorPageProps) {
               </div>
             </div>
             </fieldset>
+            {mode === "new" && catalog && (
+              <fieldset className="page-form-section">
+                <legend>Creative direction (optional)</legend>
+                <StyleChoiceFields catalog={catalog} value={choices} onChange={setChoices} />
+              </fieldset>
+            )}
             {error && (
               <p className="error" role="alert">
                 {error}

@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import {
   Archive,
   ArrowLeft,
+  Compass,
   Library,
   LayoutDashboard,
   Sparkles,
@@ -19,6 +20,7 @@ type PageSidebarProps = {
 };
 
 const navigation = [
+  { label: "Direction", suffix: "direction", icon: Compass },
   { label: "Create", suffix: "create", icon: Sparkles },
   { label: "Library", suffix: "library", icon: Library },
   { label: "Productions", suffix: "productions", icon: Archive },

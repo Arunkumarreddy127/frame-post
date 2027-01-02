@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Archive, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { useConfirm } from "../components/ConfirmDialog";
+import { EpisodeForm } from "../components/creative/EpisodeForm";
+import { getFormat, type Format } from "../creativeApi";
 import { PageHeader } from "../components/PageHeader";
 import {
   listProductions,
@@ -35,6 +37,17 @@ export function ProductionsPage({
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [format, setFormat] = useState<Format | null>(null);
+  const [fromFormat, setFromFormat] = useState(true);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    setFormat(null);
+    if (!activePageId) return;
+    getFormat(activePageId)
+      .then((next) => setFormat(next.storyPattern ? next : null))
+      .catch(() => undefined);
+  }, [activePageId]);
 
   async function loadProductions() {
     try {
@@ -146,7 +159,36 @@ export function ProductionsPage({
 
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
 
-      {showNewForm && (
+      {showNewForm && format && (
+        <div className="creative-actions" role="group" aria-label="New production type">
+          {([true, false] as const).map((option) => (
+            <button
+              type="button"
+              key={String(option)}
+              className={fromFormat === option ? "primary-button small-button" : "secondary-button small-button"}
+              aria-pressed={fromFormat === option}
+              onClick={() => setFromFormat(option)}
+            >
+              {option ? "From format" : "Blank"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {showNewForm && format && fromFormat && activePageId && (
+        <div className="panel creative-panel">
+          <EpisodeForm
+            pageId={activePageId}
+            format={format}
+            onCreated={(id) => navigate(`/pages/${activePageId}/productions/${id}`)}
+          />
+          <button type="button" className="secondary-button" onClick={() => setShowNewForm(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      {showNewForm && !(format && fromFormat) && (
         <form onSubmit={handleCreate} className="panel" style={{ marginBottom: "1.5rem" }}>
           <div style={{ marginBottom: "1rem" }}>
             <label>Production Name *</label>
