@@ -34,7 +34,10 @@ public class AssetLinkService {
 
     /** A null {@code assetId} plans an asset that does not exist yet. */
     public record LinkRequest(String requirementId, String assetId, Asset.Type type, String role,
-            String variantId, String notes, boolean excluded) {
+            String variantId, String notes, Boolean excluded) {
+        public LinkRequest {
+            excluded = Boolean.TRUE.equals(excluded);
+        }
     }
 
     /**
