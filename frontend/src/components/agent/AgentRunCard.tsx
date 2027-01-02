@@ -6,15 +6,19 @@ import {
   answerQuestion,
   removeQueuedMessage,
   isActiveRun,
+  reportProposalApplied,
 } from "../../agentApi";
 import type {
   AgentAction,
+  AgentContextSnapshot,
   AgentRun,
   AgentRunStatus,
   InstructionFileProposal,
 } from "../../types";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { InstructionProposalCard } from "./InstructionProposalCard";
+import { AssetProposalCard } from "./AssetProposalCard";
+import { StyleProposalCard } from "./StyleProposalCard";
 
 type RunProps = {
   run: AgentRun;
@@ -88,7 +92,9 @@ export function AgentRunCard({
     run.proposals.length === 0 &&
     !run.limitReached &&
     run.status === "COMPLETED";
-  if (empty) return null;
+  if (empty) {
+    return run.context ? <ContextUsed context={run.context} /> : null;
+  }
 
   return (
     <article className="chat-message assistant agent-run" aria-label="Agent task">
@@ -133,6 +139,8 @@ export function AgentRunCard({
         </ul>
       )}
 
+      {run.context && <ContextUsed context={run.context} />}
+
       {active && run.replyText && (
         <ChatMarkdown content={run.replyText} copyable={false} />
       )}
@@ -171,13 +179,37 @@ export function AgentRunCard({
         <QuestionCard key={run.question.callId} run={run} onRun={onRun} />
       )}
 
-      {run.proposals.map((proposal) => (
-        <InstructionProposalCard
-          key={proposal.callId}
-          proposal={proposal as unknown as InstructionFileProposal}
-          onApply={onApplyProposal}
-        />
-      ))}
+      {run.proposals.map((proposal) =>
+        proposal.kind === "asset" ? (
+          pageId && (
+            <AssetProposalCard
+              key={proposal.callId}
+              proposal={proposal}
+              pageId={pageId}
+              onApplied={() => reportProposalApplied(run.id, proposal.callId)}
+            />
+          )
+        ) : proposal.kind === "style" ? (
+          pageId && (
+            <StyleProposalCard
+              key={proposal.callId}
+              proposal={proposal}
+              pageId={pageId}
+              onApplied={() => reportProposalApplied(run.id, proposal.callId)}
+            />
+          )
+        ) : (
+          <InstructionProposalCard
+            key={proposal.callId}
+            proposal={proposal as unknown as InstructionFileProposal}
+            onApply={async (file) => {
+              const applied = await onApplyProposal(file);
+              if (applied) reportProposalApplied(run.id, proposal.callId);
+              return applied;
+            }}
+          />
+        ),
+      )}
 
       {active && (run.steering.length > 0 || run.queued.length > 0) && (
         <ul className="agent-follow-ups" aria-label="Waiting messages">
@@ -225,6 +257,36 @@ export function AgentRunCard({
   );
 }
 
+const CONTEXT_LABELS: Record<string, string> = {
+  application: "Agent rules",
+  page: "Page",
+  instructions: "Instruction files",
+  style: "Page style",
+  production: "Production",
+  assets: "Assets",
+  manifest: "Other productions and assets",
+  run_state: "This task",
+};
+
+function ContextUsed({ context }: { context: AgentContextSnapshot }) {
+  return (
+    <details className="agent-steps">
+      <summary>Context used</summary>
+      <ul>
+        {context.blocks.map((block) => (
+          <li key={block.name}>
+            {CONTEXT_LABELS[block.name] ?? block.name} ·{" "}
+            {block.tokens.toLocaleString()} tokens
+          </li>
+        ))}
+      </ul>
+      {context.dropped.length > 0 && (
+        <p>Left out to fit the budget: {context.dropped.join(", ")}</p>
+      )}
+    </details>
+  );
+}
+
 function CardError({ children }: { children: ReactNode }) {
   return (
     <p className="error" role="alert">
@@ -260,7 +322,8 @@ function referenceCount(action: AgentAction) {
   const refs = (action.params.input_refs ??
     action.params.file_inputs ??
     []) as object;
-  return Object.keys(refs).length;
+  const assetImages = (action.params.asset_images ?? []) as string[];
+  return Object.keys(refs).length + assetImages.length;
 }
 
 function ActionCard({
@@ -351,6 +414,12 @@ function ActionCard({
               <dd>{value}</dd>
             </div>
           ))}
+          {typeof action.params.final_prompt === "string" && (
+            <div>
+              <dt>final prompt</dt>
+              <dd style={{ whiteSpace: "pre-wrap" }}>{action.params.final_prompt}</dd>
+            </div>
+          )}
           {references > 0 && (
             <div>
               <dt>reference files</dt>

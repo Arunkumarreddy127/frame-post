@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Route, Routes, useLocation, useParams } from "react-router-dom";
 import { CreatePage } from "../pages/CreatePage";
+import { AssetsPage } from "../pages/AssetsPage";
 import { DirectionPage } from "../pages/DirectionPage";
 import { FilesPage } from "../pages/FilesPage";
 import { GenerationsPage } from "../pages/GenerationsPage";
@@ -92,6 +93,10 @@ export function PageWorkspaceRoutes({ user, onLogout }: ShellRouteProps) {
       <Route
         path="direction"
         element={<DirectionPage user={user} onLogout={onLogout} pageId={pageId} />}
+      />
+      <Route
+        path="assets"
+        element={<AssetsPage user={user} onLogout={onLogout} pageId={pageId} />}
       />
       <Route
         path="files"

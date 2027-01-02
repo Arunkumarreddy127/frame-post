@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./api";
+import type { MediaItem } from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -58,20 +59,82 @@ export type DirectionCard = {
   conflicts: string[];
   idea: string;
   version: number;
+  audience: string;
+  palette: string;
+  always: string[];
+  lockedFields: CardField[];
 };
 
-export type CardField = "look" | "motion" | "tone" | "never" | "aspectRatio";
+export type CardField =
+  | "look"
+  | "motion"
+  | "tone"
+  | "never"
+  | "aspectRatio"
+  | "audience"
+  | "palette"
+  | "always";
 
-export type AssetType = "LOCATION" | "CHARACTER" | "PROP";
+export type AssetType = "LOCATION" | "CHARACTER" | "PROP" | "STYLE";
+
+/** The extra fields each kind of asset can have; must match AssetAttributes on the server. */
+export const ASSET_ATTRIBUTES: Record<AssetType, { key: string; label: string }[]> = {
+  CHARACTER: [
+    { key: "role", label: "Role" },
+    { key: "ageRange", label: "Age range" },
+    { key: "appearance", label: "Appearance" },
+    { key: "wardrobe", label: "Wardrobe" },
+    { key: "personality", label: "Personality" },
+  ],
+  LOCATION: [
+    { key: "setting", label: "Setting" },
+    { key: "layout", label: "Layout" },
+    { key: "lighting", label: "Lighting" },
+    { key: "timeOfDay", label: "Time of day" },
+  ],
+  PROP: [
+    { key: "material", label: "Material" },
+    { key: "size", label: "Size" },
+    { key: "colour", label: "Colour" },
+  ],
+  STYLE: [
+    { key: "palette", label: "Palette" },
+    { key: "medium", label: "Medium" },
+    { key: "avoid", label: "Avoid" },
+  ],
+};
+
+export type AssetVariant = { id: string; name: string; description: string };
 
 export type Asset = {
   id: string;
   type: AssetType;
   name: string;
   promptDescription: string;
-  references: { id: string; url: string; generationId: string; primary: boolean }[];
+  references: {
+    id: string;
+    url: string;
+    generationId: string | null;
+    primary: boolean;
+    variantId: string | null;
+  }[];
   candidateGenerationIds: string[];
   version: number;
+  scope: "PAGE" | "PRODUCTION";
+  scopeId: string;
+  attributes: Record<string, string>;
+  variants: AssetVariant[];
+};
+
+/** Where a reference image comes from: a generated output, a Library file or a chat attachment. */
+export type ReferenceSource = {
+  generationId?: string;
+  outputKey?: string;
+  libraryKey?: string;
+  conversationId?: string;
+  messageId?: string;
+  attachmentIndex?: number;
+  variantId?: string;
 };
 
 export type ImagePlan = {
@@ -114,7 +177,7 @@ export type Clip = {
   frameGenerationId: string | null;
 };
 
-export type Episode = {
+export type ShotList = {
   productionId: string;
   creative: {
     formatVersion: number;
@@ -214,6 +277,11 @@ type AssetInput = {
   name: string;
   promptDescription: string;
   version?: number;
+  attributes?: Record<string, string>;
+  /** A variant without an id is new. */
+  variants?: { id?: string; name: string; description: string }[];
+  /** Set to keep a new asset inside one production instead of the whole page. */
+  productionId?: string;
 };
 
 export const createAsset = (pageId: string, asset: AssetInput) =>
@@ -225,8 +293,14 @@ export const updateAsset = (pageId: string, id: string, asset: AssetInput) =>
 export const deleteAsset = (pageId: string, id: string) =>
   send<void>(`${page(pageId)}/assets/${id}`, "DELETE");
 
-export const addReference = (pageId: string, id: string, generationId: string) =>
-  send<Asset>(`${page(pageId)}/assets/${id}/references`, "POST", { generationId });
+/** An output keeps its generation; other Library files are referenced by key. */
+export const librarySource = (item: MediaItem): ReferenceSource =>
+  item.slot === null
+    ? { generationId: item.generationId, outputKey: item.key }
+    : { libraryKey: item.key };
+
+export const addReference = (pageId: string, id: string, source: ReferenceSource) =>
+  send<Asset>(`${page(pageId)}/assets/${id}/references`, "POST", source);
 
 export const setPrimaryReference = (pageId: string, id: string, referenceId: string) =>
   send<Asset>(`${page(pageId)}/assets/${id}/references/${referenceId}/primary`, "PUT");
@@ -248,21 +322,21 @@ export const generateAssetImage = (
 
 const production = (pageId: string, id: string) => `${page(pageId)}/productions/${id}`;
 
-export const createEpisode = (pageId: string, answers: Record<string, string>) =>
-  send<Episode>(`${page(pageId)}/productions/from-format`, "POST", { answers });
+export const createFromFormat = (pageId: string, answers: Record<string, string>) =>
+  send<ShotList>(`${page(pageId)}/productions/from-format`, "POST", { answers });
 
-export const getEpisode = (pageId: string, id: string) =>
-  request<Episode>(`${production(pageId, id)}/shot-list`);
+export const getShotList = (pageId: string, id: string) =>
+  request<ShotList>(`${production(pageId, id)}/shot-list`);
 
 export const draftShotList = (pageId: string, id: string, version: number) =>
-  send<Episode>(`${production(pageId, id)}/shot-list`, "POST", { version });
+  send<ShotList>(`${production(pageId, id)}/shot-list`, "POST", { version });
 
 export const saveShotList = (
   pageId: string,
   id: string,
   version: number,
   clips: Clip[],
-) => send<Episode>(`${production(pageId, id)}/shot-list`, "PUT", { version, clips });
+) => send<ShotList>(`${production(pageId, id)}/shot-list`, "PUT", { version, clips });
 
 export const getClipPlan = (pageId: string, id: string) =>
   request<Plan>(`${production(pageId, id)}/clip-plan`);
@@ -274,7 +348,7 @@ export const generateClip = (
   version: number,
   prompt: string,
 ) =>
-  send<Episode>(`${production(pageId, id)}/clips/${order}/generate`, "POST", {
+  send<ShotList>(`${production(pageId, id)}/clips/${order}/generate`, "POST", {
     version,
     prompt,
   });
@@ -286,7 +360,7 @@ export const generateFrame = (
   version: number,
   prompt: string,
 ) =>
-  send<Episode>(`${production(pageId, id)}/clips/${order}/frame`, "POST", {
+  send<ShotList>(`${production(pageId, id)}/clips/${order}/frame`, "POST", {
     version,
     prompt,
   });
@@ -298,10 +372,47 @@ export const setFrame = (
   version: number,
   generationId: string | null,
 ) =>
-  send<Episode>(`${production(pageId, id)}/clips/${order}/frame`, "PUT", {
+  send<ShotList>(`${production(pageId, id)}/clips/${order}/frame`, "PUT", {
     version,
     generationId,
   });
+
+export type AssetRequirement = {
+  id: string;
+  assetId: string | null;
+  type: AssetType;
+  role: string | null;
+  variantId: string | null;
+  notes: string | null;
+  excluded: boolean;
+  status: "NEEDED" | "GENERATING" | "READY";
+  /** Comes from the page while a production is open. */
+  inherited: boolean;
+};
+
+export type RequirementInput = {
+  requirementId?: string;
+  assetId?: string | null;
+  type?: AssetType;
+  role?: string | null;
+  variantId?: string | null;
+  notes?: string | null;
+  excluded?: boolean;
+};
+
+const requirements = (pageId: string, productionId?: string, id?: string) =>
+  `${page(pageId)}/asset-requirements${id ? `/${id}` : ""}${
+    productionId ? `?productionId=${encodeURIComponent(productionId)}` : ""
+  }`;
+
+export const listRequirements = (pageId: string, productionId?: string) =>
+  request<AssetRequirement[]>(requirements(pageId, productionId));
+
+export const linkAsset = (pageId: string, productionId: string | undefined, input: RequirementInput) =>
+  send<AssetRequirement[]>(requirements(pageId, productionId), "PUT", input);
+
+export const unlinkAsset = (pageId: string, productionId: string | undefined, id: string) =>
+  send<void>(requirements(pageId, productionId, id), "DELETE");
 
 export function errorMessage(caught: unknown) {
   return caught instanceof Error ? caught.message : "Unable to complete the request";

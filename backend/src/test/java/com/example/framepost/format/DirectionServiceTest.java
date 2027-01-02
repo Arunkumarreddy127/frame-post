@@ -46,4 +46,23 @@ class DirectionServiceTest {
         assertEquals("Old motion", single.motion());
         assertEquals(List.of(), single.editedFields());
     }
+
+    @Test
+    void draftsNeverReplaceLockedFields() throws Exception {
+        var request = new DirectionService.CardRequest(null, null, null, null, null, null, null, 3L,
+                "Parents", null, List.of("Warm light"), List.of("motion"));
+        StyleBible locked = DirectionService.merge(CARD, request, new StyleOptions());
+        var draft = new ObjectMapper().readTree("""
+                {"card":{"motion":"New motion","tone":"New tone","never":[],"aspectRatio":"1:1",
+                         "audience":"Everyone","palette":"Blue"}}""");
+
+        StyleBible next = DirectionService.apply(locked, draft, "idea", null);
+
+        assertEquals("Old motion", next.motion());
+        assertEquals("New tone", next.tone());
+        assertEquals("Parents", next.audience());
+        assertEquals("Blue", next.palette());
+        assertEquals(List.of("Warm light"), next.always());
+        assertEquals(List.of("motion"), next.lockedFields());
+    }
 }

@@ -14,6 +14,8 @@ public final class StorageKeys {
 
     public static final String INPUTS = "inputs";
     public static final String OUTPUTS = "outputs";
+    /** Copies owned by a page's asset library. */
+    public static final String ASSETS = "assets";
 
     private StorageKeys() {
     }
@@ -33,7 +35,7 @@ public final class StorageKeys {
         }
         String[] parts = key.split("/");
         return parts.length >= 4
-                && (INPUTS.equals(parts[0]) || OUTPUTS.equals(parts[0]))
+                && (INPUTS.equals(parts[0]) || OUTPUTS.equals(parts[0]) || ASSETS.equals(parts[0]))
                 && parts[1].endsWith("-" + user.id());
     }
 

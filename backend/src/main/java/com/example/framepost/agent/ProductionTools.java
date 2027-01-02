@@ -19,6 +19,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.framepost.chat.ChatFocus;
+import com.example.framepost.chat.ChatService;
 import com.example.framepost.generation.GenerationResponse;
 import com.example.framepost.production.ProductionService;
 import com.example.framepost.production.ProductionService.ProductionRequest;
@@ -147,11 +149,14 @@ public final class ProductionTools {
         private final ProductionService productions;
         private final AgentStore store;
         private final AgentEventStream events;
+        private final ChatService chats;
 
-        public CreateProduction(ProductionService productions, AgentStore store, AgentEventStream events) {
+        public CreateProduction(ProductionService productions, AgentStore store, AgentEventStream events,
+                ChatService chats) {
             this.productions = productions;
             this.store = store;
             this.events = events;
+            this.chats = chats;
         }
 
         @Override
@@ -186,6 +191,7 @@ public final class ProductionTools {
                     new ProductionRequest(text(arguments, "name"), text(arguments, "description")), id);
             store.updateOwned(context.run().id, context.run().leaseOwner,
                     new Update().set("productionId", created.id()));
+            chats.saveFocus(context.run().conversationId, ChatFocus.production(created.id()));
             events.publish(context.run().id, "production_updated", Map.of("productionId", created.id()));
             return ToolResult.done(summary(created));
         }

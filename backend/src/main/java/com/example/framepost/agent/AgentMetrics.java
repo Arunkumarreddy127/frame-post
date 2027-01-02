@@ -16,8 +16,12 @@ public class AgentMetrics {
     }
 
     void count(String name, String tag, String value) {
-        if (registry != null) {
-            registry.counter(name, tag, value).increment();
+        add(name, tag, value, 1);
+    }
+
+    void add(String name, String tag, String value, double amount) {
+        if (registry != null && amount > 0) {
+            registry.counter(name, tag, value).increment(amount);
         }
     }
 }

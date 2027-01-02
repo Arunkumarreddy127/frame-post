@@ -7,6 +7,7 @@ import static com.example.framepost.agent.AgentToolRegistry.shorten;
 import static com.example.framepost.agent.AgentToolRegistry.text;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,9 @@ import com.example.framepost.generation.BrowserUpscaleService;
 import com.example.framepost.generation.GenerationService;
 import com.example.framepost.generation.LibraryFile;
 import com.example.framepost.image.ImageGenerationService;
+import com.example.framepost.production.GenerationPromptComposer;
+import com.example.framepost.production.GenerationProvenance;
+import com.example.framepost.production.GenerationProvenanceRepository;
 import com.example.framepost.production.ProductionService;
 import com.example.framepost.runninghub.RunningHubGenerationService;
 import com.example.framepost.runninghub.WorkflowDefinition.InputDefinition;
@@ -64,6 +68,78 @@ public final class GenerationTools {
 
     private static Long credits(CreditEstimator estimator, String workflowKey, BigDecimal usd) {
         return usd == null ? null : estimator.credits(workflowKey, usd);
+    }
+
+    /** What the agent's generations add to a request, and the record of what each one was made from. */
+    @Component
+    public static class AssetUse {
+
+        private final GenerationPromptComposer composer;
+        private final GenerationProvenanceRepository provenance;
+
+        public AssetUse(GenerationPromptComposer composer, GenerationProvenanceRepository provenance) {
+            this.composer = composer;
+            this.provenance = provenance;
+        }
+
+        GenerationPromptComposer.Composition compose(AgentTool.ToolContext context, String productionId,
+                String prompt, List<String> assetIds, boolean video, int attached) {
+            if (context.run().pageId == null) {
+                if (!assetIds.isEmpty()) {
+                    throw invalid("Assets are only available inside a page");
+                }
+                return new GenerationPromptComposer.Composition(prompt, List.of(), List.of());
+            }
+            return composer.compose(context.user(), context.run().pageId, productionId, prompt, assetIds, video,
+                    attached);
+        }
+
+        AgentInputResolver.Input resolve(AgentInputResolver inputs, AgentTool.ToolContext context,
+                String productionId, String reference) {
+            if (reference != null && reference.startsWith(GenerationPromptComposer.ASSET_PREFIX)) {
+                return new AgentInputResolver.Input(
+                        composer.image(context.user(), context.run().pageId, productionId, reference), null);
+            }
+            return inputs.resolve(context.run(), context.user(), reference);
+        }
+
+        /** Adds what the approval card shows and what the record of the generation needs. */
+        void describe(Map<String, Object> params, AgentTool.ToolContext context, String request,
+                GenerationPromptComposer.Composition composition, List<String> assetIds) {
+            if (!assetIds.isEmpty()) {
+                params.put("asset_ids", assetIds);
+                params.put("asset_versions", composition.assets().stream().map(asset -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("assetId", asset.assetId());
+                    item.put("version", asset.version());
+                    item.put("variantId", asset.variantId());
+                    return item;
+                }).toList());
+            }
+            if (request != null && !request.equals(composition.prompt())) {
+                params.put("final_prompt", composition.prompt());
+            }
+            if (context.run().contextSnapshotId != null) {
+                params.put("snapshot_id", context.run().contextSnapshotId);
+            }
+        }
+
+        void record(AgentAction action) {
+            JsonNode params = JSON.valueToTree(action.params);
+            List<GenerationProvenance.AssetRef> assets = new ArrayList<>();
+            params.path("asset_versions").forEach(item -> assets.add(new GenerationProvenance.AssetRef(
+                    item.path("assetId").asText(),
+                    item.path("version").isNumber() ? item.path("version").asLong() : null,
+                    text(item, "variantId"))));
+            provenance.save(new GenerationProvenance(action.generationId, action.userId, action.pageId,
+                    action.productionId, 0, null, 0, assets, Instant.now(), text(params, "snapshot_id")));
+        }
+    }
+
+    private static List<String> list(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        node.forEach(item -> values.add(item.asText()));
+        return values;
     }
 
     @Component
@@ -194,9 +270,12 @@ public final class GenerationTools {
         private final ProductionService productions;
         private final AgentInputResolver inputs;
         private final CreditEstimator estimator;
+        private final AssetUse assets;
 
         public GenerateImage(ImageGenerationService images, GenerationService generations,
-                ProductionService productions, AgentInputResolver inputs, CreditEstimator estimator) {
+                ProductionService productions, AgentInputResolver inputs, CreditEstimator estimator,
+                AssetUse assets) {
+            this.assets = assets;
             this.images = images;
             this.generations = generations;
             this.productions = productions;
@@ -224,6 +303,9 @@ public final class GenerationTools {
             property(schema, "count", "integer", "1 to 4");
             property(schema, "input_refs", "array", "Reference images: attachment refs or Library file keys")
                     .putObject("items").put("type", "string");
+            property(schema, "asset_ids", "array", "Ids of the page's assets in the picture, as id or "
+                    + "id:variantId. Their descriptions, images and the page style are added for you")
+                    .putObject("items").put("type", "string");
             property(schema, "production_id", "string", "Defaults to the open production");
             return schema;
         }
@@ -246,17 +328,27 @@ public final class GenerationTools {
             String quality = orElse(text(arguments, "quality"), "auto");
             int count = arguments.path("count").asInt(1);
             List<String> refs = new ArrayList<>();
-            arguments.path("input_refs").forEach(ref -> refs.add(ref.asText()));
-            if (refs.size() > MAX_IMAGE_INPUTS) {
+            List<String> assetIds = new ArrayList<>(list(arguments.path("asset_ids")));
+            for (String ref : list(arguments.path("input_refs"))) {
+                if (ref.startsWith(GenerationPromptComposer.ASSET_PREFIX)) {
+                    assetIds.add(ref.substring(GenerationPromptComposer.ASSET_PREFIX.length()));
+                } else {
+                    refs.add(ref);
+                }
+            }
+            String productionId = checkedProduction(productions, context, arguments);
+            var composition = assets.compose(context, productionId, prompt, assetIds, false, refs.size());
+            int imageCount = refs.size() + composition.imageRefs().size();
+            if (imageCount > MAX_IMAGE_INPUTS) {
                 throw invalid("Too many reference images");
             }
             refs.forEach(ref -> inputs.resolve(context.run(), context.user(), ref));
-            images.validate(context.user(), context.run().pageId, prompt, model, size, quality, count, refs.size());
-            String productionId = checkedProduction(productions, context, arguments);
+            images.validate(context.user(), context.run().pageId, composition.prompt(), model, size, quality, count,
+                    imageCount);
 
             var estimate = generations.estimateCatalog("gpt-image", Map.of("model", model, "size", size,
                     "quality", quality, "count", String.valueOf(count),
-                    "hasAttachment", String.valueOf(!refs.isEmpty())));
+                    "hasAttachment", String.valueOf(imageCount > 0)));
             Map<String, Object> params = new LinkedHashMap<>();
             params.put("prompt", prompt);
             params.put("model", model);
@@ -264,6 +356,10 @@ public final class GenerationTools {
             params.put("quality", quality);
             params.put("count", count);
             params.put("input_refs", refs);
+            if (!composition.imageRefs().isEmpty()) {
+                params.put("asset_images", composition.imageRefs());
+            }
+            assets.describe(params, context, prompt, composition, assetIds);
             if (productionId != null) {
                 params.put("production_id", productionId);
             }
@@ -276,15 +372,19 @@ public final class GenerationTools {
             JsonNode params = JSON.valueToTree(action.params);
             List<MultipartFile> uploads = new ArrayList<>();
             List<LibraryFile> library = new ArrayList<>();
-            params.path("input_refs").forEach(ref -> {
-                var input = inputs.resolve(context.run(), context.user(), ref.asText());
+            List<String> refs = new ArrayList<>(list(params.path("input_refs")));
+            refs.addAll(list(params.path("asset_images")));
+            refs.forEach(ref -> {
+                var input = assets.resolve(inputs, context, action.productionId, ref);
                 if (input.upload() != null) {
                     uploads.add(input.upload());
                 } else {
                     library.add(input.library());
                 }
             });
-            images.generate(action.generationId, context.user(), action.pageId, params.path("prompt").asText(),
+            assets.record(action);
+            String prompt = params.path("final_prompt").asText(params.path("prompt").asText());
+            images.generate(action.generationId, context.user(), action.pageId, prompt,
                     params.path("model").asText(), params.path("size").asText(), params.path("quality").asText(),
                     params.path("count").asInt(1), uploads, library, null, null);
         }
@@ -302,9 +402,12 @@ public final class GenerationTools {
         private final ProductionService productions;
         private final AgentInputResolver inputs;
         private final CreditEstimator estimator;
+        private final AssetUse assets;
 
         public GenerateVideo(RunningHubGenerationService workflows, GenerationService generations,
-                ProductionService productions, AgentInputResolver inputs, CreditEstimator estimator) {
+                ProductionService productions, AgentInputResolver inputs, CreditEstimator estimator,
+                AssetUse assets) {
+            this.assets = assets;
             this.workflows = workflows;
             this.generations = generations;
             this.productions = productions;
@@ -328,8 +431,11 @@ public final class GenerationTools {
             ObjectNode schema = object("workflow_key");
             property(schema, "workflow_key", "string", null);
             property(schema, "inputs", "object", "Text and option inputs by input name");
-            property(schema, "file_inputs", "object",
-                    "File inputs by input name: attachment refs or Library file keys");
+            property(schema, "file_inputs", "object", "File inputs by input name: attachment refs, Library "
+                    + "file keys, or asset:<assetId>[:<variantId>] for an asset's image");
+            property(schema, "asset_ids", "array", "Ids of the page's assets in the video, as id or id:variantId. "
+                    + "Their descriptions and the page style are added to the prompt for you")
+                    .putObject("items").put("type", "string");
             property(schema, "instance_type", "string", "default, plus or ultra");
             property(schema, "production_id", "string", "Defaults to the open production");
             return schema;
@@ -357,18 +463,33 @@ public final class GenerationTools {
                     : text(arguments, "instance_type");
             Map<String, String> values = strings(arguments.path("inputs"));
             Map<String, String> fileRefs = strings(arguments.path("file_inputs"));
-            Files files = files(context, fileRefs);
-            workflows.validate(context.user(), context.run().pageId, key, values, files.uploads(), files.library(),
-                    instanceType);
             String productionId = checkedProduction(productions, context, arguments);
+            List<String> assetIds = new ArrayList<>(list(arguments.path("asset_ids")));
+            fileRefs.values().stream()
+                    .filter(ref -> ref.startsWith(GenerationPromptComposer.ASSET_PREFIX))
+                    .map(ref -> ref.substring(GenerationPromptComposer.ASSET_PREFIX.length()))
+                    .filter(ref -> assetIds.stream()
+                            .noneMatch(id -> id.split(":")[0].equals(ref.split(":")[0])))
+                    .forEach(assetIds::add);
+            String prompt = values.get("prompt");
+            var composition = assets.compose(context, productionId, prompt == null ? "" : prompt, assetIds, true,
+                    -1);
+            Map<String, String> composed = new LinkedHashMap<>(values);
+            if (prompt != null) {
+                composed.put("prompt", composition.prompt());
+            }
+            Files files = files(context, productionId, fileRefs);
+            workflows.validate(context.user(), context.run().pageId, key, composed, files.uploads(), files.library(),
+                    instanceType);
 
             var estimate = generations.estimateRunningHub(context.user(), context.run().pageId, key, instanceType,
-                    values);
+                    composed);
             Map<String, Object> params = new LinkedHashMap<>();
             params.put("workflow_key", key);
             params.put("inputs", values);
             params.put("file_inputs", fileRefs);
             params.put("instance_type", instanceType);
+            assets.describe(params, context, prompt, composition, assetIds);
             if (productionId != null) {
                 params.put("production_id", productionId);
             }
@@ -381,7 +502,11 @@ public final class GenerationTools {
             JsonNode params = JSON.valueToTree(action.params);
             Map<String, String> values = JSON.convertValue(params.path("inputs"), new TypeReference<>() {
             });
-            Files files = files(context, strings(params.path("file_inputs")));
+            if (params.has("final_prompt")) {
+                values.put("prompt", params.path("final_prompt").asText());
+            }
+            Files files = files(context, action.productionId, strings(params.path("file_inputs")));
+            assets.record(action);
             workflows.start(action.generationId, context.user(), action.pageId, action.workflowKey, values,
                     files.uploads(), files.library(), action.instanceType);
         }
@@ -389,11 +514,11 @@ public final class GenerationTools {
         private record Files(Map<String, MultipartFile> uploads, Map<String, LibraryFile> library) {
         }
 
-        private Files files(ToolContext context, Map<String, String> references) {
+        private Files files(ToolContext context, String productionId, Map<String, String> references) {
             Map<String, MultipartFile> uploads = new LinkedHashMap<>();
             Map<String, LibraryFile> library = new LinkedHashMap<>();
             references.forEach((name, reference) -> {
-                var input = inputs.resolve(context.run(), context.user(), reference);
+                var input = assets.resolve(inputs, context, productionId, reference);
                 if (input.upload() != null) {
                     uploads.put(name, input.upload());
                 } else {

@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "./api";
-import type { AgentMode, AgentRun, AgentRunStatus } from "./types";
+import type { AgentMode, AgentRun, AgentRunStatus, ChatFocus } from "./types";
 
 export type AgentEvent = {
   type: string;
@@ -20,7 +20,7 @@ export type StartRunRequest = {
   content: string;
   model: string;
   mode: AgentMode;
-  productionId?: string;
+  focus?: ChatFocus;
   attachments?: File[];
   attachmentKeys?: string[];
   editMessageId?: string;
@@ -88,10 +88,25 @@ export function startRun(
   form.append("content", run.content);
   form.append("model", run.model);
   form.append("mode", run.mode);
-  if (run.productionId) form.append("productionId", run.productionId);
+  if (run.focus) {
+    form.append("focusType", run.focus.type);
+    if (run.focus.id) form.append("focusId", run.focus.id);
+  }
   attachments.forEach((file) => form.append("attachments", file));
   attachmentKeys.forEach((key) => form.append("attachmentKeys", key));
   return request<AgentRun>(path, { method: "POST", body: form });
+}
+
+export function setConversationFocus(
+  conversationId: string,
+  focus: ChatFocus,
+  pageId?: string,
+) {
+  return request<null>(`${chatPath(pageId)}/${conversationId}/focus`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(focus),
+  });
 }
 
 export function cancelRun(runId: string) {
@@ -142,6 +157,14 @@ export function decideBudget(
 
 export function answerQuestion(runId: string, answer: string) {
   return postJson<AgentRun>(`${runPath(runId)}/answers`, { answer });
+}
+
+/** Reports that a proposal was saved, for the acceptance metric. Failing to report changes nothing. */
+export function reportProposalApplied(runId: string, callId: string) {
+  void postJson(
+    `${runPath(runId)}/proposals/${encodeURIComponent(callId)}/applied`,
+    {},
+  ).catch(() => {});
 }
 
 export function isActiveRun(run: { status: AgentRunStatus }) {

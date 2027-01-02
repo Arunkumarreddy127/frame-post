@@ -30,10 +30,12 @@ public class ProductionController {
     private static final String COOKIE_NAME = "framepost_session";
 
     private final ProductionService service;
+    private final ProductionBriefService briefs;
     private final AuthService authService;
 
-    public ProductionController(ProductionService service, AuthService authService) {
+    public ProductionController(ProductionService service, ProductionBriefService briefs, AuthService authService) {
         this.service = service;
+        this.briefs = briefs;
         this.authService = authService;
     }
 
@@ -74,13 +76,24 @@ public class ProductionController {
         return service.update(currentUser(request), pageId, id, body);
     }
 
+    @PutMapping({"/productions/{id}/brief", "/pages/{pageId}/productions/{id}/brief"})
+    public ProductionResponse updateBrief(
+            @PathVariable(required = false) String pageId,
+            @PathVariable String id,
+            @RequestBody ProductionBriefService.BriefRequest body,
+            HttpServletRequest request
+    ) {
+        return briefs.update(currentUser(request), pageId, id, body);
+    }
+
     @DeleteMapping({"/productions/{id}", "/pages/{pageId}/productions/{id}"})
     public ResponseEntity<Void> delete(
             @PathVariable(required = false) String pageId,
             @PathVariable String id,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "move") String assets,
             HttpServletRequest request
     ) {
-        service.delete(currentUser(request), pageId, id);
+        service.delete(currentUser(request), pageId, id, "delete".equals(assets));
         return ResponseEntity.noContent().build();
     }
 

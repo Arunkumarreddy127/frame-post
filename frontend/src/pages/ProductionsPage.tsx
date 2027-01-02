@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Archive, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { AppShell } from "../components/AppShell";
 import { useConfirm } from "../components/ConfirmDialog";
-import { EpisodeForm } from "../components/creative/EpisodeForm";
+import { FromFormatForm } from "../components/creative/FromFormatForm";
+import { confirmProductionDelete } from "../components/creative/confirmProductionDelete";
 import { getFormat, type Format } from "../creativeApi";
 import { PageHeader } from "../components/PageHeader";
 import {
@@ -116,16 +117,10 @@ export function ProductionsPage({
   }
 
   async function handleDelete(id: string) {
-    const accepted = await confirm({
-      title: "Delete this production?",
-      message: "Its items will stay in the library.",
-      confirmLabel: "Delete production",
-      danger: true,
-    });
-    if (!accepted) return;
-
     try {
-      await deleteProduction(activePageId, id);
+      const assets = await confirmProductionDelete(confirm, activePageId, id);
+      if (!assets) return;
+      await deleteProduction(activePageId, id, assets);
       setProductions(productions.filter((p) => p.id !== id));
     } catch (err) {
       setError(
@@ -177,7 +172,7 @@ export function ProductionsPage({
 
       {showNewForm && format && fromFormat && activePageId && (
         <div className="panel creative-panel">
-          <EpisodeForm
+          <FromFormatForm
             pageId={activePageId}
             format={format}
             onCreated={(id) => navigate(`/pages/${activePageId}/productions/${id}`)}

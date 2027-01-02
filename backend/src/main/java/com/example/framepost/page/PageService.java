@@ -85,7 +85,8 @@ public class PageService {
                 existing.profileImageKey(),
                 existing.createdAt(),
                 Instant.now(),
-                existing.styleBible()
+                existing.styleBible(),
+                existing.assetRequirements()
         );
         return pageRepository.save(updated);
     }
@@ -137,7 +138,8 @@ public class PageService {
                 profileImageKey,
                 existing.createdAt(),
                 Instant.now(),
-                existing.styleBible()
+                existing.styleBible(),
+                existing.assetRequirements()
         );
         try {
             updated = pageRepository.save(updated);

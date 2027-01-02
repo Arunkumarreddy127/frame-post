@@ -55,11 +55,24 @@ export async function updateProduction(
   });
 }
 
+export async function saveProductionBrief(
+  pageId: string | undefined,
+  id: string,
+  brief: Pick<Production, "brief" | "goal" | "status" | "styleOverride" | "version">,
+): Promise<Production> {
+  return request(scoped(pageId, `/productions/${id}/brief`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(brief),
+  });
+}
+
 export async function deleteProduction(
   pageId: string | undefined,
   id: string,
+  assets: "move" | "delete" = "move",
 ): Promise<void> {
-  return request(scoped(pageId, `/productions/${id}`), {
+  return request(scoped(pageId, `/productions/${id}?assets=${assets}`), {
     method: "DELETE",
   });
 }

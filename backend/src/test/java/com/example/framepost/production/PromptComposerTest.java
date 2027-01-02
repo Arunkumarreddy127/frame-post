@@ -1,4 +1,4 @@
-package com.example.framepost.episode;
+package com.example.framepost.production;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -8,7 +8,6 @@ import java.util.List;
 import com.example.framepost.asset.Asset;
 import com.example.framepost.format.StyleBible;
 import com.example.framepost.format.StyleChoices;
-import com.example.framepost.production.CreativePlan;
 
 import org.junit.jupiter.api.Test;
 

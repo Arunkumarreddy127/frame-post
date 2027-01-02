@@ -50,7 +50,7 @@ public final class InstructionTools {
         return content;
     }
 
-    private static void propose(AgentStore store, AgentEventStream events, AgentTool.ToolContext context,
+    static void propose(AgentStore store, AgentEventStream events, AgentTool.ToolContext context,
             Map<String, String> proposal) {
         proposal.put("callId", context.callId());
         AgentRun run = context.run();

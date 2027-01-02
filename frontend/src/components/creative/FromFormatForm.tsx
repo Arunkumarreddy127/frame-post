@@ -1,14 +1,14 @@
 import { FormEvent, useState } from "react";
-import { createEpisode, errorMessage, type Format } from "../../creativeApi";
+import { createFromFormat, errorMessage, type Format } from "../../creativeApi";
 
-type EpisodeFormProps = {
+type FromFormatFormProps = {
   pageId: string;
   format: Format;
   onCreated: (productionId: string) => void;
 };
 
 /** The few questions a format asks before each post. */
-export function EpisodeForm({ pageId, format, onCreated }: EpisodeFormProps) {
+export function FromFormatForm({ pageId, format, onCreated }: FromFormatFormProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -18,7 +18,7 @@ export function EpisodeForm({ pageId, format, onCreated }: EpisodeFormProps) {
     setCreating(true);
     setError("");
     try {
-      onCreated((await createEpisode(pageId, answers)).productionId);
+      onCreated((await createFromFormat(pageId, answers)).productionId);
     } catch (caught) {
       setError(errorMessage(caught));
       setCreating(false);
@@ -72,7 +72,7 @@ export function EpisodeForm({ pageId, format, onCreated }: EpisodeFormProps) {
       )}
       <div className="creative-actions">
         <button type="submit" className="primary-button" disabled={creating}>
-          {creating ? "Creating..." : "Create episode"}
+          {creating ? "Creating..." : "Create production"}
         </button>
       </div>
     </form>

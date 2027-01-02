@@ -4956,6 +4956,16 @@ h4 {
   background: rgb(31 35 40 / 45%);
 }
 
+/* Opens from inside the media viewer, so it has to sit above it. */
+.save-asset-layer {
+  z-index: 1300;
+}
+
+.save-asset-layer .confirm-dialog {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
 .confirm-dialog {
   width: min(100%, 26rem);
   gap: 0.75rem;
@@ -4964,6 +4974,16 @@ h4 {
 
 .confirm-dialog h3 {
   font-size: 1.05rem;
+}
+
+.confirm-dialog-checkbox {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.confirm-dialog-checkbox input {
+  width: auto;
 }
 
 .confirm-dialog-actions {
@@ -6092,6 +6112,35 @@ img.user-avatar {
 
 .chat-agent-banner > span {
   flex: 1 1 10rem;
+}
+
+.chat-focus-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: flex-start;
+  gap: var(--space-2);
+  max-width: 100%;
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid #d0d7de;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+}
+
+.chat-focus-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-focus-chip button {
+  display: inline-flex;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #57606a;
 }
 
 .chat-message.agent-run {

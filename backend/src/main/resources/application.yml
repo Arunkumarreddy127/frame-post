@@ -119,3 +119,6 @@ framepost:
       paid-calls: ${FRAMEPOST_AGENT_MAX_PAID_CALLS:10}
       retries: ${FRAMEPOST_AGENT_MAX_RETRIES:2}
       active-runs-per-user: ${FRAMEPOST_AGENT_MAX_ACTIVE_RUNS_PER_USER:2}
+    context:
+      # Context layers to leave out, comma separated: page, production, manifest, history.
+      disabled-layers: ${FRAMEPOST_AGENT_CONTEXT_DISABLED_LAYERS:}

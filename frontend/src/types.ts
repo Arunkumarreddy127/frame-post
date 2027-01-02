@@ -65,6 +65,18 @@ export type ChatConversationSummary = {
   updatedAt: string;
   instructionFileIds: string[];
   tokenUsage: ChatUsage;
+  focus?: ChatFocus | null;
+};
+
+/** What the agent is working on in a conversation. NONE means the user cleared it. */
+export type ChatFocus = {
+  type: "PRODUCTION" | "NONE";
+  id: string | null;
+};
+
+export type AgentContextSnapshot = {
+  blocks: Array<{ name: string; tokens: number }>;
+  dropped: string[];
 };
 
 export type ChatConversation = ChatConversationSummary & {
@@ -154,6 +166,7 @@ export type AgentRun = {
   finishedAt: string | null;
   actions: AgentAction[];
   balanceCredits: number;
+  context?: AgentContextSnapshot | null;
 };
 
 export type InstructionFile = {
@@ -309,7 +322,14 @@ export type Production = {
   coverMediaType: string | null;
   createdAt: string;
   updatedAt: string;
+  brief: string | null;
+  goal: string | null;
+  status: ProductionStatus;
+  styleOverride: Record<string, string>;
+  version: number;
 };
+
+export type ProductionStatus = "DRAFT" | "IN_PROGRESS" | "DONE";
 
 export type ProductionItem = {
   generationId: string;

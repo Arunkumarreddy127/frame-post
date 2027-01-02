@@ -7,7 +7,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowUp,
@@ -48,10 +48,13 @@ import { API_BASE_URL } from "../api";
 import { AgentRunCard } from "./agent/AgentRunCard";
 import { InstructionProposalCard } from "./agent/InstructionProposalCard";
 import { useAgentAvailability, useAgentRuns } from "./agent/useAgentRuns";
+import { useProductionFocus } from "./agent/useProductionFocus";
 import { ChatInstructionPicker } from "./ChatInstructionPicker";
 import { ChatMarkdown, ChatMessageCopyButton } from "./ChatMarkdown";
 import { useConfirm } from "./ConfirmDialog";
 import { LibraryPicker } from "./library/LibraryPicker";
+import { SaveAsAssetDialog } from "./creative/SaveAsAssetDialog";
+import type { ReferenceSource } from "../creativeApi";
 import {
   notifyInstructionFilesChanged,
   updateInstructionFile,
@@ -138,6 +141,7 @@ export function ChatPanel({
   const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
   const [libraryImages, setLibraryImages] = useState<MediaItem[]>([]);
   const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
+  const [assetSource, setAssetSource] = useState<ReferenceSource | null>(null);
   const [streamingText, setStreamingText] = useState("");
   const [tokenUsage, setTokenUsage] = useState<ChatUsage | null>(null);
   const [thinkingText, setThinkingText] = useState("");
@@ -159,7 +163,6 @@ export function ChatPanel({
   const transcript = useRef<HTMLDivElement>(null);
   const streamController = useRef<AbortController | null>(null);
   const requestedConversationId = searchParams.get("conversation");
-  const { pathname } = useLocation();
   const openConversationId = useRef<string | undefined>(undefined);
   openConversationId.current = conversation?.id;
 
@@ -181,6 +184,11 @@ export function ChatPanel({
   const useAgent = agent.enabled && chatMode !== "chat";
   // While a task runs, the composer stays open so the user can steer it.
   const steering = Boolean(activeRun);
+  const focus = useProductionFocus(
+    conversation,
+    activePageId,
+    activeRun?.productionId,
+  );
   const waitingConversationIds = new Set(
     agent.activeRuns
       .filter(needsAttention)
@@ -385,16 +393,18 @@ export function ChatPanel({
     window.localStorage.setItem(AGENT_MODE_KEY, mode);
   }
 
-  function currentProductionId() {
-    if (!activePageId) return undefined;
-    const match = pathname.match(/^\/pages\/[^/]+\/productions\/([^/]+)/);
-    return match && match[1] !== "new" ? match[1] : undefined;
+  async function clearFocus() {
+    try {
+      await focus.clear();
+    } catch (requestError) {
+      setError(messageFrom(requestError, "Unable to clear the production"));
+    }
   }
 
   /** Starts a background task and reports whether the server accepted it. */
   async function startAgentTask(
     target: ChatConversation,
-    request: Omit<StartRunRequest, "model" | "productionId" | "mode"> & {
+    request: Omit<StartRunRequest, "model" | "focus" | "mode"> & {
       mode?: StartRunRequest["mode"];
     },
   ) {
@@ -405,7 +415,7 @@ export function ChatPanel({
           ...request,
           model,
           mode: request.mode ?? (chatMode === "BUDGET" ? "BUDGET" : "ASK"),
-          productionId: currentProductionId(),
+          focus: focus.requestFocus,
         },
         activePageId,
       );
@@ -470,6 +480,7 @@ export function ChatPanel({
       setConversation(loaded);
       setTokenUsage(loaded.tokenUsage);
       setEditingMessageId(null);
+      focus.reset();
       setEditingTitle(false);
       setModel(
         availableModels.includes(loaded.model)
@@ -518,6 +529,7 @@ export function ChatPanel({
     setError("");
     setEditingMessageId(null);
     setConversation(null);
+    focus.reset();
     setTokenUsage(null);
     setEditingTitle(false);
     setTitleDraft("");
@@ -947,6 +959,19 @@ export function ChatPanel({
           <span>Editing message</span>
           <button type="button" onClick={cancelMessageEdit} disabled={sending}>
             Cancel
+          </button>
+        </div>
+      )}
+      {useAgent && focus.chip && (
+        <div className="chat-focus-chip">
+          <span title={focus.chip.name}>Production: {focus.chip.name}</span>
+          <button
+            type="button"
+            aria-label="Stop working on this production"
+            disabled={sending || Boolean(activeRun)}
+            onClick={() => void clearFocus()}
+          >
+            <X size={13} aria-hidden="true" />
           </button>
         </div>
       )}
@@ -1427,12 +1452,25 @@ export function ChatPanel({
                               {attachment.name}
                             </a>
                           ) : (
-                            <img
-                              key={attachment.index}
-                              src={url}
-                              alt={attachment.name}
-                              loading="lazy"
-                            />
+                            <div className="chat-attachment-preview" key={attachment.index}>
+                              <img src={url} alt={attachment.name} loading="lazy" />
+                              {activePageId && conversation && (
+                                <button
+                                  type="button"
+                                  className="secondary-button small-button"
+                                  aria-label={`Save ${attachment.name} as asset`}
+                                  onClick={() =>
+                                    setAssetSource({
+                                      conversationId: conversation.id,
+                                      messageId: message.id,
+                                      attachmentIndex: attachment.index,
+                                    })
+                                  }
+                                >
+                                  Save as asset
+                                </button>
+                              )}
+                            </div>
                           );
                         })}
                       </div>
@@ -1557,6 +1595,13 @@ export function ChatPanel({
         )}
         {composer}
       </div>
+      {assetSource && activePageId && (
+        <SaveAsAssetDialog
+          pageId={activePageId}
+          source={assetSource}
+          onClose={() => setAssetSource(null)}
+        />
+      )}
       {libraryPickerOpen && (
         <LibraryPicker
           pageId={activePageId}

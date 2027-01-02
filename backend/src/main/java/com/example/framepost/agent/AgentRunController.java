@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +26,7 @@ import com.example.framepost.agent.AgentRunService.RunView;
 import com.example.framepost.agent.AgentRunService.StartRequest;
 import com.example.framepost.auth.AuthService;
 import com.example.framepost.auth.User;
+import com.example.framepost.chat.ChatFocus;
 
 @RestController
 @RequestMapping("/api")
@@ -80,13 +82,22 @@ public class AgentRunController {
             @RequestParam(required = false) String content,
             @RequestParam String model,
             @RequestParam(required = false) AgentMode mode,
-            @RequestParam(required = false) String productionId,
+            @RequestParam(required = false) String focusType,
+            @RequestParam(required = false) String focusId,
             @RequestParam(required = false) List<String> attachmentKeys,
             @RequestParam(required = false) List<MultipartFile> attachments,
             HttpServletRequest request) {
         return runs.start(user(request), pageId, conversationId,
-                new StartRequest(content, model, mode, productionId, attachmentKeys, null, null),
+                new StartRequest(content, model, mode,
+                        focusType == null ? null : new ChatFocus(focusType, focusId), attachmentKeys, null, null),
                 attachments == null ? List.of() : attachments);
+    }
+
+    @PutMapping({ "/chats/{conversationId}/focus", "/pages/{pageId}/chats/{conversationId}/focus" })
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void focus(@PathVariable(required = false) String pageId, @PathVariable String conversationId,
+            @RequestBody ChatFocus body, HttpServletRequest request) {
+        runs.setFocus(user(request), pageId, conversationId, body);
     }
 
     @GetMapping({ "/chats/{conversationId}/runs", "/pages/{pageId}/chats/{conversationId}/runs" })
@@ -150,6 +161,11 @@ public class AgentRunController {
     @PostMapping("/runs/{runId}/budget")
     public RunView budget(@PathVariable String runId, @RequestBody BudgetDecision body, HttpServletRequest request) {
         return runs.decideBudget(user(request), runId, body.approve(), body.maxCredits(), body.instructions());
+    }
+
+    @PostMapping("/runs/{runId}/proposals/{callId}/applied")
+    public void proposalApplied(@PathVariable String runId, @PathVariable String callId, HttpServletRequest request) {
+        runs.proposalApplied(user(request), runId, callId);
     }
 
     @PostMapping("/runs/{runId}/answers")

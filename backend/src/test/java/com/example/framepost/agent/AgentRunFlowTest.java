@@ -2,6 +2,7 @@ package com.example.framepost.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +31,14 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
+import org.mockito.ArgumentCaptor;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.example.framepost.asset.Asset;
+import com.example.framepost.asset.AssetLinkService;
+import com.example.framepost.asset.AssetRequirement;
+import com.example.framepost.storage.StorageService;
+import com.example.framepost.agent.context.ContextSnapshot;
+import com.example.framepost.production.GenerationProvenance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -42,6 +51,12 @@ import com.example.framepost.billing.ChatBilling;
 import com.example.framepost.billing.ChatBillingService;
 import com.example.framepost.billing.CreditEstimator;
 import com.example.framepost.chat.ChatConversation;
+import com.example.framepost.chat.ChatFocus;
+import com.example.framepost.instruction.InstructionFile;
+import com.example.framepost.page.Page;
+import com.example.framepost.production.Production;
+import com.example.framepost.production.ProductionBriefService;
+import com.example.framepost.production.ProductionService;
 import com.example.framepost.chat.ChatMessageRepository;
 import com.example.framepost.chat.ChatUsage;
 import com.example.framepost.chat.OpenAiClient;
@@ -75,6 +90,14 @@ class AgentRunFlowTest {
     private ChatMessageRepository messages;
     @Autowired
     private AgentLimitsService limits;
+    @Autowired
+    private ProductionService productions;
+    @Autowired
+    private ProductionBriefService briefs;
+    @Autowired
+    private AssetLinkService links;
+    @MockitoBean
+    private StorageService storage;
 
     @MockitoBean
     private OpenAiClient openAi;
@@ -290,6 +313,199 @@ class AgentRunFlowTest {
         assertEquals(20, store.find(run.id).orElseThrow().budget.committed());
         store.updateIf(run.id, List.of(AgentRunStatus.WAITING_INPUT),
                 new Update().set("status", AgentRunStatus.CANCELLED));
+    }
+
+    @Test
+    void productionCreatedByAgentReceivesWorkFromLaterMessages() {
+        when(generations.getMany(any(), any(), any()))
+                .thenAnswer(call -> call.<List<String>>getArgument(2).stream().map(AgentRunFlowTest::completed).toList());
+        turns.add(toolCall("p1", "create_production", "{\"name\":\"Harbor teaser\"}"));
+        turns.add(text("Created"));
+        var first = await(start(AgentMode.ASK).id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        turns.add(toolCall("c1", "generate_image", "{\"prompt\":\"a fox\"}"));
+        turns.add(text("Done"));
+        var second = start(AgentMode.ASK);
+        assertEquals(first.productionId(), second.productionId());
+        await(second.id(), view -> view.status() == AgentRunStatus.WAITING_APPROVAL);
+        runs.approve(user, second.id(), second.id() + ":c1");
+        var done = await(second.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        String generationId = done.actions().getFirst().generationId();
+        assertEquals(List.of(generationId), productions.load(user, null, first.productionId()).generationIds());
+        assertTrue(done.context().blocks().stream().anyMatch(block -> block.name().equals("production")));
+    }
+
+    @Test
+    void clearedOrDeletedFocusIsNotRestored() {
+        turns.add(toolCall("p1", "create_production", "{\"name\":\"Harbor teaser\"}"));
+        turns.add(text("Created"));
+        var first = await(start(AgentMode.ASK).id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        runs.setFocus(user, null, conversationId, ChatFocus.none());
+        turns.add(text("Second"));
+        var second = start(AgentMode.ASK);
+        assertNull(second.productionId());
+        await(second.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        runs.setFocus(user, null, conversationId, ChatFocus.production(first.productionId()));
+        productions.delete(user, null, first.productionId());
+        turns.add(text("Third"));
+        var third = start(AgentMode.ASK);
+        assertNull(third.productionId());
+        await(third.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+        assertThrows(ResponseStatusException.class, () -> runs.setFocus(user, null, conversationId,
+                ChatFocus.production(first.productionId())));
+    }
+
+    @Test
+    void styleChangesAreOnlyProposed() {
+        Instant now = Instant.now();
+        mongo.save(new Page("style-page", user.id(), "Cats", null, null, null, now, now));
+        conversationId = mongo.insert(new ChatConversation(UUID.randomUUID().toString(), user.id(), "style-page",
+                "New chat", MODEL, now, now)).id();
+        turns.add(toolCall("s1", "propose_style_change",
+                "{\"field\":\"tone\",\"value\":\"Dry wit\",\"reason\":\"Asked\"}"));
+        turns.add(text("Proposed"));
+        var run = runs.start(user, "style-page", conversationId, new AgentRunService.StartRequest("Make it drier",
+                MODEL, AgentMode.ASK, null, List.of(), null, null), List.of());
+        var done = await(run.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        assertEquals("Dry wit", done.proposals().getFirst().get("after"));
+        assertEquals("style", done.proposals().getFirst().get("kind"));
+        assertNull(mongo.findById("style-page", Page.class).styleBible());
+
+        User other = new User("someone-else", "other", "x", now);
+        assertThrows(ResponseStatusException.class, () -> runs.get(other, run.id()));
+        assertThrows(ResponseStatusException.class, () -> runs.proposalApplied(other, run.id(), "s1"));
+        runs.proposalApplied(user, run.id(), "s1");
+        runs.proposalApplied(user, run.id(), "s1");
+        assertEquals(List.of("s1"), store.find(run.id()).orElseThrow().appliedProposals);
+    }
+
+    @Test
+    void editedMessageIsOfferedEveryInstructionFile() {
+        mongo.insert(new InstructionFile(UUID.randomUUID().toString(), user.id(), null, "voice.md", "Be brief",
+                Instant.now(), Instant.now()));
+        turns.add(text("First"));
+        var first = await(start(AgentMode.ASK).id(), view -> view.status() == AgentRunStatus.COMPLETED);
+        turns.add(text("Again"));
+        var edited = runs.start(user, null, conversationId, new AgentRunService.StartRequest("Changed", MODEL,
+                AgentMode.ASK, null, List.of(), first.userMessageId(), null), List.of());
+        await(edited.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        assertEquals(1, store.find(edited.id()).orElseThrow().instructionFileIds.size());
+    }
+
+    @Test
+    void briefKeepsAppendedOutputsAndRespectsPageLocks() {
+        String pageId = UUID.randomUUID().toString();
+        var card = new com.example.framepost.format.StyleBible("Warm film", "", "Gentle", List.of(), "9:16", null,
+                List.of(), List.of(), "", 1, "", "", List.of(), List.of("tone"));
+        mongo.insert(new Page(pageId, user.id(), "Brief page", "brief_page", null, null, Instant.now(),
+                Instant.now(), card));
+        var created = productions.create(user, pageId, new ProductionService.ProductionRequest("Launch", null));
+        mongo.updateFirst(new org.springframework.data.mongodb.core.query.Query(
+                org.springframework.data.mongodb.core.query.Criteria.where("_id").is(created.id())),
+                new Update().push("generationIds", "g1"), Production.class);
+
+        var updated = briefs.update(user, pageId, created.id(), new ProductionBriefService.BriefRequest(
+                "Show the product", "Sign-ups", Production.Status.IN_PROGRESS, Map.of("look", "Cold neon"), 0L));
+
+        assertEquals(List.of("g1"), productions.load(user, pageId, created.id()).generationIds());
+        assertEquals("Cold neon", updated.styleOverride().get("look"));
+        assertEquals(1, updated.version());
+        assertThrows(ResponseStatusException.class, () -> briefs.update(user, pageId, created.id(),
+                new ProductionBriefService.BriefRequest("Stale", null, null, null, 0L)));
+        assertThrows(ResponseStatusException.class, () -> briefs.update(user, pageId, created.id(),
+                new ProductionBriefService.BriefRequest(null, null, null, Map.of("tone", "Loud"), 1L)));
+        assertEquals("Gentle", card.overriddenBy(Map.of("tone", "Loud"), card.lockedFields()).tone());
+    }
+
+    @Test
+    void productionContextInheritsAndExcludesPageAssets() {
+        String pageId = UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        mongo.insert(new Page(pageId, user.id(), "Linked page", "linked_page", null, null, now, now));
+        mongo.insert(new Asset("mo-" + pageId, user.id(), pageId, Asset.Type.CHARACTER, "Mo", "A grey cat",
+                List.of(new Asset.Reference("r1", "assets/mo.png", null, null, true, null)), List.of(), 0L, now,
+                now, Asset.Scope.PAGE, pageId, Map.of(), List.of()));
+        var production = productions.create(user, pageId, new ProductionService.ProductionRequest("One", null));
+        links.link(user, pageId, null, new AssetLinkService.LinkRequest(null, "mo-" + pageId, null, "Lead",
+                null, null, false));
+
+        var inherited = links.effective(user, pageId, production.id()).getFirst();
+        assertTrue(inherited.inherited());
+        assertEquals(AssetRequirement.Status.READY, inherited.status());
+        User other = new User("someone-else", "other", "x", now);
+        assertThrows(ResponseStatusException.class, () -> links.link(other, pageId, null,
+                new AssetLinkService.LinkRequest(null, "mo-" + pageId, null, null, null, null, false)));
+
+        when(storage.read("assets/mo.png")).thenReturn(new byte[] {(byte) 0x89, 'P', 'N', 'G'});
+        turns.add(toolCall("v1", "view_asset_reference", "{\"asset_id\":\"mo-" + pageId + "\"}"));
+        turns.add(text("Seen"));
+        conversationId = mongo.insert(new ChatConversation(UUID.randomUUID().toString(), user.id(), pageId,
+                "New chat", MODEL, now, now)).id();
+        var run = runs.start(user, pageId, conversationId, new AgentRunService.StartRequest("Who is Mo?", MODEL,
+                AgentMode.ASK, ChatFocus.production(production.id()), List.of(), null, null), List.of());
+        await(run.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        ArgumentCaptor<ArrayNode> input = ArgumentCaptor.forClass(ArrayNode.class);
+        verify(openAi, times(2)).completeTurn(anyString(), input.capture(), any(), any());
+        String first = input.getAllValues().getFirst().get(0).get("content").asText();
+        assertTrue(first.contains("Mo") && first.contains("A grey cat"), first);
+        assertTrue(input.getAllValues().getLast().toString().contains("data:image/png;base64,"));
+
+        links.link(user, pageId, production.id(), new AssetLinkService.LinkRequest(null, "mo-" + pageId, null,
+                null, null, null, true));
+        assertTrue(links.effective(user, pageId, production.id()).getFirst().requirement().excluded());
+        assertFalse(links.effective(user, pageId, null).getFirst().requirement().excluded());
+    }
+
+    @Test
+    void assetsAndStyleReachTheGeneratorAndAreRecorded() {
+        String pageId = UUID.randomUUID().toString();
+        Instant now = Instant.now();
+        var card = new com.example.framepost.format.StyleBible("Warm film", "", "", List.of(), "9:16", null,
+                List.of(), List.of(), "", 1, "", "", List.of(), List.of());
+        mongo.insert(new Page(pageId, user.id(), "Gen page", "gen_page", null, null, now, now, card));
+        mongo.insert(new Asset("mo-" + pageId, user.id(), pageId, Asset.Type.CHARACTER, "Mo", "A grey cat",
+                List.of(new Asset.Reference("r1", "assets/mo.png", null, null, true, null)), List.of(), 0L, now,
+                now, Asset.Scope.PAGE, pageId, Map.of(), List.of()));
+        when(storage.read("assets/mo.png")).thenReturn(new byte[] {1});
+        conversationId = mongo.insert(new ChatConversation(UUID.randomUUID().toString(), user.id(), pageId,
+                "New chat", MODEL, now, now)).id();
+        var start = new AgentRunService.StartRequest("Draw Mo twice", MODEL, AgentMode.ASK, null, List.of(), null,
+                null);
+
+        // The same character is used by two generations.
+        String arguments = "{\"prompt\":\"Mo jumps\",\"asset_ids\":[\"mo-" + pageId + "\"]}";
+        turns.add(toolCall("a1", "generate_image", arguments));
+        turns.add(toolCall("a2", "generate_image", arguments));
+        turns.add(text("Done"));
+        var run = runs.start(user, pageId, conversationId, start, List.of());
+        for (int call = 0; call < 2; call++) {
+            var waiting = await(run.id(), view -> view.actions().stream()
+                    .anyMatch(action -> action.status() == AgentAction.Status.PENDING && !action.approved()));
+            var action = waiting.actions().stream()
+                    .filter(candidate -> candidate.status() == AgentAction.Status.PENDING && !candidate.approved())
+                    .findFirst().orElseThrow();
+            String shown = (String) action.params().get("final_prompt");
+            assertTrue(shown.startsWith("Mo jumps") && shown.contains("Character Mo: A grey cat")
+                    && shown.contains("Look: Warm film"), shown);
+            runs.approve(user, run.id(), action.id());
+        }
+        await(run.id(), view -> view.status() == AgentRunStatus.COMPLETED);
+
+        var records = mongo.findAll(GenerationProvenance.class).stream()
+                .filter(record -> pageId.equals(record.pageId())).toList();
+        assertEquals(2, records.size());
+        records.forEach(record -> {
+            assertEquals("mo-" + pageId, record.assets().getFirst().assetId());
+            assertTrue(mongo.exists(org.springframework.data.mongodb.core.query.Query.query(
+                    org.springframework.data.mongodb.core.query.Criteria.where("_id").is(record.snapshotId())),
+                    ContextSnapshot.class));
+        });
     }
 
     private String conversation() {

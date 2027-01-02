@@ -7,14 +7,14 @@ import {
   generateClip,
   generateFrame,
   getClipPlan,
-  getEpisode,
+  getShotList,
   listAssets,
   saveShotList,
   setFrame,
   type Asset,
   type Clip,
   type ClipPlan,
-  type Episode,
+  type ShotList,
   type Plan,
 } from "../../creativeApi";
 import { saveFile } from "../../generationApi";
@@ -32,7 +32,7 @@ type ClipBoardProps = {
 
 /** Answers, shot list and clip generation of a production made from a format. */
 export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps) {
-  const [episode, setEpisode] = useState<Episode | null>(null);
+  const [shotList, setShotList] = useState<ShotList | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -41,8 +41,8 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
   const [frameFor, setFrameFor] = useState<number | null>(null);
   const { confirm, dialog } = useConfirm();
 
-  const show = useCallback((next: Episode) => {
-    setEpisode(next);
+  const show = useCallback((next: ShotList) => {
+    setShotList(next);
     setClips(next.creative?.clips ?? []);
   }, []);
 
@@ -53,7 +53,7 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
 
   useEffect(() => {
     let active = true;
-    getEpisode(pageId, productionId)
+    getShotList(pageId, productionId)
       .then(async (next) => {
         if (!active || !next.creative) return;
         show(next);
@@ -62,7 +62,13 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
           getClipPlan(pageId, productionId),
         ]);
         if (!active) return;
-        setAssets(nextAssets);
+        setAssets(
+          nextAssets.filter(
+            (asset) =>
+              asset.type !== "STYLE" &&
+              (asset.scope === "PAGE" || asset.scopeId === productionId),
+          ),
+        );
         setPlan(nextPlan);
       })
       .catch((caught) => active && setError(errorMessage(caught)));
@@ -87,7 +93,7 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
     return () => window.clearTimeout(timer);
   }, [processing, plan, pageId, productionId, onGenerated]);
 
-  const creative = episode?.creative;
+  const creative = shotList?.creative;
   if (!creative) {
     return error ? (
       <p className="error" role="alert">
@@ -118,7 +124,7 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
     }
   }
 
-  const apply = (name: string, action: () => Promise<Episode>) =>
+  const apply = (name: string, action: () => Promise<ShotList>) =>
     run(name, async () => {
       show(await action());
       await refreshPlan();
@@ -213,7 +219,7 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
   }
 
   return (
-    <section className="panel creative-panel" aria-label="Episode">
+    <section className="panel creative-panel" aria-label="Shot list">
       <div className="creative-header">
         <div>
           <h2>Shot list</h2>
@@ -245,9 +251,9 @@ export function ClipBoard({ pageId, productionId, onGenerated }: ClipBoardProps)
         </div>
       </div>
 
-      {episode.answers.length > 0 && (
+      {shotList.answers.length > 0 && (
         <dl className="creative-summary">
-          {episode.answers.map((answer) => (
+          {shotList.answers.map((answer) => (
             <div key={answer.question}>
               <dt>{answer.question}</dt>
               <dd>{answer.answer}</dd>

@@ -1,4 +1,4 @@
-package com.example.framepost.episode;
+package com.example.framepost.production;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,17 +35,13 @@ import com.example.framepost.generation.GenerationService;
 import com.example.framepost.generation.MediaItemResponse;
 import com.example.framepost.page.Page;
 import com.example.framepost.page.PageService;
-import com.example.framepost.production.CreativePlan;
-import com.example.framepost.production.Production;
-import com.example.framepost.production.ProductionRepository;
-import com.example.framepost.production.ProductionService;
 import com.example.framepost.runninghub.RunningHubGenerationService;
 import com.example.framepost.storage.StorageService;
 import com.example.framepost.storage.StoredUpload;
 
 /** Posts made from a page's format: shot list, approval of costs and clip generation. */
 @Service
-public class EpisodeService {
+public class ShotListService {
 
     private static final int MAX_PROMPT = 7000;
 
@@ -69,7 +65,7 @@ public class EpisodeService {
     }
 
     /** {@code creative} is null for productions not made from a format. */
-    public record Episode(String productionId, CreativePlan creative, List<Answer> answers) {
+    public record ShotList(String productionId, CreativePlan creative, List<Answer> answers) {
     }
 
     public record ClipPlan(int order, String prompt, Long credits, List<String> problems, String generationId,
@@ -94,7 +90,7 @@ public class EpisodeService {
     private final GenerationProvenanceRepository provenance;
     private final MongoTemplate mongo;
 
-    public EpisodeService(ProductionService productions, ProductionRepository repository, PageService pages,
+    public ShotListService(ProductionService productions, ProductionRepository repository, PageService pages,
             FormatService formats, AssetService assets, Drafter drafter, GenerationService generations,
             RunningHubGenerationService workflows, StillImages images, CreditEstimator estimator,
             StorageService storage, GenerationProvenanceRepository provenance, MongoTemplate mongo) {
@@ -114,7 +110,7 @@ public class EpisodeService {
     }
 
     /** Creates a production that keeps the format as it is now. */
-    public Episode create(User user, String pageId, FromFormatRequest request) {
+    public ShotList create(User user, String pageId, FromFormatRequest request) {
         Page page = pages.get(user, pageId);
         Format format = formats.get(user, pageId);
         if (format.storyPattern().isBlank()) {
@@ -143,24 +139,30 @@ public class EpisodeService {
                 answers, List.of(), 1);
         Production production = productions.load(user, pageId, created.id());
         mongo.updateFirst(owned(user, production.id()), Update.update("creative", creative), Production.class);
-        return episode(production.id(), creative);
+        return shotList(production.id(), creative);
     }
 
-    public Episode get(User user, String pageId, String id) {
-        return episode(id, productions.load(user, pageId, id).creative());
+    public ShotList get(User user, String pageId, String id) {
+        return shotList(id, productions.load(user, pageId, id).creative());
     }
 
     /** Drafts a new shot list that follows the story pattern. */
-    public Episode draftShotList(User user, String pageId, String id, Long version) {
+    public ShotList draftShotList(User user, String pageId, String id, Long version) {
         Production production = require(user, pageId, id, version);
         CreativePlan creative = production.creative();
-        CreativePlan.Snapshot format = creative.format();
-        List<Asset> members = members(user, pageId, format);
+        CreativePlan.Snapshot format = styled(user, pageId, production);
+        List<Asset> members = members(user, pageId, id, format);
 
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("direction", format.card());
+        if (production.brief() != null && !production.brief().isBlank()) {
+            data.put("brief", production.brief());
+        }
+        if (production.goal() != null && !production.goal().isBlank()) {
+            data.put("goal", production.goal());
+        }
         data.put("storyPattern", format.storyPattern());
-        data.put("answers", episode(id, creative).answers());
+        data.put("answers", shotList(id, creative).answers());
         data.put("clipCount", format.videoSettings().clipCount());
         data.put("secondsPerClip", format.videoSettings().duration());
         data.put("assets", members.stream().map(asset -> Map.of("id", asset.id(), "type", asset.type().name(),
@@ -202,13 +204,13 @@ public class EpisodeService {
     }
 
     /** Replaces the shot list. A clip whose content is unchanged keeps its generation. */
-    public Episode saveShotList(User user, String pageId, String id, ShotListRequest request) {
+    public ShotList saveShotList(User user, String pageId, String id, ShotListRequest request) {
         Production production = require(user, pageId, id, request.version());
         CreativePlan creative = production.creative();
         if (request.clips() == null || request.clips().size() > 12) {
             throw Inputs.invalid("A shot list has at most 12 clips");
         }
-        List<String> known = assets.entities(user, pageId).stream().map(Asset::id).toList();
+        List<String> known = assets.entities(user, pageId, id).stream().map(Asset::id).toList();
         List<CreativePlan.Clip> clips = new ArrayList<>();
         for (ClipEdit edit : request.clips()) {
             CreativePlan.Clip previous = creative.clips().stream()
@@ -239,8 +241,8 @@ public class EpisodeService {
     public Plan plan(User user, String pageId, String id) {
         Production production = require(user, pageId, id, null);
         CreativePlan creative = production.creative();
-        CreativePlan.Snapshot format = creative.format();
-        List<Asset> members = members(user, pageId, format);
+        CreativePlan.Snapshot format = styled(user, pageId, production);
+        List<Asset> members = members(user, pageId, id, format);
 
         List<String> ids = new ArrayList<>();
         creative.clips().forEach(clip -> {
@@ -277,12 +279,12 @@ public class EpisodeService {
     }
 
     /** Generates one clip with exactly the prompt the user approved. */
-    public Episode generateClip(User user, String pageId, String id, int order, GenerateRequest request) {
+    public ShotList generateClip(User user, String pageId, String id, int order, GenerateRequest request) {
         Production production = require(user, pageId, id, required(request.version()));
         CreativePlan creative = production.creative();
-        CreativePlan.Snapshot format = creative.format();
+        CreativePlan.Snapshot format = styled(user, pageId, production);
         CreativePlan.Clip clip = clip(creative, order);
-        List<Asset> ordered = PromptComposer.referenceOrder(clip.assetIds(), members(user, pageId, format));
+        List<Asset> ordered = PromptComposer.referenceOrder(clip.assetIds(), members(user, pageId, id, format));
         String prompt = prompt(format, clip, ordered);
         if (!prompt.equals(request.prompt())) {
             throw Inputs.conflict("The prompt changed since you approved it. Review the plan again.");
@@ -306,7 +308,7 @@ public class EpisodeService {
         }
 
         String generationId = UUID.randomUUID().toString();
-        Episode saved = save(user, production, creative.withClips(replace(creative, new CreativePlan.Clip(clip.id(),
+        ShotList saved = save(user, production, creative.withClips(replace(creative, new CreativePlan.Clip(clip.id(),
                 clip.order(), clip.action(), clip.camera(), clip.assetIds(), clip.seconds(), clip.prompt(),
                 generationId, clip.frameGenerationId()))));
         try {
@@ -321,12 +323,12 @@ public class EpisodeService {
     }
 
     /** Generates the first frame of a clip. */
-    public Episode generateFrame(User user, String pageId, String id, int order, GenerateRequest request) {
+    public ShotList generateFrame(User user, String pageId, String id, int order, GenerateRequest request) {
         Production production = require(user, pageId, id, required(request.version()));
         CreativePlan creative = production.creative();
-        CreativePlan.Snapshot format = creative.format();
+        CreativePlan.Snapshot format = styled(user, pageId, production);
         CreativePlan.Clip clip = clip(creative, order);
-        List<Asset> ordered = PromptComposer.referenceOrder(clip.assetIds(), members(user, pageId, format));
+        List<Asset> ordered = PromptComposer.referenceOrder(clip.assetIds(), members(user, pageId, id, format));
         String prompt = Inputs.required(request.prompt(), "prompt", MAX_PROMPT);
         String model = request.model() == null || request.model().isBlank() ? format.imageModel() : request.model();
         if (!images.models().contains(model)) {
@@ -339,7 +341,7 @@ public class EpisodeService {
         }
 
         String generationId = UUID.randomUUID().toString();
-        Episode saved = save(user, production, creative.withClips(replace(creative, withFrame(clip, generationId))));
+        ShotList saved = save(user, production, creative.withClips(replace(creative, withFrame(clip, generationId))));
         try {
             images.start(generationId, user, pageId, model, format.videoSettings().aspectRatio(), prompt, references);
         } catch (RuntimeException exception) {
@@ -351,7 +353,7 @@ public class EpisodeService {
     }
 
     /** Uses an existing image as a clip's first frame, or clears it. */
-    public Episode setFrame(User user, String pageId, String id, int order, FrameRequest request) {
+    public ShotList setFrame(User user, String pageId, String id, int order, FrameRequest request) {
         Production production = require(user, pageId, id, required(request.version()));
         CreativePlan creative = production.creative();
         CreativePlan.Clip clip = clip(creative, order);
@@ -375,11 +377,27 @@ public class EpisodeService {
         return creative.clips().stream().map(clip -> clip.id().equals(changed.id()) ? changed : clip).toList();
     }
 
-    private List<Asset> members(User user, String pageId, CreativePlan.Snapshot format) {
-        return assets.entities(user, pageId).stream()
+    /** The assets the format names, plus those made for this production. Styles are not drawn as a subject. */
+    private List<Asset> members(User user, String pageId, String productionId, CreativePlan.Snapshot format) {
+        return assets.entities(user, pageId, productionId).stream()
+                .filter(asset -> asset.type() != Asset.Type.STYLE)
                 .filter(asset -> format.assetIds().isEmpty() || format.assetIds().contains(asset.id())
+                        || asset.scope() == Asset.Scope.PRODUCTION
                         || format.videoMode() == Format.VideoMode.FIRST_FRAME)
                 .toList();
+    }
+
+    /** The production's format snapshot with its style overrides applied, except where the page locks a field. */
+    private CreativePlan.Snapshot styled(User user, String pageId, Production production) {
+        CreativePlan.Snapshot format = production.creative().format();
+        if (production.styleOverride().isEmpty()) {
+            return format;
+        }
+        StyleBible page = pages.get(user, pageId).styleBible();
+        return new CreativePlan.Snapshot(
+                format.card().overriddenBy(production.styleOverride(), page == null ? List.of() : page.lockedFields()),
+                format.storyPattern(), format.questions(), format.videoMode(), format.videoSettings(),
+                format.imageModel(), format.assetIds());
     }
 
     private static String prompt(CreativePlan.Snapshot format, CreativePlan.Clip clip, List<Asset> ordered) {
@@ -459,8 +477,9 @@ public class EpisodeService {
         CreativePlan creative = production.creative();
         provenance.save(new GenerationProvenance(generationId, user.id(), production.pageId(), production.id(), order,
                 creative.formatId(), creative.formatVersion(),
-                used.stream().map(asset -> new GenerationProvenance.AssetRef(asset.id(), asset.version())).toList(),
-                Instant.now()));
+                used.stream().map(asset -> new GenerationProvenance.AssetRef(asset.id(), asset.version(), null))
+                        .toList(),
+                Instant.now(), null));
         repository.appendGeneration(production.id(), generationId, Instant.now());
     }
 
@@ -492,11 +511,11 @@ public class EpisodeService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Clip not found"));
     }
 
-    private Episode save(User user, Production production, CreativePlan next) {
+    private ShotList save(User user, Production production, CreativePlan next) {
         if (!write(user, production.id(), next, production.creative().version())) {
             throw Inputs.conflict("The shot list changed since you opened it. Reload and try again.");
         }
-        return episode(production.id(), next);
+        return shotList(production.id(), next);
     }
 
     /** Replaces only the plan, so generations appended meanwhile are kept. */
@@ -510,9 +529,9 @@ public class EpisodeService {
         return new Query(Criteria.where("_id").is(productionId).and("userId").is(user.id()));
     }
 
-    private static Episode episode(String productionId, CreativePlan creative) {
+    private static ShotList shotList(String productionId, CreativePlan creative) {
         if (creative == null) {
-            return new Episode(productionId, null, List.of());
+            return new ShotList(productionId, null, List.of());
         }
         List<Answer> answers = new ArrayList<>();
         creative.format().questions().forEach(question -> answers.add(new Answer(question.label(),
@@ -521,7 +540,7 @@ public class EpisodeService {
         if (idea != null && !idea.isBlank()) {
             answers.add(new Answer("Idea", idea));
         }
-        return new Episode(productionId, creative, answers);
+        return new ShotList(productionId, creative, answers);
     }
 
     private static String orAuto(String answer) {

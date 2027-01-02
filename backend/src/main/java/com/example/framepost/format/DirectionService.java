@@ -29,14 +29,22 @@ import com.example.framepost.page.PageService;
 @Service
 public class DirectionService {
 
-    static final Set<String> FIELDS = Set.of("look", "motion", "tone", "never", "aspectRatio");
+    public static final Set<String> FIELDS =
+            Set.of("look", "motion", "tone", "never", "aspectRatio", "audience", "palette", "always");
 
     private static final int MAX_SCREENSHOTS = 8;
     private static final long MAX_SCREENSHOT_BYTES = 20L * 1024 * 1024;
     private static final long MAX_TOTAL_BYTES = 40L * 1024 * 1024;
 
     public record CardRequest(String look, String motion, String tone, List<String> never, String aspectRatio,
-            StyleChoices choices, String idea, Long version) {
+            StyleChoices choices, String idea, Long version, String audience, String palette, List<String> always,
+            List<String> lockedFields) {
+
+        /** A request that leaves the audience, palette, things to always do and locks as they are. */
+        public CardRequest(String look, String motion, String tone, List<String> never, String aspectRatio,
+                StyleChoices choices, String idea, Long version) {
+            this(look, motion, tone, never, aspectRatio, choices, idea, version, null, null, null, null);
+        }
     }
 
     public record FeedbackRequest(String feedback, List<FeedbackClip> clips) {
@@ -95,10 +103,24 @@ public class DirectionService {
                 !java.util.Objects.equals(choices.frame(), previous.frame()), options.aspectRatio(choices), edited);
         List<String> never = existing.never();
         if (request.never() != null) {
-            never = never(request.never());
+            never = rules(request.never(), "never");
             if (!never.equals(existing.never())) {
                 edited.add("never");
             }
+        }
+        List<String> always = existing.always();
+        if (request.always() != null) {
+            always = rules(request.always(), "always");
+            if (!always.equals(existing.always())) {
+                edited.add("always");
+            }
+        }
+        String audience = field("audience", request.audience(), existing.audience(), false, null, edited);
+        String palette = field("palette", request.palette(), existing.palette(), false, null, edited);
+        List<String> locked = request.lockedFields() == null ? existing.lockedFields()
+                : request.lockedFields().stream().distinct().toList();
+        if (!FIELDS.containsAll(locked)) {
+            throw Inputs.invalid("Unknown card field");
         }
         if (!aspectRatio.isEmpty() && !List.of("9:16", "16:9", "1:1").contains(aspectRatio)) {
             throw Inputs.invalid("Frame must be 9:16, 16:9 or 1:1");
@@ -106,7 +128,7 @@ public class DirectionService {
         return new StyleBible(look, motion, tone, never, aspectRatio, choices, List.copyOf(edited),
                 existing.conflicts(),
                 request.idea() == null ? existing.idea() : Inputs.text(request.idea(), "idea", 2000),
-                existing.version() + 1);
+                existing.version() + 1, audience, palette, always, locked);
     }
 
     private static String field(String name, String requested, String current, boolean choiceChanged,
@@ -182,9 +204,8 @@ public class DirectionService {
         if (choices.frame() != null) {
             chosen.add("aspectRatio");
         }
-        java.util.function.Predicate<String> replace = name -> single
-                ? name.equals(only)
-                : !edited.contains(name) && !chosen.contains(name);
+        java.util.function.Predicate<String> replace = name -> !existing.lockedFields().contains(name)
+                && (single ? name.equals(only) : !edited.contains(name) && !chosen.contains(name));
 
         String look = replace.test("look") ? Inputs.clip(card.path("look").asText(), 1500) : existing.look();
         String motion = replace.test("motion")
@@ -200,8 +221,15 @@ public class DirectionService {
         }
         List<String> conflicts = single ? existing.conflicts()
                 : texts(draft.path("conflicts")).stream().limit(5).map(item -> Inputs.clip(item, 300)).toList();
+        String audience = replace.test("audience") && card.has("audience")
+                ? Inputs.clip(card.path("audience").asText(), 1500) : existing.audience();
+        String palette = replace.test("palette") && card.has("palette")
+                ? Inputs.clip(card.path("palette").asText(), 1500) : existing.palette();
+        List<String> always = replace.test("always") && card.has("always")
+                ? texts(card.path("always")).stream().limit(20).map(item -> Inputs.clip(item, 200)).toList()
+                : existing.always();
         return new StyleBible(look, motion, tone, never, aspectRatio, choices, List.copyOf(edited), conflicts,
-                idea, existing.version() + 1);
+                idea, existing.version() + 1, audience, palette, always, existing.lockedFields());
     }
 
     /** Proposes one change to the card, an asset or the pattern. Nothing is saved. */
@@ -242,6 +270,9 @@ public class DirectionService {
                 case "motion" -> card.motion();
                 case "tone" -> card.tone();
                 case "never" -> String.join("\n", card.never());
+                case "audience" -> card.audience();
+                case "palette" -> card.palette();
+                case "always" -> String.join("\n", card.always());
                 default -> throw unusable();
             };
             default -> throw unusable();
@@ -275,11 +306,12 @@ public class DirectionService {
         return page.styleBible() == null ? StyleBible.EMPTY : page.styleBible();
     }
 
-    private static List<String> never(List<String> values) {
+    private static List<String> rules(List<String> values, String name) {
         List<String> clean = values.stream().filter(value -> value != null && !value.isBlank())
-                .map(value -> Inputs.text(value, "never", 200)).distinct().toList();
+                .map(value -> Inputs.text(value, name, 200)).distinct().toList();
         if (clean.size() > 20) {
-            throw Inputs.invalid("List at most 20 things to avoid");
+            throw Inputs.invalid("never".equals(name)
+                    ? "List at most 20 things to avoid" : "List at most 20 things to always do");
         }
         return clean;
     }
@@ -354,7 +386,9 @@ public class DirectionService {
         mode.putArray("enum").add("FIRST_FRAME").add("REFERENCES");
         return Drafter.object(
                 "card", Drafter.object("look", Drafter.string(), "motion", Drafter.string(), "tone",
-                        Drafter.string(), "never", Drafter.array(Drafter.string()), "aspectRatio", ratio),
+                        Drafter.string(), "never", Drafter.array(Drafter.string()), "aspectRatio", ratio,
+                        "audience", Drafter.string(), "palette", Drafter.string(), "always",
+                        Drafter.array(Drafter.string())),
                 "storyPattern", Drafter.string(),
                 "videoMode", mode,
                 "questions", Drafter.array(Drafter.object("label", Drafter.string(), "allowAuto",

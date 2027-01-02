@@ -2,12 +2,14 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useConfirm } from "../ConfirmDialog";
 import {
+  ASSET_ATTRIBUTES,
   addReference,
   createAsset,
   deleteAsset,
   errorMessage,
   generateAssetImage,
   getImagePlan,
+  librarySource,
   listAssets,
   removeReference,
   setPrimaryReference,
@@ -17,26 +19,60 @@ import {
   type ImagePlan,
 } from "../../creativeApi";
 import { getGeneration } from "../../generationApi";
-import type { Generation } from "../../types";
+import { listProductions } from "../../productionApi";
+import type { Generation, Production } from "../../types";
+import { LibraryPicker } from "../library/LibraryPicker";
+import { ASSET_TYPES } from "./SaveAsAssetDialog";
 
-const TYPES: { id: AssetType; label: string }[] = [
-  { id: "CHARACTER", label: "Character" },
-  { id: "LOCATION", label: "Location" },
-  { id: "PROP", label: "Prop" },
-];
+type AssetForm = {
+  type: AssetType;
+  name: string;
+  promptDescription: string;
+  attributes: Record<string, string>;
+  variants: { id?: string; name: string; description: string }[];
+};
 
-const EMPTY = { type: "CHARACTER" as AssetType, name: "", promptDescription: "" };
+const EMPTY: AssetForm = {
+  type: "CHARACTER",
+  name: "",
+  promptDescription: "",
+  attributes: {},
+  variants: [],
+};
 
-/** The recurring cast, locations and props of a page with their reference images. */
+const toForm = (asset: Asset): AssetForm => ({
+  type: asset.type,
+  name: asset.name,
+  promptDescription: asset.promptDescription,
+  attributes: asset.attributes,
+  variants: asset.variants,
+});
+
+/** Only the fields the chosen type has are sent. */
+const toInput = (form: AssetForm) => ({
+  ...form,
+  attributes: Object.fromEntries(
+    ASSET_ATTRIBUTES[form.type]
+      .map(({ key }) => [key, form.attributes[key] ?? ""])
+      .filter(([, value]) => value.trim()),
+  ),
+});
+
+/** The recurring characters, locations, props and styles of a page with their reference images. */
 export function CastPanel({ pageId }: { pageId: string }) {
   const [assets, setAssets] = useState<Asset[] | null>(null);
+  const [productions, setProductions] = useState<Production[]>([]);
   const [draft, setDraft] = useState(EMPTY);
+  const [productionId, setProductionId] = useState("");
   const [error, setError] = useState("");
   const { confirm, dialog } = useConfirm();
 
   useEffect(() => {
     listAssets(pageId)
       .then(setAssets)
+      .catch((caught) => setError(errorMessage(caught)));
+    listProductions(pageId)
+      .then(setProductions)
       .catch((caught) => setError(errorMessage(caught)));
   }, [pageId]);
 
@@ -52,7 +88,10 @@ export function CastPanel({ pageId }: { pageId: string }) {
     event.preventDefault();
     setError("");
     try {
-      const created = await createAsset(pageId, draft);
+      const created = await createAsset(pageId, {
+        ...toInput(draft),
+        productionId: productionId || undefined,
+      });
       setAssets((current) => [...(current ?? []), created]);
       setDraft(EMPTY);
     } catch (caught) {
@@ -84,23 +123,45 @@ export function CastPanel({ pageId }: { pageId: string }) {
         </p>
       )}
       {assets === null ? (
-        <p className="status">Loading cast...</p>
+        <p className="status">Loading assets...</p>
       ) : assets.length === 0 ? (
-        <p className="status">No characters, locations or props yet.</p>
+        <p className="status">No characters, locations, props or styles yet.</p>
       ) : (
         assets.map((asset) => (
           <AssetCard
             key={`${asset.id}:${asset.version}`}
             pageId={pageId}
             asset={asset}
+            onlyFor={
+              asset.scope === "PRODUCTION"
+                ? (productions.find((item) => item.id === asset.scopeId)?.name ??
+                  "one production")
+                : null
+            }
             onChange={replace}
             onDelete={() => void remove(asset)}
           />
         ))
       )}
       <form className="creative-form creative-card" onSubmit={add}>
-        <h4>Add to the cast</h4>
+        <h4>Add an asset</h4>
         <AssetFields value={draft} onChange={setDraft} />
+        {productions.length > 0 && (
+          <label>
+            <span>Available to</span>
+            <select
+              value={productionId}
+              onChange={(event) => setProductionId(event.target.value)}
+            >
+              <option value="">The whole page</option>
+              {productions.map((item) => (
+                <option key={item.id} value={item.id}>
+                  Only {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="creative-actions">
           <button type="submit" className="secondary-button">
             Add
@@ -116,9 +177,17 @@ function AssetFields({
   value,
   onChange,
 }: {
-  value: typeof EMPTY;
-  onChange: (value: typeof EMPTY) => void;
+  value: AssetForm;
+  onChange: (value: AssetForm) => void;
 }) {
+  const changeVariant = (index: number, change: Partial<AssetForm["variants"][number]>) =>
+    onChange({
+      ...value,
+      variants: value.variants.map((variant, position) =>
+        position === index ? { ...variant, ...change } : variant,
+      ),
+    });
+
   return (
     <>
       <div className="creative-row">
@@ -130,7 +199,7 @@ function AssetFields({
               onChange({ ...value, type: event.target.value as AssetType })
             }
           >
-            {TYPES.map((type) => (
+            {ASSET_TYPES.map((type) => (
               <option key={type.id} value={type.id}>
                 {type.label}
               </option>
@@ -159,6 +228,76 @@ function AssetFields({
           }
         />
       </label>
+      <details>
+        <summary>Details and variants</summary>
+        <div className="creative-form">
+          {ASSET_ATTRIBUTES[value.type].map(({ key, label }) => (
+            <label key={key}>
+              <span>{label}</span>
+              <input
+                maxLength={500}
+                value={value.attributes[key] ?? ""}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    attributes: { ...value.attributes, [key]: event.target.value },
+                  })
+                }
+              />
+            </label>
+          ))}
+          {value.variants.map((variant, index) => (
+            <div className="creative-row" key={variant.id ?? index}>
+              <label>
+                <span>Variant name</span>
+                <input
+                  required
+                  maxLength={80}
+                  value={variant.name}
+                  onChange={(event) => changeVariant(index, { name: event.target.value })}
+                />
+              </label>
+              <label>
+                <span>What changes</span>
+                <input
+                  required
+                  maxLength={500}
+                  value={variant.description}
+                  onChange={(event) =>
+                    changeVariant(index, { description: event.target.value })
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                className="secondary-button small-button"
+                onClick={() =>
+                  onChange({
+                    ...value,
+                    variants: value.variants.filter((_, position) => position !== index),
+                  })
+                }
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          {value.variants.length < 10 && (
+            <button
+              type="button"
+              className="secondary-button small-button"
+              onClick={() =>
+                onChange({
+                  ...value,
+                  variants: [...value.variants, { name: "", description: "" }],
+                })
+              }
+            >
+              Add variant
+            </button>
+          )}
+        </div>
+      </details>
     </>
   );
 }
@@ -166,28 +305,27 @@ function AssetFields({
 function AssetCard({
   pageId,
   asset,
+  onlyFor,
   onChange,
   onDelete,
 }: {
   pageId: string;
   asset: Asset;
+  onlyFor: string | null;
   onChange: (asset: Asset) => void;
   onDelete: () => void;
 }) {
-  const [form, setForm] = useState({
-    type: asset.type,
-    name: asset.name,
-    promptDescription: asset.promptDescription,
-  });
+  const [form, setForm] = useState(() => toForm(asset));
+  const [variantId, setVariantId] = useState("");
+  const [picking, setPicking] = useState(false);
   const [plan, setPlan] = useState<ImagePlan | null>(null);
   const [candidates, setCandidates] = useState<Generation[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const dirty =
-    form.type !== asset.type ||
-    form.name !== asset.name ||
-    form.promptDescription !== asset.promptDescription;
+  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(asset));
+  const variantName = (id: string | null) =>
+    asset.variants.find((variant) => variant.id === id)?.name;
 
   const candidateIds = asset.candidateGenerationIds.slice(0, 6).join(",");
   const [poll, setPoll] = useState(0);
@@ -237,10 +375,11 @@ function AssetCard({
         onSubmit={(event) => {
           event.preventDefault();
           void change(() =>
-            updateAsset(pageId, asset.id, { ...form, version: asset.version }),
+            updateAsset(pageId, asset.id, { ...toInput(form), version: asset.version }),
           );
         }}
       >
+        {onlyFor && <p className="status">Only for {onlyFor}</p>}
         <AssetFields value={form} onChange={setForm} />
         <div className="creative-actions">
           {dirty && (
@@ -334,11 +473,58 @@ function AssetCard({
         </p>
       )}
 
+      <div className="creative-actions">
+        {asset.variants.length > 0 && (
+          <label>
+            <span>New images are for </span>
+            <select value={variantId} onChange={(event) => setVariantId(event.target.value)}>
+              <option value="">Default look</option>
+              {asset.variants.map((variant) => (
+                <option key={variant.id} value={variant.id}>
+                  {variant.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button
+          type="button"
+          className="secondary-button small-button"
+          disabled={busy || dirty}
+          onClick={() => setPicking(true)}
+        >
+          Add from Library
+        </button>
+      </div>
+      {picking && (
+        <LibraryPicker
+          pageId={pageId}
+          accept={[]}
+          mediaTypes={["image"]}
+          limit={1}
+          onClose={() => setPicking(false)}
+          onSelect={([item]) => {
+            setPicking(false);
+            if (item) {
+              void change(() =>
+                addReference(pageId, asset.id, {
+                  ...librarySource(item),
+                  variantId: variantId || undefined,
+                }),
+              );
+            }
+          }}
+        />
+      )}
+
       {asset.references.length > 0 && (
         <ul className="creative-thumbs" aria-label={`${asset.name} reference images`}>
           {asset.references.map((reference) => (
             <li key={reference.id}>
               <img src={reference.url} alt={`${asset.name} reference`} />
+              {variantName(reference.variantId) && (
+                <span className="status">{variantName(reference.variantId)}</span>
+              )}
               {reference.primary ? (
                 <span className="status">In use</span>
               ) : (
@@ -387,7 +573,12 @@ function AssetCard({
                       className="primary-button small-button"
                       disabled={busy || dirty}
                       onClick={() =>
-                        void change(() => addReference(pageId, asset.id, item.id))
+                        void change(() =>
+                          addReference(pageId, asset.id, {
+                            generationId: item.id,
+                            variantId: variantId || undefined,
+                          }),
+                        )
                       }
                     >
                       Approve

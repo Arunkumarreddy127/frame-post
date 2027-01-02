@@ -1,4 +1,4 @@
-package com.example.framepost.episode;
+package com.example.framepost.production;
 
 import org.springframework.data.mongodb.repository.MongoRepository;
 

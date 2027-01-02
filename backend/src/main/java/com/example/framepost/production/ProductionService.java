@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,6 +28,7 @@ public class ProductionService {
     private final ProductionRepository productions;
     private final GenerationService generations;
     private final PageService pageService;
+    private ApplicationEventPublisher events;
 
     public ProductionService(
             ProductionRepository productions,
@@ -55,7 +58,12 @@ public class ProductionService {
             String coverUrl,
             String coverMediaType,
             Instant createdAt,
-            Instant updatedAt
+            Instant updatedAt,
+            String brief,
+            String goal,
+            Production.Status status,
+            java.util.Map<String, String> styleOverride,
+            long version
     ) {
     }
 
@@ -115,13 +123,32 @@ public class ProductionService {
                 existing.generationIds(),
                 existing.createdAt(),
                 Instant.now(),
-                existing.creative()));
+                existing.creative(),
+                existing.brief(),
+                existing.goal(),
+                existing.status(),
+                existing.styleOverride(),
+                existing.version(),
+                existing.assetRequirements()));
         return toResponses(user, pageId, List.of(updated)).get(0);
     }
 
     public void delete(User user, String pageId, String id) {
+        delete(user, pageId, id, false);
+    }
+
+    /** Assets made for the production move to its page unless {@code deleteAssets} is set. */
+    public void delete(User user, String pageId, String id, boolean deleteAssets) {
         Production production = load(user, pageId, id);
         productions.delete(production);
+        if (events != null && pageId != null) {
+            events.publishEvent(new ProductionDeletedEvent(user.id(), pageId, id, deleteAssets));
+        }
+    }
+
+    @Autowired
+    public void setEvents(ApplicationEventPublisher events) {
+        this.events = events;
     }
 
     /** Members of a production in order. Members whose generation is gone are omitted. */
@@ -222,7 +249,12 @@ public class ProductionService {
                 cover == null ? null : cover.url(),
                 cover == null ? null : cover.mediaType(),
                 production.createdAt(),
-                production.updatedAt());
+                production.updatedAt(),
+                production.brief(),
+                production.goal(),
+                production.status(),
+                production.styleOverride(),
+                production.version());
     }
 
     static String requiredText(String value, String field, int maxLength) {

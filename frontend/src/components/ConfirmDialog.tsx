@@ -6,6 +6,8 @@ export type ConfirmOptions = {
   message: string;
   confirmLabel?: string;
   danger?: boolean;
+  /** An optional unchecked box; `onChange` reports what the user picked. */
+  checkbox?: { label: string; onChange: (checked: boolean) => void };
 };
 
 type PendingConfirm = ConfirmOptions & { resolve: (accepted: boolean) => void };
@@ -20,6 +22,7 @@ function ConfirmDialog({
   message,
   confirmLabel = "Confirm",
   danger = false,
+  checkbox,
   onAnswer,
 }: ConfirmDialogProps) {
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -38,7 +41,8 @@ function ConfirmDialog({
       return;
     }
     if (event.key !== "Tab") return;
-    const first = cancelButton.current;
+    const first =
+      event.currentTarget.querySelector<HTMLElement>("input") ?? cancelButton.current;
     const last = confirmButton.current;
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
@@ -67,6 +71,15 @@ function ConfirmDialog({
         <p id="confirm-dialog-message" className="status">
           {message}
         </p>
+        {checkbox && (
+          <label className="confirm-dialog-checkbox">
+            <input
+              type="checkbox"
+              onChange={(event) => checkbox.onChange(event.target.checked)}
+            />
+            <span>{checkbox.label}</span>
+          </label>
+        )}
         <div className="confirm-dialog-actions">
           <button
             ref={cancelButton}
@@ -118,6 +131,7 @@ export function useConfirm(): {
       message={pending.message}
       confirmLabel={pending.confirmLabel}
       danger={pending.danger}
+      checkbox={pending.checkbox}
       onAnswer={answer}
     />
   ) : null;

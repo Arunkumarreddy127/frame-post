@@ -20,7 +20,8 @@ public record ChatConversation(
         Instant createdAt,
         Instant updatedAt,
         List<String> instructionFileIds,
-        ChatUsage tokenUsage
+        ChatUsage tokenUsage,
+        ChatFocus focus
 ) {
 
     @PersistenceCreator
@@ -39,7 +40,7 @@ public record ChatConversation(
             Instant updatedAt,
             List<String> instructionFileIds
     ) {
-        this(id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, ChatUsage.zero());
+        this(id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, ChatUsage.zero(), null);
     }
 
     public ChatConversation(
@@ -51,20 +52,25 @@ public record ChatConversation(
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, userId, pageId, title, model, createdAt, updatedAt, List.of(), ChatUsage.zero());
+        this(id, userId, pageId, title, model, createdAt, updatedAt, List.of(), ChatUsage.zero(), null);
     }
 
     ChatConversation with(String title, String model, Instant updatedAt) {
         return new ChatConversation(
-                id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, tokenUsage);
+                id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, tokenUsage, focus);
     }
 
     ChatConversation withInstructionFileIds(List<String> ids, Instant updatedAt) {
-        return new ChatConversation(id, userId, pageId, title, model, createdAt, updatedAt, ids, tokenUsage);
+        return new ChatConversation(id, userId, pageId, title, model, createdAt, updatedAt, ids, tokenUsage, focus);
+    }
+
+    ChatConversation withFocus(ChatFocus next, Instant updatedAt) {
+        return new ChatConversation(
+                id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, tokenUsage, next);
     }
 
     ChatConversation addUsage(ChatUsage usage, String model, Instant updatedAt) {
-        return new ChatConversation(
-                id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds, tokenUsage.plus(usage));
+        return new ChatConversation(id, userId, pageId, title, model, createdAt, updatedAt, instructionFileIds,
+                tokenUsage.plus(usage), focus);
     }
 }

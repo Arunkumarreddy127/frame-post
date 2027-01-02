@@ -27,6 +27,10 @@ import com.example.framepost.chat.ChatRunHooks;
 import com.example.framepost.chat.ChatService;
 import com.example.framepost.generation.GenerationResponse;
 import com.example.framepost.generation.GenerationService;
+import com.example.framepost.agent.context.AgentHistory;
+import com.example.framepost.agent.context.ContextAssembler;
+import com.example.framepost.agent.context.ContextSnapshot;
+import com.example.framepost.chat.ChatFocus;
 import com.example.framepost.production.ProductionService;
 
 /** Starting, steering, deciding on and ending runs. Every method checks that the run belongs to the user. */
@@ -41,7 +45,7 @@ public class AgentRunService implements ChatRunHooks {
 
     public enum SendMode { STEER, QUEUE, STOP_AND_SEND }
 
-    public record StartRequest(String content, String model, AgentMode mode, String productionId,
+    public record StartRequest(String content, String model, AgentMode mode, ChatFocus focus,
             List<String> attachmentKeys, String editMessageId, String retryMessageId) {
     }
 
@@ -57,7 +61,7 @@ public class AgentRunService implements ChatRunHooks {
             AgentRun.BudgetRequest budgetRequest, AgentRun.Budget budget, List<Map<String, String>> proposals,
             List<AgentRun.FollowUp> steering, List<AgentRun.FollowUp> queued, String limitReached, String error,
             long lastEventSequence, Instant createdAt, Instant finishedAt, List<ActionView> actions,
-            long balanceCredits) {
+            long balanceCredits, ContextSnapshot context) {
     }
 
     private final AgentStore store;
@@ -71,11 +75,15 @@ public class AgentRunService implements ChatRunHooks {
     private final GenerationService generations;
     private final CreditService credits;
     private final UserRepository users;
+    private final ContextAssembler contexts;
+    private final AgentHistory history;
 
     public AgentRunService(AgentStore store, AgentEventStream events, AgentActionService actions,
             AgentLimitsService limits, AgentProperties properties, AgentMetrics metrics, ChatService chats,
             ProductionService productions, GenerationService generations, CreditService credits,
-            UserRepository users) {
+            UserRepository users, ContextAssembler contexts, AgentHistory history) {
+        this.history = history;
+        this.contexts = contexts;
         this.store = store;
         this.events = events;
         this.actions = actions;
@@ -99,9 +107,8 @@ public class AgentRunService implements ChatRunHooks {
         if (!enabled(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The agent is not enabled for your account");
         }
-        if (request.productionId() != null) {
-            productions.load(user, pageId, request.productionId());
-        }
+        ChatFocus requested = request.focus();
+        String productionId = focusedProduction(user, pageId, conversationId, requested);
         AgentRun run = new AgentRun();
         run.id = UUID.randomUUID().toString();
         run.userId = user.id();
@@ -109,7 +116,7 @@ public class AgentRunService implements ChatRunHooks {
         run.conversationId = conversationId;
         run.activeKey = conversationId;
         run.mode = request.mode() == null ? AgentMode.ASK : request.mode();
-        run.productionId = request.productionId();
+        run.productionId = productionId;
         run.limits = limits.forNewRun();
         // Held here so no worker claims it before the message is saved.
         run.status = AgentRunStatus.WAITING_INPUT;
@@ -131,16 +138,63 @@ public class AgentRunService implements ChatRunHooks {
             }
             throw exception;
         }
+        if (requested != null) {
+            chats.saveFocus(conversationId, requested);
+        }
 
+        AgentHistory.History past = history.build(conversationId, prompt.context());
         List<String> transcript = new ArrayList<>();
-        prompt.context().forEach(message -> transcript.add(messageRef(message.id())));
+        if (past.summary() != null) {
+            transcript.add(AgentToolRegistry.JSON.createObjectNode().put("role", "user")
+                    .put("content", past.summary()).toString());
+        }
+        past.recent().forEach(message -> transcript.add(messageRef(message.id())));
         store.updateIf(run.id, List.of(AgentRunStatus.WAITING_INPUT), new Update()
                 .set("status", AgentRunStatus.QUEUED).set("model", prompt.model())
                 .set("userMessageId", prompt.userMessageId()).set("transcript", transcript)
+                .set("historyTokens", past.tokens()).set("historyDropped", past.dropped())
                 .set("instructionFileIds", prompt.instructionFileIds()));
         metrics.count("framepost.agent.runs", "mode", run.mode.name());
         log.info("Agent run {} queued for conversation {}", run.id, conversationId);
         return view(require(user, run.id));
+    }
+
+    /** Saves the focus chosen in the composer, including "none", without sending a message. */
+    public void setFocus(User user, String pageId, String conversationId, ChatFocus focus) {
+        if (focus == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Focus is required");
+        }
+        chats.focus(user, pageId, conversationId);
+        focusedProduction(user, pageId, conversationId, focus);
+        chats.saveFocus(conversationId, focus);
+    }
+
+    /**
+     * The production a new run works on. A requested focus must belong to the user; a saved focus on a
+     * production that has since been deleted is ignored.
+     */
+    private String focusedProduction(User user, String pageId, String conversationId, ChatFocus requested) {
+        if (requested != null) {
+            if (ChatFocus.NONE.equals(requested.type())) {
+                return null;
+            }
+            if (!ChatFocus.PRODUCTION.equals(requested.type()) || requested.id() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown focus");
+            }
+            return productions.load(user, pageId, requested.id()).id();
+        }
+        ChatFocus saved = chats.focus(user, pageId, conversationId).orElse(null);
+        if (saved == null || !ChatFocus.PRODUCTION.equals(saved.type())) {
+            return null;
+        }
+        try {
+            return productions.load(user, pageId, saved.id()).id();
+        } catch (ResponseStatusException exception) {
+            if (exception.getStatusCode() != HttpStatus.NOT_FOUND) {
+                throw exception;
+            }
+            return null;
+        }
     }
 
     static String messageRef(String messageId) {
@@ -218,6 +272,22 @@ public class AgentRunService implements ChatRunHooks {
      * Ends a run once: saves the reply, closes open proposals, announces it and starts any queued message.
      * False when the run had already ended or {@code extra} no longer matches.
      */
+    /** The user saved a proposal. Counted once, for the acceptance rate. */
+    public void proposalApplied(User user, String runId, String callId) {
+        AgentRun run = require(user, runId);
+        Map<String, String> proposal = run.proposals.stream()
+                .filter(item -> callId.equals(item.get("callId"))).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Proposal not found"));
+        if (store.updateWhere(new Query(Criteria.where("_id").is(run.id).and("appliedProposals").ne(callId)),
+                new Update().push("appliedProposals", callId))) {
+            metrics.count("framepost.agent.proposals_applied", "kind", kind(proposal));
+        }
+    }
+
+    private static String kind(Map<String, String> proposal) {
+        return proposal.getOrDefault("kind", "instruction");
+    }
+
     boolean end(String runId, AgentRunStatus status, Criteria extra, Update update,
             java.util.function.Function<AgentRun, Reply> reply) {
         AgentRun before = store.finish(runId, status, extra, update).orElse(null);
@@ -233,6 +303,8 @@ public class AgentRunService implements ChatRunHooks {
         }
         actions.cancelPending(runId);
         metrics.count("framepost.agent.finished", "status", status.name());
+        before.proposals.forEach(proposal -> metrics.count("framepost.agent.proposals_made", "kind",
+                kind(proposal)));
         log.info("Agent run {} ended: {}", runId, status);
         events.publish(runId, "run_status", Map.of("status", status.name()));
         store.expireEvents(runId, Instant.now().plus(EVENT_RETENTION));
@@ -252,7 +324,7 @@ public class AgentRunService implements ChatRunHooks {
         }
         try {
             RunView next = start(user, previous.pageId, previous.conversationId, new StartRequest(
-                    previous.queued.getFirst().content(), previous.model, previous.mode, previous.productionId,
+                    previous.queued.getFirst().content(), previous.model, previous.mode, null,
                     List.of(), null, null), List.of());
             List<AgentRun.FollowUp> rest = previous.queued.subList(1, previous.queued.size());
             if (!rest.isEmpty()) {
@@ -273,7 +345,7 @@ public class AgentRunService implements ChatRunHooks {
         if (mode == SendMode.STOP_AND_SEND) {
             cancel(run);
             return start(user, run.pageId, run.conversationId,
-                    new StartRequest(text, run.model, run.mode, run.productionId, List.of(), null, null), List.of());
+                    new StartRequest(text, run.model, run.mode, null, List.of(), null, null), List.of());
         }
         String field = mode == SendMode.QUEUE ? "queued" : "steering";
         boolean added = store.updateWhere(new Query(Criteria.where("_id").is(runId)
@@ -421,6 +493,7 @@ public class AgentRunService implements ChatRunHooks {
         return new RunView(run.id, run.conversationId, run.status, run.mode, run.model, run.productionId,
                 run.userMessageId, run.replyMessageId, run.replyText, run.plan, run.activity, run.question,
                 run.budgetRequest, run.budget, run.proposals, run.steering, run.queued, run.limitReached, run.error,
-                run.nextEventSequence, run.createdAt, run.finishedAt, actionViews, credits.balance(run.userId));
+                run.nextEventSequence, run.createdAt, run.finishedAt, actionViews, credits.balance(run.userId),
+                contexts.find(run.contextSnapshotId, run.userId));
     }
 }

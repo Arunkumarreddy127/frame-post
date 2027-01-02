@@ -4,6 +4,9 @@ import { Link, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { useConfirm } from "../components/ConfirmDialog";
 import { ClipBoard } from "../components/creative/ClipBoard";
+import { confirmProductionDelete } from "../components/creative/confirmProductionDelete";
+import { LinkedAssets } from "../components/creative/LinkedAssets";
+import { ProductionBrief } from "../components/creative/ProductionBrief";
 import { LibraryPicker } from "../components/library/LibraryPicker";
 import { MediaTile } from "../components/media/MediaTile";
 import { MediaViewer } from "../components/media/MediaViewer";
@@ -174,16 +177,10 @@ export function ProductionDetailPage({
 
   async function handleDelete() {
     if (!production) return;
-    const accepted = await confirm({
-      title: "Delete this production?",
-      message: "Its items will stay in the library.",
-      confirmLabel: "Delete production",
-      danger: true,
-    });
-    if (!accepted) return;
-
     try {
-      await deleteProduction(activePageId, production.id);
+      const assets = await confirmProductionDelete(confirm, activePageId, production.id);
+      if (!assets) return;
+      await deleteProduction(activePageId, production.id, assets);
       window.location.href = activePageId ? `/pages/${activePageId}/productions` : `/productions`;
     } catch (err) {
       setError(
@@ -363,6 +360,21 @@ export function ProductionDetailPage({
       </form>
 
       {error && <div className="panel error-panel"><p className="error">{error}</p></div>}
+
+      <ProductionBrief
+        key={production.id}
+        pageId={activePageId}
+        production={production}
+        onSaved={setProduction}
+      />
+
+      {activePageId && (
+        <LinkedAssets
+          key={`assets-${production.id}`}
+          pageId={activePageId}
+          productionId={production.id}
+        />
+      )}
 
       {activePageId && (
         <ClipBoard

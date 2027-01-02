@@ -172,7 +172,7 @@ class ChatServiceTest {
         Instant now = Instant.now();
         ChatConversation conversation = new ChatConversation(
                 "conversation-id", user.id(), null, "Chat", "gpt-6-luna", now, now,
-                List.of(), new ChatUsage(100, 50, 150, 0L, new java.math.BigDecimal("0.0035")));
+                List.of(), new ChatUsage(100, 50, 150, 0L, new java.math.BigDecimal("0.0035")), null);
         ChatAttachment originalAttachment =
                 new ChatAttachment("reference.png", "image/png", 3, "chats/user/original.png");
         ChatMessage original = new ChatMessage(

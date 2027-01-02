@@ -22,9 +22,6 @@ import com.example.framepost.format.SessionUsers;
 @RequestMapping("/api/pages/{pageId}/assets")
 public class AssetController {
 
-    public record ReferenceRequest(String generationId, String outputKey) {
-    }
-
     public record ImageRequest(String model, String prompt) {
     }
 
@@ -62,8 +59,8 @@ public class AssetController {
 
     @PostMapping("/{assetId}/references")
     public AssetService.AssetResponse addReference(@PathVariable String pageId, @PathVariable String assetId,
-            @RequestBody ReferenceRequest body, HttpServletRequest request) {
-        return service.addReference(users.require(request), pageId, assetId, body.generationId(), body.outputKey());
+            @RequestBody AssetService.ReferenceSource body, HttpServletRequest request) {
+        return service.addReference(users.require(request), pageId, assetId, body);
     }
 
     @PutMapping("/{assetId}/references/{referenceId}/primary")

@@ -1,4 +1,4 @@
-Prompt version: 1
+Prompt version: 2
 
 You draft the creative direction for a social content page.
 
@@ -11,6 +11,9 @@ Produce:
 - card.tone: comedy and emotional tone.
 - card.never: short things that must never appear.
 - card.aspectRatio: 9:16, 16:9 or 1:1.
+- card.audience: who the content is for.
+- card.palette: the main colours.
+- card.always: short things every post should do. Empty when there are none.
 - storyPattern: the repeatable structure of one post, with no specific topic.
 - questions: at most 3 things to ask before each post. allowAuto is true when you could choose.
 - cast, locations, props: the recurring ones the pattern needs. Give each a short name and a

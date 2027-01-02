@@ -46,6 +46,8 @@ public class AgentRun {
     public AgentRunStatus status;
     public AgentMode mode = AgentMode.ASK;
     public String productionId;
+    /** The latest {@code ContextSnapshot} given to the model. */
+    public String contextSnapshotId;
 
     /** Set while the run is active; unique indexes on both enforce the concurrency limits. */
     public String activeKey;
@@ -57,6 +59,9 @@ public class AgentRun {
 
     /** Model input items as JSON; {@code {"messageRef": id}} stands for a stored chat message. */
     public List<String> transcript = new ArrayList<>();
+    public List<String> appliedProposals = new ArrayList<>();
+    public int historyTokens;
+    public List<String> historyDropped = new ArrayList<>();
     public List<PendingCall> pendingCalls = new ArrayList<>();
     public String replyText = "";
 

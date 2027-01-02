@@ -1,4 +1,4 @@
-package com.example.framepost.episode;
+package com.example.framepost.production;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -6,7 +6,6 @@ import java.util.List;
 
 import com.example.framepost.asset.Asset;
 import com.example.framepost.format.StyleBible;
-import com.example.framepost.production.CreativePlan;
 
 /** Builds the prompts sent to the image and video workflows from the card, the clip and its assets. */
 final class PromptComposer {
@@ -57,10 +56,12 @@ final class PromptComposer {
             ordered.forEach(asset -> line(prompt, asset.name() + ": " + asset.promptDescription()));
         }
         section(prompt, "Style", card.look());
+        section(prompt, "Palette", card.palette());
         section(prompt, "Motion", card.motion());
         section(prompt, "Mood", card.tone());
         section(prompt, "Action", clip.action());
         section(prompt, "Camera", clip.camera());
+        section(prompt, "Always", String.join(", ", card.always()));
         section(prompt, "Never", String.join(", ", card.never()));
         return prompt.toString();
     }
@@ -71,8 +72,10 @@ final class PromptComposer {
                 (asset.type() == Asset.Type.LOCATION ? "Location " : "") + asset.name() + ": "
                         + asset.promptDescription()));
         section(prompt, "Style", card.look());
+        section(prompt, "Palette", card.palette());
         section(prompt, "Scene", clip.action());
         section(prompt, "Framing", clip.camera());
+        section(prompt, "Always", String.join(", ", card.always()));
         line(prompt, "No text, captions or watermarks.");
         section(prompt, "Never", String.join(", ", card.never()));
         return prompt.toString();

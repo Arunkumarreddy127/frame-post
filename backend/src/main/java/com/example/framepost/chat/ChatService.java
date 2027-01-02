@@ -117,7 +117,7 @@ public class ChatService {
             beforeSave.run();
             truncate(conversation, history.subList(index, history.size()));
             return agentPrompt(conversation.with(conversation.title(), model, Instant.now()), model, prompt.id(),
-                    resolveInstructions(user, pageId, conversation));
+                    instructionService.getAllForScope(user.id(), pageId));
         }
         String model = validateModel(request.model());
         if (editMessageId != null) {
@@ -133,7 +133,7 @@ public class ChatService {
             messages.save(new ChatMessage(original.id(), original.conversationId(), original.role(), content,
                     original.model(), ChatMessageStatus.COMPLETED, original.createdAt(), original.attachments()));
             return agentPrompt(conversation.with(conversation.title(), model, Instant.now()), model, original.id(),
-                    resolveInstructions(user, pageId, conversation));
+                    instructionService.getAllForScope(user.id(), pageId));
         }
         String content = validateContent(request.content(), uploads, libraryKeys);
         List<InstructionFile> instructionFiles = instructionService.getAllForScope(user.id(), pageId);
@@ -153,8 +153,15 @@ public class ChatService {
         return agentPrompt(updated, model, messageId, instructionFiles);
     }
 
-    private List<InstructionFile> resolveInstructions(User user, String pageId, ChatConversation conversation) {
-        return instructionService.resolveSelected(user.id(), pageId, conversation.instructionFileIds());
+    /** The conversation's saved focus; empty when never set or the conversation is not the user's. */
+    public Optional<ChatFocus> focus(User user, String pageId, String conversationId) {
+        validateScope(user, pageId);
+        return Optional.ofNullable(findConversation(user, pageId, conversationId).focus());
+    }
+
+    public void saveFocus(String conversationId, ChatFocus focus) {
+        conversations.findById(conversationId)
+                .ifPresent(conversation -> conversations.save(conversation.withFocus(focus, Instant.now())));
     }
 
     private AgentPrompt agentPrompt(ChatConversation conversation, String model, String userMessageId,
@@ -620,7 +627,7 @@ public class ChatService {
     private record AttachmentSource(String name, String contentType, byte[] bytes) {
     }
 
-    public ResponseEntity<byte[]> attachment(
+    public ChatAttachment ownedAttachment(
             User user, String pageId, String conversationId, String messageId, int index
     ) {
         validateScope(user, pageId);
@@ -631,7 +638,13 @@ public class ChatService {
         if (index < 0 || index >= message.attachments().size()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat attachment not found");
         }
-        ChatAttachment file = message.attachments().get(index);
+        return message.attachments().get(index);
+    }
+
+    public ResponseEntity<byte[]> attachment(
+            User user, String pageId, String conversationId, String messageId, int index
+    ) {
+        ChatAttachment file = ownedAttachment(user, pageId, conversationId, messageId, index);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(file.contentType()))
                 .header("Cache-Control", "private, no-store")
@@ -835,18 +848,20 @@ public class ChatService {
         return trimmed;
     }
 
-    public String developerInstructions(Page page, List<InstructionFile> instructionFiles) {
-        StringBuilder text = new StringBuilder();
-        if (!globalRules.text().isEmpty()) {
-            text.append("""
-                    Global rules that always apply in this application. They take precedence over
-                    selected instruction files and page metadata:
-                    <global_rules>
-                    %s
-                    </global_rules>
+    /** The application rules shared by chat and the agent, or an empty string. */
+    public String globalRulesNotice() {
+        return globalRules.text().isEmpty() ? "" : """
+                Global rules that always apply in this application. They take precedence over
+                selected instruction files and page metadata:
+                <global_rules>
+                %s
+                </global_rules>
 
-                    """.formatted(globalRules.text()));
-        }
+                """.formatted(globalRules.text());
+    }
+
+    public String developerInstructions(Page page, List<InstructionFile> instructionFiles) {
+        StringBuilder text = new StringBuilder(globalRulesNotice());
         if (page == null) {
             text.append("You are a helpful assistant in the user's private Framepost workspace.\n");
         } else {
@@ -861,7 +876,14 @@ public class ChatService {
                     """.formatted(page.name(), page.description(), page.bio()));
         }
         if (!instructionFiles.isEmpty()) {
-            text.append("""
+            text.append(instructionFilesNotice(instructionFiles));
+        }
+        return text.toString();
+    }
+
+    /** Lists the files a request may read; their contents are not included. */
+    public String instructionFilesNotice(List<InstructionFile> instructionFiles) {
+        StringBuilder text = new StringBuilder("""
 
                     The following instruction files are available in this workspace scope.
                     Their contents have not been supplied yet. Call read_instruction_file for each file
@@ -871,13 +893,13 @@ public class ChatService {
                     file id and the complete new content; do not claim the file was changed until the user applies it.
                     <available_instruction_files>
                     """);
-            for (InstructionFile file : instructionFiles) {
-                text.append("<instruction_file id=\"%s\" name=\"%s\" />\n".formatted(
-                        escape(file.id()),
-                        escape(file.name())
-                ));
-            }
-            text.append("""
+        for (InstructionFile file : instructionFiles) {
+            text.append("<instruction_file id=\"%s\" name=\"%s\" />\n".formatted(
+                    escape(file.id()),
+                    escape(file.name())
+            ));
+        }
+        text.append("""
                     </available_instruction_files>
                     
                     Available tools for managing instruction files:
@@ -885,7 +907,6 @@ public class ChatService {
                     - update_instruction_file: Propose changes to an existing instruction file
                     - create_instruction_file: Create a new instruction file
                     """);
-        }
         return text.toString();
     }
 
@@ -1090,6 +1111,7 @@ public class ChatService {
             Instant updatedAt,
             List<String> instructionFileIds,
             ChatUsage tokenUsage,
+            ChatFocus focus,
             List<ChatMessageResponse> messages
     ) {
         static ChatConversationResponse from(
@@ -1107,6 +1129,7 @@ public class ChatService {
                     conversation.updatedAt(),
                     conversation.instructionFileIds(),
                     conversation.tokenUsage(),
+                    conversation.focus(),
                     messages.stream().map(ChatMessageResponse::from).toList()
             );
         }

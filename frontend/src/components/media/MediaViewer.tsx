@@ -1,7 +1,9 @@
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { librarySource } from "../../creativeApi";
 import { getGeneration, listGenerationChildren } from "../../generationApi";
 import type { Generation, MediaItem } from "../../types";
+import { SaveAsAssetDialog } from "../creative/SaveAsAssetDialog";
 import { CopyPromptButton } from "./CopyPromptButton";
 
 type MediaViewerProps = {
@@ -49,6 +51,7 @@ export function MediaViewer({
   const [parentError, setParentError] = useState("");
   const [loadingRelations, setLoadingRelations] = useState(false);
   const [error, setError] = useState("");
+  const [savingAsset, setSavingAsset] = useState(false);
   const layerRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const currentIndex = items.findIndex((entry) => entry.id === item.id);
@@ -122,6 +125,8 @@ export function MediaViewer({
     const previousFocus = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     function onKeyDown(event: KeyboardEvent) {
+      // The save dialog on top of the viewer handles its own keys.
+      if ((event.target as Element | null)?.closest?.(".save-asset-layer")) return;
       const navigation = navigationRef.current;
       if (event.key === "Escape") navigation.onClose();
       if (event.key === "ArrowLeft" && navigation.currentIndex > 0) {
@@ -246,6 +251,22 @@ export function MediaViewer({
         </div>
         <aside className="media-viewer-details">
           <h2 title={item.name}>{item.name}</h2>
+          {item.pageId && item.mediaType === "image" && (
+            <button
+              type="button"
+              className="secondary-button media-viewer-edit"
+              onClick={() => setSavingAsset(true)}
+            >
+              Save as asset
+            </button>
+          )}
+          {savingAsset && item.pageId && (
+            <SaveAsAssetDialog
+              pageId={item.pageId}
+              source={librarySource(item)}
+              onClose={() => setSavingAsset(false)}
+            />
+          )}
           {onEdit && (
             <button
               type="button"

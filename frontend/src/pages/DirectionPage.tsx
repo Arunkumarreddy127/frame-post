@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { CardForm } from "../components/creative/CardForm";
 import { CastPanel } from "../components/creative/CastPanel";
-import { EpisodeForm } from "../components/creative/EpisodeForm";
+import { FromFormatForm } from "../components/creative/FromFormatForm";
 import { FormatForm } from "../components/creative/FormatForm";
 import {
   draftDirection,
@@ -23,7 +23,7 @@ const STEPS = [
   { id: "start", label: "Start" },
   { id: "card", label: "Direction card" },
   { id: "cast", label: "Cast and world" },
-  { id: "test", label: "Test episode" },
+  { id: "test", label: "Test production" },
   { id: "lock", label: "Lock" },
 ] as const;
 
@@ -139,7 +139,12 @@ export function DirectionPage({
         ) : step === "card" ? (
           <CardForm pageId={pageId} card={card} catalog={catalog} onSaved={setCard} />
         ) : step === "cast" ? (
-          <CastPanel pageId={pageId} />
+          <div className="creative-stack">
+            <p className="status">
+              These are also in the <Link to={`/pages/${pageId}/assets`}>Assets</Link> tab.
+            </p>
+            <CastPanel pageId={pageId} />
+          </div>
         ) : step === "test" ? (
           <div className="creative-stack">
             <FormatForm
@@ -151,11 +156,11 @@ export function DirectionPage({
             />
             {format.storyPattern && (
               <div className="creative-card">
-                <h3>Try an episode</h3>
+                <h3>Try a production</h3>
                 <p className="status">
                   Generate it from the production page, then report anything that looks wrong.
                 </p>
-                <EpisodeForm
+                <FromFormatForm
                   pageId={pageId}
                   format={format}
                   onCreated={(productionId) =>

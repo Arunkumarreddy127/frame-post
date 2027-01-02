@@ -57,7 +57,7 @@ export function FeedbackPanel({ pageId, clips }: { pageId: string; clips: Clip[]
       setProposal(null);
       setFeedback("");
       setApplied(
-        `Saved. New episodes use it; this one keeps its format.${
+        `Saved. New productions use it; this one keeps its format.${
           change.affectedClips.length
             ? ` Affects clip ${change.affectedClips.join(", ")}.`
             : ""

@@ -6,6 +6,7 @@ import {
   Compass,
   Library,
   LayoutDashboard,
+  Shapes,
   Sparkles,
 } from "lucide-react";
 import { SidebarFilesLink } from "./SidebarFilesLink";
@@ -21,6 +22,7 @@ type PageSidebarProps = {
 
 const navigation = [
   { label: "Direction", suffix: "direction", icon: Compass },
+  { label: "Assets", suffix: "assets", icon: Shapes },
   { label: "Create", suffix: "create", icon: Sparkles },
   { label: "Library", suffix: "library", icon: Library },
   { label: "Productions", suffix: "productions", icon: Archive },

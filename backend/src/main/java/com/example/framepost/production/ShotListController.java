@@ -1,4 +1,4 @@
-package com.example.framepost.episode;
+package com.example.framepost.production;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -16,65 +16,65 @@ import com.example.framepost.format.SessionUsers;
 
 @RestController
 @RequestMapping("/api/pages/{pageId}/productions")
-public class EpisodeController {
+public class ShotListController {
 
     public record VersionRequest(Long version) {
     }
 
-    private final EpisodeService service;
+    private final ShotListService service;
     private final SessionUsers users;
 
-    public EpisodeController(EpisodeService service, SessionUsers users) {
+    public ShotListController(ShotListService service, SessionUsers users) {
         this.service = service;
         this.users = users;
     }
 
     @PostMapping("/from-format")
     @ResponseStatus(HttpStatus.CREATED)
-    public EpisodeService.Episode create(@PathVariable String pageId,
-            @RequestBody EpisodeService.FromFormatRequest body, HttpServletRequest request) {
+    public ShotListService.ShotList create(@PathVariable String pageId,
+            @RequestBody ShotListService.FromFormatRequest body, HttpServletRequest request) {
         return service.create(users.require(request), pageId, body);
     }
 
     @GetMapping("/{id}/shot-list")
-    public EpisodeService.Episode get(@PathVariable String pageId, @PathVariable String id,
+    public ShotListService.ShotList get(@PathVariable String pageId, @PathVariable String id,
             HttpServletRequest request) {
         return service.get(users.require(request), pageId, id);
     }
 
     @PostMapping("/{id}/shot-list")
-    public EpisodeService.Episode draft(@PathVariable String pageId, @PathVariable String id,
+    public ShotListService.ShotList draft(@PathVariable String pageId, @PathVariable String id,
             @RequestBody VersionRequest body, HttpServletRequest request) {
         return service.draftShotList(users.require(request), pageId, id, body.version());
     }
 
     @PutMapping("/{id}/shot-list")
-    public EpisodeService.Episode save(@PathVariable String pageId, @PathVariable String id,
-            @RequestBody EpisodeService.ShotListRequest body, HttpServletRequest request) {
+    public ShotListService.ShotList save(@PathVariable String pageId, @PathVariable String id,
+            @RequestBody ShotListService.ShotListRequest body, HttpServletRequest request) {
         return service.saveShotList(users.require(request), pageId, id, body);
     }
 
     @GetMapping("/{id}/clip-plan")
-    public EpisodeService.Plan plan(@PathVariable String pageId, @PathVariable String id,
+    public ShotListService.Plan plan(@PathVariable String pageId, @PathVariable String id,
             HttpServletRequest request) {
         return service.plan(users.require(request), pageId, id);
     }
 
     @PostMapping("/{id}/clips/{order}/generate")
-    public EpisodeService.Episode generateClip(@PathVariable String pageId, @PathVariable String id,
-            @PathVariable int order, @RequestBody EpisodeService.GenerateRequest body, HttpServletRequest request) {
+    public ShotListService.ShotList generateClip(@PathVariable String pageId, @PathVariable String id,
+            @PathVariable int order, @RequestBody ShotListService.GenerateRequest body, HttpServletRequest request) {
         return service.generateClip(users.require(request), pageId, id, order, body);
     }
 
     @PostMapping("/{id}/clips/{order}/frame")
-    public EpisodeService.Episode generateFrame(@PathVariable String pageId, @PathVariable String id,
-            @PathVariable int order, @RequestBody EpisodeService.GenerateRequest body, HttpServletRequest request) {
+    public ShotListService.ShotList generateFrame(@PathVariable String pageId, @PathVariable String id,
+            @PathVariable int order, @RequestBody ShotListService.GenerateRequest body, HttpServletRequest request) {
         return service.generateFrame(users.require(request), pageId, id, order, body);
     }
 
     @PutMapping("/{id}/clips/{order}/frame")
-    public EpisodeService.Episode setFrame(@PathVariable String pageId, @PathVariable String id,
-            @PathVariable int order, @RequestBody EpisodeService.FrameRequest body, HttpServletRequest request) {
+    public ShotListService.ShotList setFrame(@PathVariable String pageId, @PathVariable String id,
+            @PathVariable int order, @RequestBody ShotListService.FrameRequest body, HttpServletRequest request) {
         return service.setFrame(users.require(request), pageId, id, order, body);
     }
 }
