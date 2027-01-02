@@ -335,7 +335,7 @@ a:hover {
 }
 
 .app-body.has-chat {
-  grid-template-columns: 11.5rem minmax(0, 1fr) clamp(22rem, 26vw, 27rem);
+  grid-template-columns: 11.5rem minmax(0, 1fr) 0.75rem var(--chat-panel-width, clamp(22rem, 26vw, 27rem));
 }
 
 .app-body.no-sidebar {
@@ -343,7 +343,7 @@ a:hover {
 }
 
 .app-body.no-sidebar.has-chat {
-  grid-template-columns: minmax(0, 1fr) clamp(22rem, 26vw, 27rem);
+  grid-template-columns: minmax(0, 1fr) 0.75rem var(--chat-panel-width, clamp(22rem, 26vw, 27rem));
 }
 
 .header-nav {
@@ -1082,6 +1082,35 @@ textarea {
   height: calc(100vh - 5.3rem);
   height: calc(100dvh - 5.3rem);
   min-width: 0;
+}
+
+.chat-resize-handle {
+  display: grid;
+  width: 0.75rem;
+  height: calc(100vh - 5.3rem);
+  height: calc(100dvh - 5.3rem);
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.chat-resize-handle::after {
+  width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: transparent;
+  content: "";
+}
+
+.chat-resize-handle:hover::after,
+.chat-resize-handle:active::after,
+.chat-resize-handle:focus-visible::after {
+  background: #8c959f;
+}
+
+.chat-resize-handle:focus-visible {
+  outline: 2px solid #1f6feb;
+  outline-offset: -2px;
 }
 
 .app-chat[hidden] {
@@ -4036,6 +4065,10 @@ h4 {
 
   .app-body.no-sidebar.has-chat {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chat-resize-handle {
+    display: none;
   }
 
   .app-chat {
