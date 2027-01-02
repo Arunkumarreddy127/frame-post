@@ -4,6 +4,9 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Maximize2, Minimize2, X } from "lucide-react";
@@ -15,6 +18,32 @@ import { useFilesWorkspaceContext } from "./files/FilesWorkspaceProvider";
 import type { User } from "../types";
 
 const CHAT_OPEN_KEY = "framepost.chatPanelOpen";
+const CHAT_WIDTH_KEY = "framepost.chatPanelWidth";
+const MIN_CHAT_WIDTH = 280;
+const MAX_CHAT_WIDTH = 560;
+const CHAT_WIDTH_DEFAULT_MIN = 352;
+const CHAT_WIDTH_DEFAULT_MAX = 432;
+
+type ChatResizeStart = {
+  pointerId: number;
+  startX: number;
+  startWidth: number;
+};
+
+function clampChatWidth(width: number) {
+  return Math.min(MAX_CHAT_WIDTH, Math.max(MIN_CHAT_WIDTH, width));
+}
+
+function initialChatWidth() {
+  const saved = window.localStorage.getItem(CHAT_WIDTH_KEY);
+  if (saved !== null && Number.isFinite(Number(saved))) {
+    return clampChatWidth(Number(saved));
+  }
+  return Math.min(
+    CHAT_WIDTH_DEFAULT_MAX,
+    Math.max(CHAT_WIDTH_DEFAULT_MIN, window.innerWidth * 0.26),
+  );
+}
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -129,6 +158,11 @@ function RenderedAppShell({
   });
   const [chatExpanded, setChatExpanded] = useState(false);
   const [chatAttention, setChatAttention] = useState(false);
+  const [chatWidth, setChatWidth] = useState(initialChatWidth);
+  const chatResizeStart = useRef<ChatResizeStart | null>(null);
+  const chatWidthStyle = {
+    "--chat-panel-width": `${chatWidth}px`,
+  } as CSSProperties;
 
   useEffect(() => {
     window.localStorage.setItem(CHAT_OPEN_KEY, String(chatOpen));
@@ -152,6 +186,53 @@ function RenderedAppShell({
     });
   };
 
+  function startChatResize(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    chatResizeStart.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: chatWidth,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveChatResize(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = chatResizeStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    setChatWidth(clampChatWidth(start.startWidth + start.startX - event.clientX));
+  }
+
+  function finishChatResize(event: ReactPointerEvent<HTMLDivElement>) {
+    const start = chatResizeStart.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const width = clampChatWidth(start.startWidth + start.startX - event.clientX);
+    chatResizeStart.current = null;
+    setChatWidth(width);
+    window.localStorage.setItem(CHAT_WIDTH_KEY, String(width));
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleChatResizeKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    let width: number;
+    if (event.key === "ArrowLeft") {
+      width = clampChatWidth(chatWidth - 16);
+    } else if (event.key === "ArrowRight") {
+      width = clampChatWidth(chatWidth + 16);
+    } else if (event.key === "Home") {
+      width = MIN_CHAT_WIDTH;
+    } else if (event.key === "End") {
+      width = MAX_CHAT_WIDTH;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    setChatWidth(width);
+    window.localStorage.setItem(CHAT_WIDTH_KEY, String(width));
+  }
+
   const showChat = chatPanel && chatOpen;
 
   return (
@@ -168,6 +249,7 @@ function RenderedAppShell({
       />
       <div
         className={`app-body${showChat ? " has-chat" : ""}${sidebar === "page" ? "" : " no-sidebar"}`}
+        style={chatWidthStyle}
       >
         {sidebar === "page" ? (
           <PageSidebar
@@ -220,6 +302,25 @@ function RenderedAppShell({
         {chatPanel && (
           <>
             {showChat && (
+              <div
+                className="chat-resize-handle"
+                role="separator"
+                aria-label="Resize chat panel"
+                aria-orientation="vertical"
+                aria-controls="app-chat-panel"
+                aria-valuemin={MIN_CHAT_WIDTH}
+                aria-valuemax={MAX_CHAT_WIDTH}
+                aria-valuenow={chatWidth}
+                aria-valuetext={`${chatWidth} pixels wide`}
+                tabIndex={0}
+                onKeyDown={handleChatResizeKeyDown}
+                onPointerDown={startChatResize}
+                onPointerMove={moveChatResize}
+                onPointerUp={finishChatResize}
+                onPointerCancel={finishChatResize}
+              />
+            )}
+            {showChat && (
               <button
                 type="button"
                 className={`app-chat-backdrop${chatExpanded ? " app-chat-backdrop-expanded" : ""}`}
@@ -228,6 +329,7 @@ function RenderedAppShell({
               />
             )}
             <aside
+              id="app-chat-panel"
               className={`app-chat${chatExpanded ? " app-chat-expanded" : ""}`}
               hidden={!chatOpen}
             >
